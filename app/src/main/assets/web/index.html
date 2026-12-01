@@ -308,10 +308,19 @@
       });
     });
 
-    // Prefill room code from URL query if present (?code=XXXXXX)
+    // Prefill room code from URL query or automatically from the Host's active lobby
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get("code")) {
       codeInput.value = urlParams.get("code").toUpperCase().slice(0, 6);
+    } else {
+      fetch("/api/state")
+        .then((r) => r.json())
+        .then((s) => {
+          if (s && s.ok && s.code && !codeInput.value) {
+            codeInput.value = String(s.code).toUpperCase().slice(0, 6);
+          }
+        })
+        .catch(() => {});
     }
 
     function escapeHtml(text) {
@@ -326,8 +335,8 @@
       joinError.classList.add("hidden");
       const code = codeInput.value.trim().toUpperCase();
       const displayName = nameInput.value.trim() || "Browser Hero";
-      if (!/^[A-Z0-9]{6}$/.test(code)) {
-        joinError.textContent = "Please enter the 6-character room code shown on the Host screen.";
+      if (code.length > 0 && !/^[A-Z0-9]{6}$/.test(code)) {
+        joinError.textContent = "Please enter the 6-character room code shown on the Host screen (or leave blank to join the active room).";
         joinError.classList.remove("hidden");
         return;
       }

@@ -53,8 +53,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,9 +81,9 @@ import com.example.audio.HostVoiceUiState
 import com.example.audio.VoicePlaybackStatus
 import com.example.data.dota.KahootScoring
 import com.example.data.dota.ResolvedQuestion
-import com.example.data.firestore.ClientType
-import com.example.data.firestore.RoomPlayerDoc
-import com.example.data.firestore.RoomStatus
+import com.example.data.local.ClientType
+import com.example.data.local.LocalPlayer
+import com.example.data.local.RoomStatus
 import com.example.ui.components.ArenaBackdrop
 import com.example.ui.components.ArenaCountdownBar
 import com.example.ui.components.AttributeCrestBadge
@@ -122,7 +120,7 @@ fun LiveRoomScreen(
     val scope = rememberCoroutineScope()
     var showLeaveDialog by remember { mutableStateOf(false) }
 
-    val roomStatus = (state as? UiState.Success)?.data?.room?.parsedStatus()
+    val roomStatus = (state as? UiState.Success)?.data?.room?.status
 
     BackHandler {
         if (roomStatus == RoomStatus.FINISHED) {
@@ -193,14 +191,14 @@ fun LiveRoomScreen(
                         ) {
                             LiveRoomTopBar(
                                 roomCode = data.room.code,
-                                status = data.room.parsedStatus(),
-                                roundText = if (data.room.parsedStatus() == RoomStatus.LOBBY || data.room.parsedStatus() == RoomStatus.FINISHED) {
+                                status = data.room.status,
+                                roundText = if (data.room.status == RoomStatus.LOBBY || data.room.status == RoomStatus.FINISHED) {
                                     "${data.players.size} Heroes"
                                 } else {
                                     "Round ${data.room.currentQuestionIndex + 1}/${data.room.questionIds.size}"
                                 },
                                 onBackClick = {
-                                    if (data.room.parsedStatus() == RoomStatus.FINISHED) {
+                                    if (data.room.status == RoomStatus.FINISHED) {
                                         viewModel.leaveOrCloseRoom(onExitRoom)
                                     } else {
                                         showLeaveDialog = true
@@ -208,10 +206,9 @@ fun LiveRoomScreen(
                                 }
                             )
 
-                            when (data.room.parsedStatus()) {
+                            when (data.room.status) {
                                 RoomStatus.LOBBY -> LobbyPhaseView(
                                     data = data,
-                                    onToggleLanServer = viewModel::toggleLanWebServer,
                                     onStartMatch = viewModel::startMatch,
                                     onNotify = { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
                                 )
@@ -318,7 +315,6 @@ private fun LiveRoomTopBar(
 @Composable
 private fun LobbyPhaseView(
     data: LiveRoomUiData,
-    onToggleLanServer: (Boolean) -> Unit,
     onStartMatch: () -> Unit,
     onNotify: (String) -> Unit
 ) {
@@ -359,7 +355,7 @@ private fun LobbyPhaseView(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${data.room.roundCount} Rounds • ${data.room.timeLimitSec}s • ${data.room.parsedFilter().label}",
+                            text = "${data.room.roundCount} Rounds • ${data.room.timeLimitSec}s • ${data.room.attributeFilter.label}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MistSecondary
                         )
@@ -412,7 +408,7 @@ private fun LobbyPhaseView(
                 }
             }
 
-            // Host Local Wi-Fi Web Browser Bridge Card
+            // Host Local Wi-Fi Access Card (Always Live Automatically)
             if (data.isHost) {
                 item {
                     Surface(
@@ -430,41 +426,26 @@ private fun LobbyPhaseView(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Language,
-                                        contentDescription = "Web browser access",
-                                        tint = RadiantTeal
-                                    )
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.lobby_browser_title),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = IvoryPrimary
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.lobby_browser_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MistSecondary
-                                        )
-                                    }
-                                }
-                                Switch(
-                                    checked = data.lanServerUrl != null,
-                                    onCheckedChange = onToggleLanServer,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = ObsidianBg,
-                                        checkedTrackColor = RadiantTeal
-                                    ),
-                                    modifier = Modifier.testTag("lan_browser_switch")
+                                Icon(
+                                    imageVector = Icons.Filled.Language,
+                                    contentDescription = "Local Wi-Fi join link",
+                                    tint = RadiantTeal
                                 )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.lobby_browser_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = IvoryPrimary
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.lobby_browser_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MistSecondary
+                                    )
+                                }
                             }
 
                             if (data.lanServerUrl != null) {
@@ -489,9 +470,10 @@ private fun LobbyPhaseView(
                                         )
                                         TextButton(
                                             onClick = {
-                                                copyToClipboard(context, "Browser Link", data.lanServerUrl)
-                                                onNotify("Browser link copied")
-                                            }
+                                                copyToClipboard(context, "Wi-Fi Link", data.lanServerUrl)
+                                                onNotify("Wi-Fi join link copied")
+                                            },
+                                            modifier = Modifier.testTag("copy_wifi_link_button")
                                         ) {
                                             Text(stringResource(R.string.lobby_browser_copy_url), color = AegisGold)
                                         }
@@ -597,7 +579,7 @@ private fun LobbyPhaseView(
 
 @Composable
 private fun LobbyPlayerRow(
-    player: RoomPlayerDoc,
+    player: LocalPlayer,
     isHostPlayer: Boolean
 ) {
     Surface(
@@ -616,7 +598,7 @@ private fun LobbyPlayerRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                AttributeCrestBadge(attribute = player.parsedAvatar(), compact = true)
+                AttributeCrestBadge(attribute = player.avatar, compact = true)
                 Text(
                     text = player.displayName,
                     style = MaterialTheme.typography.titleSmall,
@@ -629,8 +611,8 @@ private fun LobbyPlayerRow(
                 }
             }
             SectionPill(
-                text = if (player.parsedClientType() == ClientType.WEB) "WEB" else "APP",
-                color = if (player.parsedClientType() == ClientType.WEB) RadiantTeal else MistSecondary
+                text = if (player.clientType == ClientType.WEB) "WEB" else "APP",
+                color = if (player.clientType == ClientType.WEB) RadiantTeal else MistSecondary
             )
         }
     }
@@ -649,7 +631,7 @@ private fun GetReadyPhaseView(data: LiveRoomUiData) {
         SectionPill(
             text = stringResource(
                 R.string.phase_round_of,
-                data.room.currentQuestionIndex.toInt() + 1,
+                data.room.currentQuestionIndex + 1,
                 data.room.questionIds.size
             )
         )
@@ -1190,7 +1172,7 @@ private fun PodiumPhaseView(
                             PodiumBarColumn(
                                 rank = 2,
                                 displayName = second.displayName,
-                                score = second.score,
+                                score = second.score.toLong(),
                                 height = 115.dp,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1199,7 +1181,7 @@ private fun PodiumPhaseView(
                             PodiumBarColumn(
                                 rank = 1,
                                 displayName = first.displayName,
-                                score = first.score,
+                                score = first.score.toLong(),
                                 height = 152.dp,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1208,7 +1190,7 @@ private fun PodiumPhaseView(
                             PodiumBarColumn(
                                 rank = 3,
                                 displayName = third.displayName,
-                                score = third.score,
+                                score = third.score.toLong(),
                                 height = 90.dp,
                                 modifier = Modifier.weight(1f)
                             )

@@ -24,23 +24,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -49,6 +45,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,7 +63,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,13 +71,12 @@ import com.example.R
 import com.example.data.dota.AttributeFilter
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
-import com.example.data.firestore.RoomDoc
-import com.example.data.firestore.RoomStatus
+import com.example.data.local.DiscoveredLanRoom
+import com.example.data.local.RoomSessionConfig
 import com.example.ui.components.SectionPill
 import com.example.ui.components.attributeColor
 import com.example.ui.theme.AegisGold
 import com.example.ui.theme.AegisGoldBright
-import com.example.ui.theme.DireEmber
 import com.example.ui.theme.ForgedSlate
 import com.example.ui.theme.IronCharcoal
 import com.example.ui.theme.IvoryPrimary
@@ -91,22 +87,20 @@ import com.example.ui.theme.RadiantTeal
 import com.example.ui.theme.SteelOutline
 import com.example.ui.theme.TileSapphire
 import com.example.viewmodel.ArenaHubViewModel
-import com.example.viewmodel.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArenaHubScreen(
     viewModel: ArenaHubViewModel,
-    userDisplayName: String,
-    currentUserId: String,
-    onEnterRoom: (String) -> Unit,
-    onSignOutClick: () -> Unit,
+    defaultNickname: String,
+    onStartSession: (RoomSessionConfig) -> Unit,
     contentPadding: PaddingValues
 ) {
-    val roomsState by viewModel.activeRooms.collectAsStateWithLifecycle()
-    val actionState by viewModel.actionState.collectAsStateWithLifecycle()
+    val discoveredRooms by viewModel.discoveredRooms.collectAsStateWithLifecycle()
+    val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
 
     var showHostSheet by remember { mutableStateOf(false) }
+    var joinTarget by remember { mutableStateOf<DiscoveredLanRoom?>(null) }
     var showJoinSheet by remember { mutableStateOf(false) }
 
     Box(
@@ -123,74 +117,37 @@ fun ArenaHubScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                ArenaHeroHeader(
-                    userDisplayName = userDisplayName,
-                    onSignOutClick = onSignOutClick
-                )
+                ArenaHeroHeader()
             }
 
-            if (actionState.errorMessage != null) {
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = DireEmber.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, DireEmber.copy(alpha = 0.5f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = actionState.errorMessage.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFFCA5A5),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = stringResource(R.string.error_dismiss),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = IvoryPrimary,
-                                modifier = Modifier
-                                    .clickable { viewModel.clearError() }
-                                    .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Primary Action Cards: Host & Join
+            // Primary Action Cards: Host Local Room & Join on Wi-Fi
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PrimaryActionCard(
                         title = stringResource(R.string.hub_host_title),
                         subtitle = stringResource(R.string.hub_host_subtitle),
-                        badge = "HOST",
+                        badge = "HOST + HERO VOICES",
                         accent = AegisGold,
                         icon = Icons.Filled.AddCircle,
                         testTag = "host_room_button",
-                        onClick = {
-                            viewModel.clearError()
-                            showHostSheet = true
-                        }
+                        onClick = { showHostSheet = true }
                     )
                     PrimaryActionCard(
                         title = stringResource(R.string.hub_join_title),
                         subtitle = stringResource(R.string.hub_join_subtitle),
-                        badge = "6-CHAR CODE",
+                        badge = "LOCAL WI-FI",
                         accent = RadiantTeal,
-                        icon = Icons.Filled.Key,
+                        icon = Icons.Filled.Wifi,
                         testTag = "join_room_button",
                         onClick = {
-                            viewModel.clearError()
+                            joinTarget = null
                             showJoinSheet = true
                         }
                     )
                 }
             }
 
+            // Nearby Wi-Fi Rooms Header
             item {
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
@@ -198,89 +155,81 @@ fun ArenaHubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = stringResource(R.string.hub_active_rooms),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = IvoryPrimary
-                    )
-                    Text(
-                        text = "${DotaQuizEngine.allHeroes.size} Heroes • ${DotaQuizEngine.allQuotes.size} Lines",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MistSecondary
-                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.hub_nearby_rooms),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = IvoryPrimary
+                        )
+                        Text(
+                            text = "${DotaQuizEngine.allHeroes.size} Heroes • ${DotaQuizEngine.allQuotes.size} Authentic Lines",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MistSecondary
+                        )
+                    }
+                    TextButton(
+                        onClick = { viewModel.refreshNearbyRooms() },
+                        modifier = Modifier
+                            .height(48.dp)
+                            .testTag("refresh_rooms_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Refresh,
+                            contentDescription = stringResource(R.string.hub_refresh_rooms),
+                            tint = AegisGold,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.hub_refresh_rooms),
+                            color = AegisGold,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
 
-            when (val state = roomsState) {
-                is UiState.Loading -> {
-                    item {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 28.dp),
-                            contentAlignment = Alignment.Center
+            if (discoveredRooms.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = ForgedSlate,
+                        border = BorderStroke(1.dp, SteelOutline.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CircularProgressIndicator(color = AegisGold, strokeWidth = 2.5.dp)
-                        }
-                    }
-                }
-
-                is UiState.Error -> {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = ForgedSlate,
-                            border = BorderStroke(1.dp, DireEmber.copy(alpha = 0.45f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Wifi,
+                                contentDescription = null,
+                                tint = if (isScanning) RadiantTeal else MistSecondary.copy(alpha = 0.6f),
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = state.message,
+                                text = if (isScanning) {
+                                    stringResource(R.string.hub_no_nearby_rooms)
+                                } else {
+                                    stringResource(R.string.hub_no_nearby_rooms)
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFFFCA5A5),
-                                modifier = Modifier.padding(16.dp)
+                                color = MistSecondary,
+                                textAlign = TextAlign.Center
                             )
                         }
                     }
                 }
-
-                is UiState.Success -> {
-                    val liveRooms = state.data.filter { it.parsedStatus() != RoomStatus.FINISHED }
-                    if (liveRooms.isEmpty()) {
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = ForgedSlate,
-                                border = BorderStroke(1.dp, SteelOutline.copy(alpha = 0.55f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(22.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Groups,
-                                        contentDescription = null,
-                                        tint = MistSecondary.copy(alpha = 0.6f),
-                                        modifier = Modifier.size(34.dp)
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = stringResource(R.string.hub_no_active_rooms),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MistSecondary
-                                    )
-                                }
-                            }
+            } else {
+                items(discoveredRooms, key = { it.baseUrl }) { room ->
+                    DiscoveredRoomCard(
+                        room = room,
+                        onClick = {
+                            joinTarget = room
+                            showJoinSheet = true
                         }
-                    } else {
-                        items(liveRooms, key = { it.code }) { room ->
-                            ActiveRoomCard(
-                                room = room,
-                                isHost = room.hostUid == currentUserId,
-                                onClick = { onEnterRoom(room.code) }
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -288,22 +237,19 @@ fun ArenaHubScreen(
 
     if (showHostSheet) {
         HostRoomModalSheet(
-            defaultName = userDisplayName,
-            busy = actionState.busy,
-            errorMessage = actionState.errorMessage,
-            onDismiss = { if (!actionState.busy) showHostSheet = false },
+            defaultName = defaultNickname.ifBlank { "Arena Host" },
+            onDismiss = { showHostSheet = false },
             onConfirm = { name, avatar, rounds, timer, filter, hostPlays ->
-                viewModel.hostRoom(
-                    hostDisplayName = name,
-                    hostAvatar = avatar,
-                    roundCount = rounds,
-                    timeLimitSec = timer,
-                    attributeFilter = filter,
-                    hostParticipating = hostPlays,
-                    onRoomReady = { code ->
-                        showHostSheet = false
-                        onEnterRoom(code)
-                    }
+                showHostSheet = false
+                onStartSession(
+                    RoomSessionConfig.HostSession(
+                        hostName = name,
+                        hostAvatar = avatar,
+                        roundCount = rounds,
+                        timeLimitSec = timer,
+                        attributeFilter = filter,
+                        hostParticipating = hostPlays
+                    )
                 )
             }
         )
@@ -311,19 +257,18 @@ fun ArenaHubScreen(
 
     if (showJoinSheet) {
         JoinRoomModalSheet(
-            defaultName = userDisplayName,
-            busy = actionState.busy,
-            errorMessage = actionState.errorMessage,
-            onDismiss = { if (!actionState.busy) showJoinSheet = false },
-            onConfirm = { code, name, avatar ->
-                viewModel.joinRoom(
-                    roomCode = code,
-                    displayName = name,
-                    avatar = avatar,
-                    onRoomJoined = { joinedCode ->
-                        showJoinSheet = false
-                        onEnterRoom(joinedCode)
-                    }
+            defaultName = defaultNickname.ifBlank { "Dota Hero" },
+            prefilledRoom = joinTarget,
+            onDismiss = { showJoinSheet = false },
+            onConfirm = { address, name, avatar ->
+                showJoinSheet = false
+                onStartSession(
+                    RoomSessionConfig.JoinSession(
+                        serverBaseUrl = address,
+                        roomCode = joinTarget?.roomCode,
+                        playerName = name,
+                        playerAvatar = avatar
+                    )
                 )
             }
         )
@@ -331,10 +276,7 @@ fun ArenaHubScreen(
 }
 
 @Composable
-private fun ArenaHeroHeader(
-    userDisplayName: String,
-    onSignOutClick: () -> Unit
-) {
+private fun ArenaHeroHeader() {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = ForgedSlate,
@@ -367,48 +309,29 @@ private fun ArenaHeroHeader(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_aegis_icon_1796137478561),
-                            contentDescription = "Aegis Quiz emblem",
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                        )
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name).uppercase(),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = AegisGoldBright,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = userDisplayName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MistSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onSignOutClick,
+                    Image(
+                        painter = painterResource(id = R.drawable.img_aegis_icon_1796137478561),
+                        contentDescription = "Aegis Quiz emblem",
                         modifier = Modifier
-                            .size(48.dp)
-                            .testTag("sign_out_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = stringResource(R.string.sign_out),
-                            tint = MistSecondary
+                            .size(40.dp)
+                            .clip(CircleShape)
+                    )
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name).uppercase(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = AegisGoldBright,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.hub_subtitle),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = RadiantTeal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -501,19 +424,18 @@ private fun PrimaryActionCard(
 }
 
 @Composable
-private fun ActiveRoomCard(
-    room: RoomDoc,
-    isHost: Boolean,
+private fun DiscoveredRoomCard(
+    room: DiscoveredLanRoom,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = IronCharcoal,
-        border = BorderStroke(1.dp, SteelOutline.copy(alpha = 0.7f)),
+        border = BorderStroke(1.dp, RadiantTeal.copy(alpha = 0.55f)),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .testTag("active_room_${room.code}")
+            .testTag("nearby_room_${room.roomCode}")
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -526,33 +448,32 @@ private fun ActiveRoomCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = room.code,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = AegisGold,
-                        fontWeight = FontWeight.Bold
+                        text = room.hostName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = IvoryPrimary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    SectionPill(
-                        text = if (isHost) "HOSTING" else room.parsedStatus().name,
-                        color = if (isHost) AegisGold else RadiantTeal
-                    )
+                    SectionPill(text = room.roomCode, color = RadiantTeal)
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${room.roundCount} Rounds • ${room.timeLimitSec}s • ${room.parsedFilter().label}",
+                    text = "${room.hostAddress}:${room.port}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MistSecondary
                 )
             }
             Surface(
                 shape = CircleShape,
-                color = AegisGold.copy(alpha = 0.2f),
-                modifier = Modifier.size(44.dp)
+                color = RadiantTeal.copy(alpha = 0.2f),
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Rejoin room ${room.code}",
-                        tint = AegisGold
+                        contentDescription = "Join ${room.hostName}",
+                        tint = RadiantTeal
                     )
                 }
             }
@@ -564,8 +485,6 @@ private fun ActiveRoomCard(
 @Composable
 private fun HostRoomModalSheet(
     defaultName: String,
-    busy: Boolean,
-    errorMessage: String?,
     onDismiss: () -> Unit,
     onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean) -> Unit
 ) {
@@ -608,7 +527,6 @@ private fun HostRoomModalSheet(
                     .testTag("host_nickname_input")
             )
 
-            // Rounds selector
             Text(stringResource(R.string.host_rounds_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(5, 10, 15, 20).forEach { count ->
@@ -621,7 +539,6 @@ private fun HostRoomModalSheet(
                 }
             }
 
-            // Timer selector
             Text(stringResource(R.string.host_timer_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(10 to "10s Blitz", 15 to "15s Classic", 20 to "20s Relaxed").forEach { (sec, label) ->
@@ -634,7 +551,6 @@ private fun HostRoomModalSheet(
                 }
             }
 
-            // Hero Attribute Pool selector
             Text(stringResource(R.string.host_attribute_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -650,7 +566,6 @@ private fun HostRoomModalSheet(
                 }
             }
 
-            // Host crest selector
             Text(stringResource(R.string.join_crest_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HeroAttribute.entries.forEach { attr ->
@@ -668,7 +583,6 @@ private fun HostRoomModalSheet(
                 }
             }
 
-            // Host Plays Too toggle
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = IronCharcoal,
@@ -703,19 +617,10 @@ private fun HostRoomModalSheet(
                 }
             }
 
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFCA5A5)
-                )
-            }
-
             Button(
                 onClick = {
                     onConfirm(nickname, selectedAvatar, roundCount, timeLimitSec, attributeFilter, hostPlays)
                 },
-                enabled = !busy,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AegisGold,
@@ -726,11 +631,7 @@ private fun HostRoomModalSheet(
                     .height(54.dp)
                     .testTag("confirm_host_room_button")
             ) {
-                if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = ObsidianOnGold, strokeWidth = 2.5.dp)
-                } else {
-                    Text(stringResource(R.string.host_open_lobby), style = MaterialTheme.typography.titleMedium)
-                }
+                Text(stringResource(R.string.host_open_lobby), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -740,13 +641,16 @@ private fun HostRoomModalSheet(
 @Composable
 private fun JoinRoomModalSheet(
     defaultName: String,
-    busy: Boolean,
-    errorMessage: String?,
+    prefilledRoom: DiscoveredLanRoom?,
     onDismiss: () -> Unit,
     onConfirm: (String, String, HeroAttribute) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var roomCode by remember { mutableStateOf("") }
+    var hostAddress by remember(prefilledRoom) {
+        mutableStateOf(
+            if (prefilledRoom != null) "${prefilledRoom.hostAddress}:${prefilledRoom.port}" else ""
+        )
+    }
     var nickname by remember { mutableStateOf(defaultName.take(24)) }
     var selectedAvatar by remember { mutableStateOf(HeroAttribute.AGILITY) }
 
@@ -770,19 +674,15 @@ private fun JoinRoomModalSheet(
             )
 
             OutlinedTextField(
-                value = roomCode,
-                onValueChange = { raw ->
-                    val cleaned = raw.uppercase().filter { it.isLetterOrDigit() }.take(6)
-                    roomCode = cleaned
-                },
-                label = { Text(stringResource(R.string.join_code_label)) },
-                placeholder = { Text("K7M9P2") },
+                value = hostAddress,
+                onValueChange = { if (it.length <= 80) hostAddress = it },
+                label = { Text(stringResource(R.string.join_address_label)) },
+                placeholder = { Text(stringResource(R.string.join_address_hint)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                 colors = arenaTextFieldColors(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("join_room_code_input")
+                    .testTag("join_host_address_input")
             )
 
             OutlinedTextField(
@@ -813,17 +713,9 @@ private fun JoinRoomModalSheet(
                 }
             }
 
-            if (errorMessage != null) {
-                Text(
-                    text = errorMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFCA5A5)
-                )
-            }
-
             Button(
-                onClick = { onConfirm(roomCode, nickname, selectedAvatar) },
-                enabled = !busy && roomCode.length == 6,
+                onClick = { onConfirm(hostAddress, nickname, selectedAvatar) },
+                enabled = hostAddress.trim().isNotEmpty(),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = TileSapphire,
@@ -834,11 +726,7 @@ private fun JoinRoomModalSheet(
                     .height(54.dp)
                     .testTag("confirm_join_room_button")
             ) {
-                if (busy) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = IvoryPrimary, strokeWidth = 2.5.dp)
-                } else {
-                    Text(stringResource(R.string.join_enter_arena), style = MaterialTheme.typography.titleMedium)
-                }
+                Text(stringResource(R.string.join_enter_arena), style = MaterialTheme.typography.titleMedium)
             }
         }
     }

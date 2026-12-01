@@ -1,7 +1,6 @@
 package com.example.viewmodel
 
 import android.content.Context
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.HostVoicePlayer
@@ -10,32 +9,35 @@ import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
 import com.example.data.dota.KahootScoring
 import com.example.data.dota.ResolvedQuestion
-import com.example.data.firestore.AegisRepository
-import com.example.data.firestore.RoomDoc
-import com.example.data.firestore.RoomPlayerDoc
-import com.example.data.firestore.RoomStatus
+import com.example.data.local.ClientType
+import com.example.data.local.LocalPlayer
+import com.example.data.local.LocalRoomState
+import com.example.data.local.RoomSessionConfig
+import com.example.data.local.RoomStatus
 import com.example.web.LanBridgeDelegate
+import com.example.web.LanRoomDiscovery
+import com.example.web.LocalLanClient
 import com.example.web.LocalLanWebServer
-import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 
 data class LiveRoomUiData(
-    val room: RoomDoc,
-    val players: List<RoomPlayerDoc>,
+    val room: LocalRoomState,
+    val players: List<LocalPlayer>,
     val currentQuestion: ResolvedQuestion?,
     val isHost: Boolean,
-    val myPlayer: RoomPlayerDoc?,
+    val myPlayer: LocalPlayer?,
     val remainingMs: Long,
     val lanServerUrl: String?,
     val lanServerError: String?,
@@ -45,23 +47,30 @@ data class LiveRoomUiData(
 )
 
 class LiveRoomViewModel(
-    private val repository: AegisRepository,
-    private val roomCode: String,
-    private val currentUserId: String,
+    private val sessionConfig: RoomSessionConfig,
     appContext: Context
 ) : ViewModel() {
 
-    private val _remainingMs = MutableStateFlow(15_000L)
+    private val isHostMode = sessionConfig is RoomSessionConfig.HostSession
+    private val hostUid = "host_${UUID.randomUUID().toString().replace("-", "").take(10)}"
+    private var myPlayerId: String = hostUid
+    private var remoteBaseUrl: String? = null
+    private var remoteRoomCode: String? = null
+
+    private val stateMutex = Mutex()
+    private val _room = MutableStateFlow<LocalRoomState?>(null)
+    private val _players = MutableStateFlow<List<LocalPlayer>>(emptyList())
+    private val _remoteQuestion = MutableStateFlow<ResolvedQuestion?>(null)
+    private val _remainingMs = MutableStateFlow(0L)
     private val _lanServerUrl = MutableStateFlow<String?>(null)
     private val _lanServerError = MutableStateFlow<String?>(null)
     private val _actionBusy = MutableStateFlow(false)
     private val _actionError = MutableStateFlow<String?>(null)
+    private val _fatalError = MutableStateFlow<String?>(null)
 
-    private var latestRoom: RoomDoc? = null
-    private var latestPlayers: List<RoomPlayerDoc> = emptyList()
     private var tickerJob: Job? = null
-    private var historySaved = false
-    private var autoTransitionKey: String? = null
+    private var fastRevealJob: Job? = null
+    private var clientPollJob: Job? = null
     private var lastPrefetchedAudioKey: String? = null
     private var lastPlayedAudioKey: String? = null
 
@@ -69,199 +78,335 @@ class LiveRoomViewModel(
         appContext = appContext.applicationContext,
         scope = viewModelScope
     )
+    private val lanDiscovery = LanRoomDiscovery(appContext.applicationContext)
 
     private val lanServer = LocalLanWebServer(
         context = appContext.applicationContext,
         scope = viewModelScope,
         delegate = object : LanBridgeDelegate {
-            override fun currentRoom(): RoomDoc? = latestRoom
-            override fun currentPlayers(): List<RoomPlayerDoc> = latestPlayers
+            override fun currentRoom(): LocalRoomState? = _room.value
+            override fun currentPlayers(): List<LocalPlayer> = _players.value
             override fun currentRemainingMs(): Long = _remainingMs.value
 
-            override suspend fun onWebPlayerJoin(
+            override suspend fun onRemotePlayerJoin(
                 roomCode: String,
-                webPlayerId: String,
+                playerId: String,
                 displayName: String,
-                avatar: HeroAttribute
-            ): Result<Unit> {
-                return repository.joinRoomAsBridgedWebPlayer(
-                    roomCode = roomCode,
-                    webPlayerId = webPlayerId,
-                    displayName = displayName,
-                    avatar = avatar
+                avatar: HeroAttribute,
+                clientType: ClientType
+            ): Result<Unit> = stateMutex.withLock {
+                val room = _room.value
+                    ?: return Result.failure(IllegalStateException("Room is no longer active."))
+                if (!room.code.equals(roomCode, ignoreCase = true)) {
+                    return Result.failure(IllegalStateException("Room $roomCode not found on this Host."))
+                }
+                if (room.status != RoomStatus.LOBBY) {
+                    return Result.failure(IllegalStateException("Match has already started."))
+                }
+                val joined = LocalPlayer(
+                    uid = playerId,
+                    displayName = displayName.trim().ifBlank { "Arena Hero" }.take(28),
+                    avatar = avatar,
+                    clientType = clientType
                 )
+                _players.value = _players.value.filterNot { it.uid == playerId } + joined
+                Result.success(Unit)
             }
 
-            override suspend fun onWebPlayerAnswer(
+            override suspend fun onRemotePlayerAnswer(
                 roomCode: String,
-                webPlayerId: String,
+                playerId: String,
                 roundIndex: Int,
                 answerIndex: Int
-            ): Result<Unit> {
-                return submitAnswerForPlayer(webPlayerId, roundIndex, answerIndex)
+            ): Result<Unit> = submitHostSideAnswer(playerId, roundIndex, answerIndex)
+
+            override suspend fun onRemotePlayerLeave(roomCode: String, playerId: String) {
+                stateMutex.withLock {
+                    val room = _room.value ?: return
+                    if (room.status == RoomStatus.LOBBY) {
+                        _players.value = _players.value.filterNot { it.uid == playerId }
+                    }
+                }
             }
         }
     )
 
-    private val roomAndPlayersFlow = combine(
-        repository.observeRoom(roomCode),
-        repository.observePlayers(roomCode)
-    ) { room, players ->
-        latestRoom = room
-        latestPlayers = players
-        if (room != null) {
-            syncTimerAndAutoTransitions(room, players)
-            if (room.parsedStatus() == RoomStatus.FINISHED && !historySaved) {
-                persistPersonalMatchHistory(room, players)
-            }
-        }
-        Pair(room, players)
+    private val coreFlow = combine(
+        _room,
+        _players,
+        _remoteQuestion,
+        _remainingMs,
+        _fatalError
+    ) { room, players, remoteQ, remaining, fatal ->
+        CoreSnapshot(room, players, remoteQ, remaining, fatal)
     }
 
-    private val auxStateFlow = combine(
+    private val auxFlow = combine(
+        _lanServerUrl,
+        _lanServerError,
         _actionBusy,
         _actionError,
         voicePlayer.state
-    ) { busy, err, voice -> Triple(busy, err, voice) }
+    ) { lanUrl, lanErr, busy, err, voice ->
+        AuxSnapshot(lanUrl, lanErr, busy, err, voice)
+    }
 
-    val uiState: StateFlow<UiState<LiveRoomUiData>> = combine(
-        roomAndPlayersFlow,
-        _remainingMs,
-        _lanServerUrl,
-        _lanServerError,
-        auxStateFlow
-    ) { (room, players), remaining, lanUrl, lanErr, (busy, err, voice) ->
-        if (room == null) {
-            UiState.Error("This room has been closed by the Host.")
-        } else {
-            val roundIdx = room.currentQuestionIndex.toInt()
-            val qId = room.questionIds.getOrNull(roundIdx)
-            val resolved = if (qId != null) {
-                DotaQuizEngine.resolveQuestion(qId, room.matchSeed, roundIdx)
-            } else null
-            val isHost = room.hostUid == currentUserId
-            val myPlayer = players.firstOrNull { it.uid == currentUserId }
+    val uiState: StateFlow<UiState<LiveRoomUiData>> = combine(coreFlow, auxFlow) { core, aux ->
+        when {
+            core.fatalError != null -> UiState.Error(core.fatalError)
+            core.room == null -> UiState.Loading
+            else -> {
+                val room = core.room
+                val resolvedQuestion = if (isHostMode) {
+                    val qId = room.questionIds.getOrNull(room.currentQuestionIndex)
+                    qId?.let { DotaQuizEngine.resolveQuestion(it, room.matchSeed, room.currentQuestionIndex) }
+                } else {
+                    core.remoteQuestion
+                }
+                val myPlayer = core.players.firstOrNull { it.uid == myPlayerId }
+                UiState.Success(
+                    LiveRoomUiData(
+                        room = room,
+                        players = core.players,
+                        currentQuestion = resolvedQuestion,
+                        isHost = isHostMode,
+                        myPlayer = myPlayer,
+                        remainingMs = core.remainingMs,
+                        lanServerUrl = aux.lanServerUrl,
+                        lanServerError = aux.lanServerError,
+                        actionBusy = aux.actionBusy,
+                        actionError = aux.actionError,
+                        hostVoiceState = aux.voiceState
+                    )
+                )
+            }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = UiState.Loading
+    )
 
-            UiState.Success(
-                LiveRoomUiData(
-                    room = room,
-                    players = players,
-                    currentQuestion = resolved,
-                    isHost = isHost,
-                    myPlayer = myPlayer,
-                    remainingMs = remaining,
-                    lanServerUrl = lanUrl,
-                    lanServerError = lanErr,
-                    actionBusy = busy,
-                    actionError = err,
-                    hostVoiceState = voice
+    init {
+        when (sessionConfig) {
+            is RoomSessionConfig.HostSession -> initHostSession(sessionConfig)
+            is RoomSessionConfig.JoinSession -> initJoinSession(sessionConfig)
+        }
+    }
+
+    private fun initHostSession(config: RoomSessionConfig.HostSession) {
+        val seed = System.currentTimeMillis()
+        val code = DotaQuizEngine.generateRoomCode()
+        val questions = DotaQuizEngine.sampleQuestionIds(
+            roundCount = config.roundCount,
+            filter = config.attributeFilter,
+            random = kotlin.random.Random(seed)
+        )
+        val cleanHostName = config.hostName.trim().ifBlank { "Host" }.take(28)
+
+        val initialRoom = LocalRoomState(
+            code = code,
+            hostUid = hostUid,
+            hostName = cleanHostName,
+            status = RoomStatus.LOBBY,
+            roundCount = questions.size,
+            timeLimitSec = config.timeLimitSec.coerceIn(10, 30),
+            attributeFilter = config.attributeFilter,
+            hostParticipating = config.hostParticipating,
+            matchSeed = seed,
+            questionIds = questions,
+            currentQuestionIndex = 0,
+            phaseStartedAtMs = System.currentTimeMillis()
+        )
+        _room.value = initialRoom
+        if (config.hostParticipating) {
+            _players.value = listOf(
+                LocalPlayer(
+                    uid = hostUid,
+                    displayName = cleanHostName,
+                    avatar = config.hostAvatar,
+                    clientType = ClientType.ANDROID
                 )
             )
         }
-    }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing live room $roomCode", rootError)
-            emit(UiState.Error(rootError.localizedMessage ?: "Lost connection to the Arena."))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000L),
-            initialValue = UiState.Loading
+
+        // Start local Wi-Fi server and advertise via mDNS automatically
+        val startResult = lanServer.start()
+        startResult.fold(
+            onSuccess = { url ->
+                _lanServerUrl.value = "$url/?code=$code"
+                lanServer.activePort?.let { port ->
+                    lanDiscovery.registerHostRoom(code, cleanHostName, port)
+                }
+            },
+            onFailure = { err ->
+                _lanServerError.value = err.localizedMessage ?: "Failed to start local Wi-Fi server."
+            }
         )
+    }
 
-    private fun syncTimerAndAutoTransitions(room: RoomDoc, players: List<RoomPlayerDoc>) {
-        val status = room.parsedStatus()
-        val roundIdx = room.currentQuestionIndex.toInt()
-        val isHost = room.hostUid == currentUserId
+    private fun initJoinSession(config: RoomSessionConfig.JoinSession) {
+        val baseUrl = LocalLanClient.normalizeBaseUrl(config.serverBaseUrl)
+        remoteBaseUrl = baseUrl
+        if (baseUrl.isBlank()) {
+            _fatalError.value = "Please enter a valid Host Wi-Fi address."
+            return
+        }
 
-        when (status) {
-            RoomStatus.GET_READY -> {
-                if (isHost) {
-                    val audioKey = "${room.matchSeed}_$roundIdx"
-                    if (lastPrefetchedAudioKey != audioKey) {
-                        lastPrefetchedAudioKey = audioKey
-                        val qId = room.questionIds.getOrNull(roundIdx)
-                        val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, room.matchSeed, roundIdx) }
-                        if (resolved != null) {
-                            voicePlayer.prefetch(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+        viewModelScope.launch {
+            val joinRes = LocalLanClient.joinRoom(
+                baseUrl = baseUrl,
+                roomCode = config.roomCode,
+                displayName = config.playerName,
+                avatar = config.playerAvatar
+            )
+            joinRes.fold(
+                onSuccess = { joined ->
+                    myPlayerId = joined.playerId
+                    remoteRoomCode = joined.roomCode
+                    startClientPolling(baseUrl, joined.roomCode, joined.playerId)
+                },
+                onFailure = { err ->
+                    _fatalError.value = err.localizedMessage ?: "Could not connect to Host on Wi-Fi."
+                }
+            )
+        }
+    }
+
+    private fun startClientPolling(baseUrl: String, roomCode: String, playerId: String) {
+        clientPollJob?.cancel()
+        clientPollJob = viewModelScope.launch {
+            var consecutiveErrors = 0
+            while (isActive) {
+                val res = LocalLanClient.fetchState(baseUrl, roomCode, playerId)
+                res.fold(
+                    onSuccess = { snap ->
+                        consecutiveErrors = 0
+                        _room.value = snap.room
+                        _players.value = snap.players
+                        _remoteQuestion.value = snap.question
+                        _remainingMs.value = snap.remainingMs
+                    },
+                    onFailure = { err ->
+                        consecutiveErrors++
+                        val msg = err.localizedMessage.orEmpty()
+                        if (msg.contains("no longer active", ignoreCase = true) || consecutiveErrors >= 10) {
+                            _fatalError.value = if (msg.contains("no longer active", ignoreCase = true)) {
+                                "This room has been closed by the Host."
+                            } else {
+                                "Lost connection to the Host phone on Wi-Fi."
+                            }
+                            return@launch
                         }
                     }
+                )
+                delay(450L)
+            }
+        }
+    }
+
+    fun startMatch() {
+        if (!isHostMode) return
+        viewModelScope.launch {
+            transitionHostPhase(RoomStatus.GET_READY, questionIndex = 0)
+        }
+    }
+
+    fun revealAnswer() {
+        if (!isHostMode) return
+        viewModelScope.launch {
+            transitionHostPhase(RoomStatus.REVEAL)
+        }
+    }
+
+    fun showStandings() {
+        if (!isHostMode) return
+        viewModelScope.launch {
+            val room = _room.value ?: return@launch
+            val isLastRound = room.currentQuestionIndex + 1 >= room.questionIds.size
+            transitionHostPhase(if (isLastRound) RoomStatus.FINISHED else RoomStatus.LEADERBOARD)
+        }
+    }
+
+    fun nextRound() {
+        if (!isHostMode) return
+        viewModelScope.launch {
+            val room = _room.value ?: return@launch
+            val nextIdx = room.currentQuestionIndex + 1
+            if (nextIdx >= room.questionIds.size) {
+                transitionHostPhase(RoomStatus.FINISHED)
+            } else {
+                transitionHostPhase(RoomStatus.GET_READY, questionIndex = nextIdx)
+            }
+        }
+    }
+
+    private suspend fun transitionHostPhase(
+        newStatus: RoomStatus,
+        questionIndex: Int? = null
+    ): Unit = stateMutex.withLock {
+        val current = _room.value ?: return
+        val nextIndex = questionIndex ?: current.currentQuestionIndex
+        val updated = current.copy(
+            status = newStatus,
+            currentQuestionIndex = nextIndex,
+            phaseStartedAtMs = System.currentTimeMillis()
+        )
+        _room.value = updated
+        tickerJob?.cancel()
+        fastRevealJob?.cancel()
+
+        when (newStatus) {
+            RoomStatus.GET_READY -> {
+                val audioKey = "${updated.matchSeed}_$nextIndex"
+                if (lastPrefetchedAudioKey != audioKey) {
+                    lastPrefetchedAudioKey = audioKey
+                    val qId = updated.questionIds.getOrNull(nextIndex)
+                    val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, updated.matchSeed, nextIndex) }
+                    if (resolved != null) {
+                        voicePlayer.prefetch(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+                    }
                 }
-                val key = "READY_$roundIdx"
-                if (autoTransitionKey != key) {
-                    autoTransitionKey = key
-                    startPhaseTicker(room, durationMs = 3_000L) {
-                        if (isHost) {
-                            advanceToQuestion(roundIdx)
-                        }
+                startHostTimer(durationMs = 3_000L) {
+                    viewModelScope.launch {
+                        transitionHostPhase(RoomStatus.QUESTION, questionIndex = nextIndex)
                     }
                 }
             }
 
             RoomStatus.QUESTION -> {
-                if (isHost) {
-                    val audioKey = "${room.matchSeed}_$roundIdx"
-                    if (lastPlayedAudioKey != audioKey) {
-                        lastPlayedAudioKey = audioKey
-                        val qId = room.questionIds.getOrNull(roundIdx)
-                        val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, room.matchSeed, roundIdx) }
-                        if (resolved != null) {
-                            voicePlayer.playQuestionVoice(resolved.quoteId, resolved.correctHero.name, resolved.quote)
-                        }
+                val audioKey = "${updated.matchSeed}_$nextIndex"
+                if (lastPlayedAudioKey != audioKey) {
+                    lastPlayedAudioKey = audioKey
+                    val qId = updated.questionIds.getOrNull(nextIndex)
+                    val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, updated.matchSeed, nextIndex) }
+                    if (resolved != null) {
+                        voicePlayer.playQuestionVoice(resolved.quoteId, resolved.correctHero.name, resolved.quote)
                     }
                 }
-                val key = "QUESTION_$roundIdx"
-                val totalMs = (room.timeLimitSec.coerceIn(10L, 30L)) * 1000L
-                if (autoTransitionKey != key) {
-                    autoTransitionKey = key
-                    startPhaseTicker(room, durationMs = totalMs) {
-                        if (isHost) {
-                            revealAnswer()
-                        }
-                    }
-                }
-                // Auto-reveal quickly if every participating player has locked in
-                if (isHost && players.isNotEmpty() && players.all { it.lastRoundIndex.toInt() >= roundIdx }) {
-                    val fastKey = "FAST_REVEAL_$roundIdx"
-                    if (autoTransitionKey != fastKey) {
-                        autoTransitionKey = fastKey
-                        tickerJob?.cancel()
-                        viewModelScope.launch {
-                            delay(650L)
-                            if (latestRoom?.parsedStatus() == RoomStatus.QUESTION &&
-                                latestRoom?.currentQuestionIndex?.toInt() == roundIdx
-                            ) {
-                                revealAnswer()
-                            }
-                        }
+                val totalMs = updated.timeLimitSec.coerceIn(10, 30) * 1000L
+                startHostTimer(durationMs = totalMs) {
+                    viewModelScope.launch {
+                        transitionHostPhase(RoomStatus.REVEAL)
                     }
                 }
             }
 
-            else -> {
-                tickerJob?.cancel()
-                tickerJob = null
+            RoomStatus.REVEAL -> {
                 _remainingMs.value = 0L
-                if (isHost && status != RoomStatus.REVEAL) {
-                    voicePlayer.stop()
-                }
+            }
+
+            else -> {
+                _remainingMs.value = 0L
+                voicePlayer.stop()
             }
         }
     }
 
-    private fun startPhaseTicker(
-        room: RoomDoc,
-        durationMs: Long,
-        onExpired: () -> Unit
-    ) {
+    private fun startHostTimer(durationMs: Long, onExpired: () -> Unit) {
         tickerJob?.cancel()
-        val startedMs = room.phaseStartedAt?.toDate()?.time ?: System.currentTimeMillis()
-        val endMs = startedMs + durationMs
+        val endMs = System.currentTimeMillis() + durationMs
+        _remainingMs.value = durationMs
         tickerJob = viewModelScope.launch {
             while (isActive) {
                 val left = (endMs - System.currentTimeMillis()).coerceIn(0L, durationMs)
@@ -275,138 +420,46 @@ class LiveRoomViewModel(
         }
     }
 
-    fun toggleLanWebServer(enable: Boolean) {
-        _lanServerError.value = null
-        if (!enable) {
-            lanServer.stop()
-            _lanServerUrl.value = null
-            return
-        }
-        val result = lanServer.start(roomCode)
-        result.fold(
-            onSuccess = { url -> _lanServerUrl.value = url },
-            onFailure = { err ->
-                _lanServerUrl.value = null
-                _lanServerError.value = err.localizedMessage ?: "Failed to start local Wi-Fi server."
-            }
-        )
-    }
-
-    fun startMatch() {
-        val room = latestRoom ?: return
-        if (room.hostUid != currentUserId) return
-        viewModelScope.launch {
-            _actionBusy.value = true
-            _actionError.value = null
-            val res = repository.updateRoomPhase(
-                roomCode = room.code,
-                newStatus = RoomStatus.GET_READY,
-                questionIndex = 0,
-                resetPhaseTimer = true
-            )
-            _actionBusy.value = false
-            res.onFailure { _actionError.value = it.localizedMessage ?: "Could not start match." }
-        }
-    }
-
-    private fun advanceToQuestion(roundIdx: Int) {
-        val room = latestRoom ?: return
-        if (room.hostUid != currentUserId) return
-        viewModelScope.launch {
-            repository.updateRoomPhase(
-                roomCode = room.code,
-                newStatus = RoomStatus.QUESTION,
-                questionIndex = roundIdx,
-                resetPhaseTimer = true
-            )
-        }
-    }
-
-    fun revealAnswer() {
-        val room = latestRoom ?: return
-        if (room.hostUid != currentUserId) return
-        viewModelScope.launch {
-            _actionBusy.value = true
-            val res = repository.updateRoomPhase(
-                roomCode = room.code,
-                newStatus = RoomStatus.REVEAL,
-                resetPhaseTimer = false
-            )
-            _actionBusy.value = false
-            res.onFailure { _actionError.value = it.localizedMessage ?: "Could not reveal answer." }
-        }
-    }
-
-    fun showStandings() {
-        val room = latestRoom ?: return
-        if (room.hostUid != currentUserId) return
-        viewModelScope.launch {
-            _actionBusy.value = true
-            val isLastRound = room.currentQuestionIndex.toInt() + 1 >= room.questionIds.size
-            val nextStatus = if (isLastRound) RoomStatus.FINISHED else RoomStatus.LEADERBOARD
-            val res = repository.updateRoomPhase(
-                roomCode = room.code,
-                newStatus = nextStatus,
-                resetPhaseTimer = false
-            )
-            _actionBusy.value = false
-            res.onFailure { _actionError.value = it.localizedMessage ?: "Could not advance phase." }
-        }
-    }
-
-    fun nextRound() {
-        val room = latestRoom ?: return
-        if (room.hostUid != currentUserId) return
-        val nextIdx = room.currentQuestionIndex.toInt() + 1
-        viewModelScope.launch {
-            _actionBusy.value = true
-            val res = if (nextIdx >= room.questionIds.size) {
-                repository.updateRoomPhase(
-                    roomCode = room.code,
-                    newStatus = RoomStatus.FINISHED,
-                    resetPhaseTimer = false
-                )
-            } else {
-                repository.updateRoomPhase(
-                    roomCode = room.code,
-                    newStatus = RoomStatus.GET_READY,
-                    questionIndex = nextIdx,
-                    resetPhaseTimer = true
-                )
-            }
-            _actionBusy.value = false
-            res.onFailure { _actionError.value = it.localizedMessage ?: "Could not start next round." }
-        }
-    }
-
     fun submitMyAnswer(answerIndex: Int) {
-        val room = latestRoom ?: return
-        val roundIdx = room.currentQuestionIndex.toInt()
+        val room = _room.value ?: return
+        val roundIdx = room.currentQuestionIndex
         viewModelScope.launch {
             _actionBusy.value = true
             _actionError.value = null
-            val res = submitAnswerForPlayer(currentUserId, roundIdx, answerIndex)
+            val res = if (isHostMode) {
+                submitHostSideAnswer(myPlayerId, roundIdx, answerIndex)
+            } else {
+                val baseUrl = remoteBaseUrl
+                val code = remoteRoomCode
+                if (baseUrl != null && code != null) {
+                    LocalLanClient.submitAnswer(baseUrl, code, myPlayerId, roundIdx, answerIndex)
+                } else {
+                    Result.failure(IllegalStateException("Not connected to Host."))
+                }
+            }
             _actionBusy.value = false
             res.onFailure { _actionError.value = it.localizedMessage ?: "Could not lock in answer." }
         }
     }
 
-    private suspend fun submitAnswerForPlayer(
+    private suspend fun submitHostSideAnswer(
         playerId: String,
         roundIndex: Int,
         answerIndex: Int
-    ): Result<Unit> {
-        val room = latestRoom ?: return Result.failure(IllegalStateException("Room not loaded."))
-        if (room.parsedStatus() != RoomStatus.QUESTION) {
+    ): Result<Unit> = stateMutex.withLock {
+        val room = _room.value ?: return Result.failure(IllegalStateException("Room not active."))
+        if (room.status != RoomStatus.QUESTION) {
             return Result.failure(IllegalStateException("Question phase is already closed."))
         }
-        if (room.currentQuestionIndex.toInt() != roundIndex) {
+        if (room.currentQuestionIndex != roundIndex) {
             return Result.failure(IllegalStateException("Round already advanced."))
         }
-        val player = latestPlayers.firstOrNull { it.uid == playerId }
-            ?: return Result.failure(IllegalStateException("Player is not in this room."))
-        if (player.lastRoundIndex.toInt() >= roundIndex) {
-            return Result.success(Unit) // Already locked in
+        val players = _players.value
+        val idx = players.indexOfFirst { it.uid == playerId }
+        if (idx < 0) return Result.failure(IllegalStateException("Player is not in this room."))
+        val player = players[idx]
+        if (player.lastRoundIndex >= roundIndex) {
+            return Result.success(Unit)
         }
         val qId = room.questionIds.getOrNull(roundIndex)
             ?: return Result.failure(IllegalStateException("Question missing."))
@@ -414,9 +467,9 @@ class LiveRoomViewModel(
             ?: return Result.failure(IllegalStateException("Question could not be resolved."))
 
         val isCorrect = answerIndex == resolved.correctIndex
-        val newStreak = if (isCorrect) player.streak.toInt() + 1 else 0
-        val newBestStreak = maxOf(player.bestStreak.toInt(), newStreak)
-        val newCorrectCount = player.correctCount.toInt() + if (isCorrect) 1 else 0
+        val newStreak = if (isCorrect) player.streak + 1 else 0
+        val newBestStreak = maxOf(player.bestStreak, newStreak)
+        val newCorrectCount = player.correctCount + if (isCorrect) 1 else 0
         val totalMs = room.timeLimitSec * 1000L
         val roundPoints = KahootScoring.computeRoundPoints(
             isCorrect = isCorrect,
@@ -424,45 +477,40 @@ class LiveRoomViewModel(
             totalMs = totalMs,
             newStreak = newStreak
         )
-        val newScore = player.score.toInt() + roundPoints
-
-        return repository.submitPlayerAnswer(
-            roomCode = room.code,
-            playerId = playerId,
-            roundIndex = roundIndex,
-            answerIndex = answerIndex,
-            isCorrect = isCorrect,
-            roundPoints = roundPoints,
-            newScore = newScore,
-            newStreak = newStreak,
-            newBestStreak = newBestStreak,
-            newCorrectCount = newCorrectCount
+        val updatedPlayer = player.copy(
+            score = player.score + roundPoints,
+            streak = newStreak,
+            bestStreak = newBestStreak,
+            correctCount = newCorrectCount,
+            lastRoundIndex = roundIndex,
+            lastAnswerIndex = answerIndex,
+            lastAnswerCorrect = isCorrect,
+            lastRoundPoints = roundPoints
         )
-    }
+        val newPlayers = players.toMutableList().apply { this[idx] = updatedPlayer }
+        _players.value = newPlayers
 
-    private fun persistPersonalMatchHistory(room: RoomDoc, players: List<RoomPlayerDoc>) {
-        val sorted = players.sortedByDescending { it.score }
-        val myIdx = sorted.indexOfFirst { it.uid == currentUserId }
-        if (myIdx < 0) return
-        historySaved = true
-        val me = sorted[myIdx]
-        viewModelScope.launch {
-            repository.saveMatchHistory(
-                roomCode = room.code,
-                rank = myIdx + 1,
-                totalPlayers = sorted.size,
-                score = me.score.toInt(),
-                correctCount = me.correctCount.toInt(),
-                totalRounds = room.questionIds.size.coerceAtLeast(1),
-                bestStreak = me.bestStreak.toInt(),
-                attributeFilter = room.parsedFilter()
-            )
+        // Fast auto-reveal if every participating player has locked in
+        if (newPlayers.isNotEmpty() && newPlayers.all { it.lastRoundIndex >= roundIndex }) {
+            tickerJob?.cancel()
+            fastRevealJob?.cancel()
+            fastRevealJob = viewModelScope.launch {
+                delay(650L)
+                if (_room.value?.status == RoomStatus.QUESTION &&
+                    _room.value?.currentQuestionIndex == roundIndex
+                ) {
+                    transitionHostPhase(RoomStatus.REVEAL)
+                }
+            }
         }
+
+        Result.success(Unit)
     }
 
     fun replayQuestionVoice() {
-        val room = latestRoom
-        val roundIdx = room?.currentQuestionIndex?.toInt() ?: -1
+        if (!isHostMode) return
+        val room = _room.value
+        val roundIdx = room?.currentQuestionIndex ?: -1
         val qId = room?.questionIds?.getOrNull(roundIdx)
         val resolved = if (room != null && qId != null) {
             DotaQuizEngine.resolveQuestion(qId, room.matchSeed, roundIdx)
@@ -480,22 +528,27 @@ class LiveRoomViewModel(
     }
 
     fun toggleHostVoiceMute() {
+        if (!isHostMode) return
         voicePlayer.toggleMute()
     }
 
     fun leaveOrCloseRoom(onDone: () -> Unit) {
+        tickerJob?.cancel()
+        fastRevealJob?.cancel()
+        clientPollJob?.cancel()
         voicePlayer.stop()
+        lanDiscovery.unregisterHostRoom()
         lanServer.stop()
         _lanServerUrl.value = null
-        val room = latestRoom
-        viewModelScope.launch {
-            if (room != null && room.parsedStatus() == RoomStatus.LOBBY) {
-                if (room.hostUid == currentUserId) {
-                    repository.deleteRoom(room.code)
-                } else {
-                    repository.removePlayer(room.code, currentUserId)
-                }
+
+        val baseUrl = remoteBaseUrl
+        val code = remoteRoomCode
+        if (!isHostMode && baseUrl != null && code != null) {
+            viewModelScope.launch {
+                LocalLanClient.leaveRoom(baseUrl, code, myPlayerId)
+                onDone()
             }
+        } else {
             onDone()
         }
     }
@@ -507,11 +560,26 @@ class LiveRoomViewModel(
     override fun onCleared() {
         super.onCleared()
         tickerJob?.cancel()
+        fastRevealJob?.cancel()
+        clientPollJob?.cancel()
         voicePlayer.release()
+        lanDiscovery.unregisterHostRoom()
         lanServer.stop()
     }
 
-    companion object {
-        private const val TAG = "LiveRoomVM"
-    }
+    private data class CoreSnapshot(
+        val room: LocalRoomState?,
+        val players: List<LocalPlayer>,
+        val remoteQuestion: ResolvedQuestion?,
+        val remainingMs: Long,
+        val fatalError: String?
+    )
+
+    private data class AuxSnapshot(
+        val lanServerUrl: String?,
+        val lanServerError: String?,
+        val actionBusy: Boolean,
+        val actionError: String?,
+        val voiceState: HostVoiceUiState
+    )
 }

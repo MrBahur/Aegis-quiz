@@ -1,48 +1,41 @@
 <resources>
     <string name="app_name">Aegis Quiz</string>
-    <string name="auth_tagline">DOTA 2 HERO LINES • LIVE MULTIPLAYER</string>
-    <string name="auth_headline">Name the Hero Behind the Line</string>
-    <string name="auth_subtitle">Host live Kahoot-style rooms with friends on Android and local Wi-Fi browsers. 126 Dota 2 heroes, authentic hero lines only.</string>
-    <string name="sign_in_with_google">Sign in with Google</string>
-    <string name="signing_in">Entering the Arena…</string>
-    <string name="sign_out">Sign Out</string>
 
-    <string name="nav_arena">Arena</string>
-    <string name="nav_history">History</string>
-
-    <string name="hub_host_title">Host a Room</string>
-    <string name="hub_host_subtitle">Configure rounds, timer &amp; hero pool. Invite Android &amp; browser players.</string>
-    <string name="hub_join_title">Join with Code</string>
-    <string name="hub_join_subtitle">Enter a 6-character room code to battle live.</string>
-    <string name="hub_active_rooms">Your Active Rooms</string>
-    <string name="hub_no_active_rooms">No active rooms yet. Host a match or enter a friend\'s room code to begin.</string>
+    <string name="hub_subtitle">LOCAL WI-FI ARENA • NO LOGIN</string>
+    <string name="hub_host_title">Host a Local Room</string>
+    <string name="hub_host_subtitle">Play Dota 2 hero voices on this phone. Friends join on the same Wi-Fi via browser or app.</string>
+    <string name="hub_join_title">Join on Wi-Fi</string>
+    <string name="hub_join_subtitle">Connect to a Host phone on the same Wi-Fi using its local link.</string>
+    <string name="hub_nearby_rooms">Nearby Wi-Fi Rooms</string>
+    <string name="hub_refresh_rooms">Refresh</string>
+    <string name="hub_scanning_rooms">Scanning Wi-Fi for nearby Host rooms…</string>
+    <string name="hub_no_nearby_rooms">No Host rooms found on this Wi-Fi yet. Start hosting a match, or ask the Host for their Wi-Fi link.</string>
     <string name="hub_catalog_badge">126 Heroes • 378 Authentic Hero Lines</string>
 
-    <string name="host_sheet_title">Configure Match</string>
+    <string name="host_sheet_title">Configure Local Match</string>
     <string name="host_rounds_label">Rounds</string>
     <string name="host_timer_label">Seconds per Round</string>
     <string name="host_attribute_label">Hero Attribute Pool</string>
     <string name="host_plays_label">Host Plays Too</string>
     <string name="host_plays_desc">Turn off for Host Screen Only mode</string>
-    <string name="host_open_lobby">Open Lobby</string>
+    <string name="host_open_lobby">Open Local Lobby</string>
 
-    <string name="join_sheet_title">Join Live Room</string>
-    <string name="join_code_label">6-Character Room Code</string>
+    <string name="join_sheet_title">Join Wi-Fi Room</string>
+    <string name="join_address_label">Host Wi-Fi Address</string>
+    <string name="join_address_hint">192.168.1.5:8080</string>
     <string name="join_nickname_label">Arena Nickname</string>
     <string name="join_crest_label">Hero Crest</string>
     <string name="join_enter_arena">Enter Arena</string>
 
-    <string name="lobby_room_code">ROOM CODE</string>
+    <string name="lobby_room_code">LOCAL ROOM</string>
     <string name="lobby_copy_code">Copy Code</string>
-    <string name="lobby_share_invite">Share</string>
-    <string name="lobby_browser_title">Web Browser Join (Same Wi-Fi)</string>
-    <string name="lobby_browser_desc">Let friends on laptops or other phones join from Chrome or Safari with zero app install.</string>
+    <string name="lobby_share_invite">Share Link</string>
+    <string name="lobby_browser_title">Join on Same Wi-Fi (Browser or App)</string>
+    <string name="lobby_browser_desc">Friends can open this link in Chrome or Safari with no app install—or tap your room in the Android app.</string>
     <string name="lobby_browser_copy_url">Copy Link</string>
     <string name="lobby_players_heading">Heroes in Lobby</string>
     <string name="lobby_waiting_host">Waiting for Host to start the match…</string>
     <string name="lobby_start_match">Start Match</string>
-    <string name="lobby_leave">Leave Room</string>
-    <string name="lobby_close">Close Room</string>
 
     <string name="phase_get_ready">INCOMING HERO LINE</string>
     <string name="phase_round_of">ROUND %1$d OF %2$d</string>
@@ -56,20 +49,10 @@
     <string name="phase_standings_title">Arena Standings</string>
     <string name="phase_podium_title">Aegis Champions</string>
     <string name="phase_return_hub">Return to Arena Hub</string>
-    <string name="phase_host_new_match">Host New Match</string>
 
-    <string name="history_title">Match History</string>
-    <string name="history_empty_title">No Completed Matches Yet</string>
-    <string name="history_empty_desc">Finish a live multiplayer room to record your Aegis rank, accuracy, and best Dota killstreak.</string>
-    <string name="history_stat_matches">Matches</string>
-    <string name="history_stat_wins">1st Place</string>
-    <string name="history_stat_accuracy">Accuracy</string>
-    <string name="history_stat_streak">Best Streak</string>
-
-    <string name="error_retry">Retry</string>
     <string name="error_dismiss">Dismiss</string>
     <string name="leave_dialog_title">Leave Live Arena?</string>
-    <string name="leave_dialog_body">You will disconnect from this match room.</string>
+    <string name="leave_dialog_body">You will disconnect from this local match room.</string>
     <string name="leave_dialog_confirm">Leave</string>
     <string name="leave_dialog_cancel">Stay</string>
 

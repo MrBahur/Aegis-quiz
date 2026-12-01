@@ -4,9 +4,10 @@ import android.content.Context
 import android.util.Log
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
-import com.example.data.firestore.RoomDoc
-import com.example.data.firestore.RoomPlayerDoc
-import com.example.data.firestore.RoomStatus
+import com.example.data.local.ClientType
+import com.example.data.local.LocalPlayer
+import com.example.data.local.LocalRoomState
+import com.example.data.local.RoomStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -25,22 +26,28 @@ import java.nio.charset.StandardCharsets
 import java.util.UUID
 
 interface LanBridgeDelegate {
-    fun currentRoom(): RoomDoc?
-    fun currentPlayers(): List<RoomPlayerDoc>
+    fun currentRoom(): LocalRoomState?
+    fun currentPlayers(): List<LocalPlayer>
     fun currentRemainingMs(): Long
-    suspend fun onWebPlayerJoin(
+    suspend fun onRemotePlayerJoin(
         roomCode: String,
-        webPlayerId: String,
+        playerId: String,
         displayName: String,
-        avatar: HeroAttribute
+        avatar: HeroAttribute,
+        clientType: ClientType
     ): Result<Unit>
 
-    suspend fun onWebPlayerAnswer(
+    suspend fun onRemotePlayerAnswer(
         roomCode: String,
-        webPlayerId: String,
+        playerId: String,
         roundIndex: Int,
         answerIndex: Int
     ): Result<Unit>
+
+    suspend fun onRemotePlayerLeave(
+        roomCode: String,
+        playerId: String
+    )
 }
 
 class LocalLanWebServer(
@@ -62,7 +69,7 @@ class LocalLanWebServer(
     var activePort: Int? = null
         private set
 
-    fun start(roomCode: String): Result<String> {
+    fun start(): Result<String> {
         stop()
         var boundSocket: ServerSocket? = null
         for (port in 8080..8090) {
@@ -94,7 +101,7 @@ class LocalLanWebServer(
 
         val ip = resolveLocalIpv4Address() ?: "127.0.0.1"
         val port = activePort ?: 8080
-        return Result.success("http://$ip:$port/?code=$roomCode")
+        return Result.success("http://$ip:$port")
     }
 
     fun stop() {
@@ -164,6 +171,11 @@ class LocalLanWebServer(
                     writeResponse(output, 200, "application/json; charset=utf-8", responseJson.toByteArray())
                 }
 
+                method == "POST" && path == "/api/leave" -> {
+                    val responseJson = handleLeave(bodyStr)
+                    writeResponse(output, 200, "application/json; charset=utf-8", responseJson.toByteArray())
+                }
+
                 else -> {
                     writeResponse(
                         output,
@@ -179,25 +191,29 @@ class LocalLanWebServer(
     private suspend fun handleJoin(bodyStr: String): String {
         return try {
             val json = JSONObject(bodyStr)
-            val code = json.optString("code", "").uppercase().trim()
-            val displayName = json.optString("displayName", "Browser Hero").trim().take(32)
+            val requestedCode = json.optString("code", "").uppercase().trim()
+            val displayName = json.optString("displayName", "Arena Hero").trim().take(28).ifBlank { "Arena Hero" }
             val avatar = HeroAttribute.fromRaw(json.optString("avatarKey", "STRENGTH"))
+            val clientType = ClientType.fromRaw(json.optString("clientType", "WEB"))
 
             val room = delegate.currentRoom()
-            if (room == null || !room.code.equals(code, ignoreCase = true)) {
-                return JSONObject().put("ok", false).put("error", "Room $code is not active on this host.").toString()
+                ?: return JSONObject().put("ok", false).put("error", "No active room on this Host.").toString()
+
+            if (requestedCode.isNotEmpty() && !room.code.equals(requestedCode, ignoreCase = true)) {
+                return JSONObject().put("ok", false).put("error", "Room $requestedCode is not active on this Host.").toString()
             }
-            if (room.parsedStatus() != RoomStatus.LOBBY) {
-                return JSONObject().put("ok", false).put("error", "Match $code has already started.").toString()
+            if (room.status != RoomStatus.LOBBY) {
+                return JSONObject().put("ok", false).put("error", "Match ${room.code} has already started.").toString()
             }
 
+            val prefix = if (clientType == ClientType.WEB) "web" else "app"
             val token = UUID.randomUUID().toString().replace("-", "").take(12)
-            val webPlayerId = "web_$token"
-            val result = delegate.onWebPlayerJoin(room.code, webPlayerId, displayName, avatar)
+            val playerId = "${prefix}_$token"
+            val result = delegate.onRemotePlayerJoin(room.code, playerId, displayName, avatar, clientType)
             if (result.isSuccess) {
                 JSONObject()
                     .put("ok", true)
-                    .put("playerId", webPlayerId)
+                    .put("playerId", playerId)
                     .put("roomCode", room.code)
                     .toString()
             } else {
@@ -219,7 +235,7 @@ class LocalLanWebServer(
             val roundIndex = json.optInt("roundIndex", -1)
             val answerIndex = json.optInt("answerIndex", -1)
 
-            val result = delegate.onWebPlayerAnswer(code, playerId, roundIndex, answerIndex)
+            val result = delegate.onRemotePlayerAnswer(code, playerId, roundIndex, answerIndex)
             if (result.isSuccess) {
                 JSONObject().put("ok", true).toString()
             } else {
@@ -233,35 +249,49 @@ class LocalLanWebServer(
         }
     }
 
+    private suspend fun handleLeave(bodyStr: String): String {
+        return try {
+            val json = JSONObject(bodyStr)
+            val code = json.optString("code", "").uppercase().trim()
+            val playerId = json.optString("playerId", "").trim()
+            if (playerId.isNotBlank()) {
+                delegate.onRemotePlayerLeave(code, playerId)
+            }
+            JSONObject().put("ok", true).toString()
+        } catch (_: Exception) {
+            JSONObject().put("ok", true).toString()
+        }
+    }
+
     private fun buildStateJson(requestedCode: String): String {
         val room = delegate.currentRoom()
         if (room == null || (requestedCode.isNotEmpty() && !room.code.equals(requestedCode, ignoreCase = true))) {
             return JSONObject().put("ok", false).put("error", "Room is no longer active.").toString()
         }
-        val players = delegate.currentPlayers()
-        val roundIdx = room.currentQuestionIndex.toInt()
+        val players = delegate.currentPlayers().sortedByDescending { it.score }
+        val roundIdx = room.currentQuestionIndex
         val qId = room.questionIds.getOrNull(roundIdx)
         val resolved = if (qId != null) {
             DotaQuizEngine.resolveQuestion(qId, room.matchSeed, roundIdx)
         } else null
 
-        val status = room.parsedStatus()
+        val status = room.status
         val playersArray = JSONArray()
         var answeredCount = 0
         val voteCounts = IntArray(4)
 
         players.forEach { p ->
-            if (p.lastRoundIndex.toInt() == roundIdx) {
+            if (p.lastRoundIndex == roundIdx) {
                 answeredCount++
-                val ansIdx = p.lastAnswerIndex.toInt()
+                val ansIdx = p.lastAnswerIndex
                 if (ansIdx in 0..3) voteCounts[ansIdx]++
             }
             playersArray.put(
                 JSONObject().apply {
                     put("uid", p.uid)
                     put("displayName", p.displayName)
-                    put("avatarKey", p.avatarKey)
-                    put("clientType", p.clientType)
+                    put("avatarKey", p.avatar.name)
+                    put("clientType", p.clientType.name)
                     put("score", p.score)
                     put("streak", p.streak)
                     put("bestStreak", p.bestStreak)
@@ -277,10 +307,13 @@ class LocalLanWebServer(
         val root = JSONObject().apply {
             put("ok", true)
             put("code", room.code)
+            put("hostUid", room.hostUid)
             put("hostName", room.hostName)
             put("status", status.name)
             put("roundCount", room.roundCount)
             put("timeLimitSec", room.timeLimitSec)
+            put("attributeFilter", room.attributeFilter.name)
+            put("hostParticipating", room.hostParticipating)
             put("currentQuestionIndex", roundIdx)
             put("remainingMs", delegate.currentRemainingMs())
             put("answeredCount", answeredCount)
