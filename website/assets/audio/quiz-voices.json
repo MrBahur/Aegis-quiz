@@ -1,0 +1,694 @@
+{
+  "abaddon_2": {
+    "category": "Hero lines",
+    "hero": "Abaddon",
+    "text": "The fog of war is no match for the mist of fate.",
+    "path": "assets/audio/dota-plus/Vo_abaddon_abad_begin_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a5/Vo_abaddon_abad_begin_02.mp3/revision/latest?cb=20201004183857",
+    "sha256": "0ec828a650d242416e989bb2590b8ab7ea57db5167c476c2b041e2358ce9917c",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "The fog of war is no match for the mist of fate."
+  },
+  "alchemist_1": {
+    "text": "Better living through alchemy!",
+    "path": "assets/audio/hero-responses/Vo_alchemist_alch_level_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d2/Vo_alchemist_alch_level_05.mp3/revision/latest?cb=20201004191110",
+    "sourcePage": "Alchemist/Responses",
+    "revision": 2156702,
+    "quote": "Better living through alchemy!",
+    "sha256": "007cb93bcc344b1913f6b25b0eaff4a9e9cd7e145a6eea0771e0c1e7502f9394"
+  },
+  "antimage_1": {
+    "category": "Hero lines",
+    "hero": "Anti-Mage",
+    "text": "Magic is an abomination.",
+    "path": "assets/audio/dota-plus/Vo_antimage_anti_magicuser_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a0/Vo_antimage_anti_magicuser_01.mp3/revision/latest?cb=20200711080040",
+    "sha256": "3ecb67c4c019f8f3eac3b0bff521ab912dfca21a436a700d3cfefb3927217f19",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Magic is an abomination."
+  },
+  "antimage_2": {
+    "text": "The magic ends here.",
+    "path": "assets/audio/hero-responses/Vo_antimage_anti_spawn_04.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9d/Vo_antimage_anti_spawn_04.mp3/revision/latest?cb=20200711080158",
+    "sourcePage": "Anti-Mage/Responses",
+    "revision": 1983911,
+    "quote": "The magic ends here.",
+    "sha256": "73addc1df9f8135e04d6fd18527e75b92e812a6b91f5c24733dcdf5b5497ab43"
+  },
+  "antimage_3": {
+    "category": "Hero lines",
+    "hero": "Anti-Mage",
+    "text": "Magic thyself out of that.",
+    "path": "assets/audio/dota-plus/Vo_antimage_anti_kill_08.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/05/Vo_antimage_anti_kill_08.mp3/revision/latest?cb=20200711075958",
+    "sha256": "070ab7dd456e955eeb62d32b4a740c3d399123dd5d8a31607590b715991149b6",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Magic thyself out of that!"
+  },
+  "arc_warden_2": {
+    "category": "Hero lines",
+    "hero": "Arc Warden",
+    "text": "You will just have to accept this, and move on.",
+    "path": "assets/audio/dota-plus/Vo_arc_warden_arcwar_kill_12.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/27/Vo_arc_warden_arcwar_kill_12.mp3/revision/latest?cb=20201009173727",
+    "sha256": "332160a25a5742efa62f239689a1560004fe920c6d53d7af82d8926d3033bd74",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You will just have to accept this, and move on."
+  },
+  "axe_1": {
+    "category": "Hero lines",
+    "hero": "Axe",
+    "text": "I said good day, sir!",
+    "path": "assets/audio/dota-plus/Vo_axe_axe_deny_16.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8e/Vo_axe_axe_deny_16.mp3/revision/latest?cb=20201009174935",
+    "sha256": "eb0bdbc2bf97a5238b47ebdb5368627115ffad8a09e2caaabcf6bf70c31a6826",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "I said good day, sir!"
+  },
+  "axe_2": {
+    "text": "Axe brings the axe!",
+    "path": "assets/audio/hero-responses/Vo_axe_axe_attack_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/39/Vo_axe_axe_attack_05.mp3/revision/latest?cb=20201009174734",
+    "sourcePage": "Axe/Responses",
+    "revision": 2176559,
+    "quote": "Axe brings the axe!",
+    "sha256": "6972f8af5ba86d2c3aee29049f0ab7a106afb643d0306c5afc05399ee4c991ec"
+  },
+  "axe_3": {
+    "text": "You get nothing. Good day, sir!",
+    "path": "assets/audio/hero-responses/Vo_axe_axe_deny_15.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/14/Vo_axe_axe_deny_15.mp3/revision/latest?cb=20201009174932",
+    "sourcePage": "Axe/Responses",
+    "revision": 2176559,
+    "quote": "You get nothing! Good day, sir!",
+    "sha256": "b32f7351591b76299c3808a98aa978d83399b17fda8cf7eb8794b317e87fd172"
+  },
+  "brewmaster_1": {
+    "category": "Hero lines",
+    "hero": "Brewmaster",
+    "text": "What kind of pub is this?",
+    "path": "assets/audio/dota-plus/Vo_brewmaster_brew_spawn_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/e1/Vo_brewmaster_brew_spawn_05.mp3/revision/latest?cb=20201010183129",
+    "sha256": "6667ec1bf12a87a962b5278efa0f93fe61a037ce2fb197a3f691d66600319dfa",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "What kind of pub is this?"
+  },
+  "centaur_1": {
+    "category": "Hero lines",
+    "hero": "Centaur Warrunner",
+    "text": "Hurts you more than it hurts me.",
+    "path": "assets/audio/dota-plus/Vo_centaur_cent_doub_edge_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/54/Vo_centaur_cent_doub_edge_05.mp3/revision/latest?cb=20201010185801",
+    "sha256": "8dba2e9451aeaf94e0398726c8be0ff4222bab5ecad85b6d831ccf6a3580f2fd",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Hurts you more than it hurts me!"
+  },
+  "clinkz_1": {
+    "text": "Better to run than curse the road.",
+    "path": "assets/audio/hero-responses/Vo_clinkz_clinkz_move_12.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/6d/Vo_clinkz_clinkz_move_12.mp3/revision/latest?cb=20201010194003",
+    "sourcePage": "Clinkz/Responses",
+    "revision": 2198723,
+    "quote": "Better to run than curse the road.",
+    "sha256": "57e77ac5ac0e437fbfea466f4635128a193f398248e90a8c96ca790195e7d1cd"
+  },
+  "clockwerk_3": {
+    "text": "I am a can of whoop-ass!",
+    "path": "assets/audio/hero-responses/Vo_rattletrap_ratt_attack_13.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/70/Vo_rattletrap_ratt_attack_13.mp3/revision/latest?cb=20201018151235",
+    "sourcePage": "Clockwerk/Responses",
+    "revision": 1959124,
+    "quote": "I am a can of whoop-ass!",
+    "sha256": "1ecdbcb624a4ab1eb60b484ba4bb679a8a4f1d7151a9e8edfa233678c3773dba"
+  },
+  "crystal_maiden_1": {
+    "text": "Swift as the wolves of Icewrack...",
+    "path": "assets/audio/hero-responses/Vo_crystalmaiden_cm_move_11.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/aa/Vo_crystalmaiden_cm_move_11.mp3/revision/latest?cb=20201010195629",
+    "sourcePage": "Crystal_Maiden/Responses",
+    "revision": 2238149,
+    "quote": "Swift as the wolves of Icewrack!",
+    "sha256": "ce1d233dfa6d8c5456614686e24eb35e2ff15d387f215bf1f9a1ab670dcd3b33"
+  },
+  "crystal_maiden_2": {
+    "category": "Hero lines",
+    "hero": "Crystal Maiden",
+    "text": "It just keeps getting better.",
+    "path": "assets/audio/dota-plus/Vo_crystalmaiden_cm_respawn_06.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ed/Vo_crystalmaiden_cm_respawn_06.mp3/revision/latest?cb=20201010195753",
+    "sha256": "15f8eff1a5edfe25487f245ab72242b1cc890c47201013a46d7b965c347fa3e7",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "It just keeps getting better!"
+  },
+  "dark_seer_1": {
+    "category": "Hero lines",
+    "hero": "Dark Seer",
+    "text": "Your life, much like your head, lacked a point.",
+    "path": "assets/audio/dota-plus/Vo_dark_seer_dkseer_kill_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f5/Vo_dark_seer_dkseer_kill_01.mp3/revision/latest?cb=20201010200355",
+    "sha256": "6d07cd81719aba6a7b59753292f02f29e4671f032504eae5939a93f745f4e8bc",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Your life, much like your head, lacked a point."
+  },
+  "doom_1": {
+    "text": "You are doomed.",
+    "path": "assets/audio/hero-responses/Vo_doom_bringer_doom_ability_doom_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/cf/Vo_doom_bringer_doom_ability_doom_05.mp3/revision/latest?cb=20201010214951",
+    "sourcePage": "Doom/Responses",
+    "revision": 2229235,
+    "quote": "You are doomed!",
+    "sha256": "77de5e6398ee70d4bc156cac01d5f8c6121b25a620786150ca41fb546bed0cb9"
+  },
+  "earthshaker_2": {
+    "text": "Chaos Dunk!",
+    "path": "assets/audio/hero-responses/Vo_earthshaker_erth_ability_echo_03.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/16/Vo_earthshaker_erth_ability_echo_03.mp3/revision/latest?cb=20201011121328",
+    "sourcePage": "Earthshaker/Responses",
+    "revision": 1900921,
+    "quote": "Chaos dunk!",
+    "sha256": "3bd1c34be8f8dc92290770d13308560e0a653c538a60c6d52b588f7ec3b64d74"
+  },
+  "earthshaker_3": {
+    "category": "Hero lines",
+    "hero": "Earthshaker",
+    "text": "Slammin'…?",
+    "path": "assets/audio/dota-plus/Vo_earthshaker_erth_ability_echo_06.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/01/Vo_earthshaker_erth_ability_echo_06.mp3/revision/latest?cb=20201011121333",
+    "sha256": "859af3740e89479d99bfb7ce4d96411521f98161d840784a1ec6fc80d1cd1420",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Slammin'!"
+  },
+  "elder_titan_1": {
+    "category": "Hero lines",
+    "hero": "Elder Titan",
+    "text": "Get off my lawn!",
+    "path": "assets/audio/dota-plus/Vo_elder_titan_elder_lose_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d5/Vo_elder_titan_elder_lose_05.mp3/revision/latest?cb=20201011124455",
+    "sha256": "52b342f575141d2cff673d5209beb5470658adab2ca042a4afe569de780fd7ab",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Get off my lawn!"
+  },
+  "ember_spirit_1": {
+    "category": "Hero lines",
+    "hero": "Ember Spirit",
+    "text": "Balance in all things.",
+    "path": "assets/audio/dota-plus/Vo_ember_spirit_embr_move_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d8/Vo_ember_spirit_embr_move_02.mp3/revision/latest?cb=20201011125808",
+    "sha256": "970470a517e99d16b949d60c86c23623795cff81a61b56ceb629bbc13213d145",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Balance in all things."
+  },
+  "ember_spirit_2": {
+    "text": "Four words is plenty.",
+    "path": "assets/audio/hero-responses/Vo_ember_spirit_embr_rare_03.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1e/Vo_ember_spirit_embr_rare_03.mp3/revision/latest?cb=20201011125949",
+    "sourcePage": "Ember_Spirit/Responses",
+    "revision": 2193530,
+    "quote": "Four words is plenty.",
+    "sha256": "ce184dd4704b0f361b7c34fcc4045ce94e488c6361dbb55594d9aa1657fad155"
+  },
+  "enchantress_1": {
+    "category": "Hero lines",
+    "hero": "Enchantress",
+    "text": "Sproink.",
+    "path": "assets/audio/dota-plus/Vo_enchantress_ench_deny_15.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4f/Vo_enchantress_ench_deny_15.mp3/revision/latest?cb=20201011130739",
+    "sha256": "4f5a974916c1edaa88a9d3087fa53be7a7d822adbac1866e4b290c158fc0c1ec",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Sproink!"
+  },
+  "enchantress_3": {
+    "category": "Hero lines",
+    "hero": "Enchantress",
+    "text": "You know what I love? Everything!",
+    "path": "assets/audio/dota-plus/Vo_enchantress_ench_rare_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/89/Vo_enchantress_ench_rare_01.mp3/revision/latest?cb=20201011131312",
+    "sha256": "a1427dfd3dd35b425dfd0c9d8cec792cbeb3abc65c73382b006bad4911858f52",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You know what I love? Everything!"
+  },
+  "enigma_1": {
+    "category": "Hero lines",
+    "hero": "Enigma",
+    "text": "If light cannot escape me, what hope have you?",
+    "path": "assets/audio/dota-plus/Vo_enigma_enig_ability_black_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/09/Vo_enigma_enig_ability_black_01.mp3/revision/latest?cb=20201011133049",
+    "sha256": "1da7de8b1b655313ad5c262bc5bd5a7481a5cf2ed5f655599c4530d28b83f017",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "If light cannot escape me, what hope have you?"
+  },
+  "faceless_void_3": {
+    "text": "From a place beyond time, and time beyond counting.",
+    "path": "assets/audio/hero-responses/Vo_faceless_void_face_spawn_04.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/04/Vo_faceless_void_face_spawn_04.mp3/revision/latest?cb=20201011143821",
+    "sourcePage": "Faceless_Void/Responses",
+    "revision": 2235847,
+    "quote": "From a place beyond time, and time beyond counting.",
+    "sha256": "ce61a0109d7175cf25d7564c620658380099ab4190eaca9667a204dfac4ccaf2"
+  },
+  "invoker_1": {
+    "category": "Hero lines",
+    "hero": "Invoker",
+    "text": "One of my favorites.",
+    "path": "assets/audio/dota-plus/Vo_invoker_invo_ability_invoke_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/6e/Vo_invoker_invo_ability_invoke_01.mp3/revision/latest?cb=20210625231650",
+    "sha256": "bebeb024b18a336801c1c88e43203534fc85cc45b16af630dda9c437876610a5",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "One of my favorites!"
+  },
+  "invoker_2": {
+    "category": "Hero lines",
+    "hero": "Invoker",
+    "text": "I am a beacon of knowledge blazing out across a black sea of ignorance.",
+    "path": "assets/audio/dota-plus/Vo_invoker_invo_level_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/59/Vo_invoker_invo_level_05.mp3/revision/latest?cb=20210625232325",
+    "sha256": "ff634991d87bc328b0fca61246ecb20bad5a8ae8cf56b11737bc41f97c09c5f9",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "I am a beacon of knowledge blazing out across a black sea of ignorance!"
+  },
+  "kunkka_1": {
+    "text": "Step lively now, your Admiral is on board!",
+    "path": "assets/audio/hero-responses/Vo_kunkka_kunk_spawn_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c8/Vo_kunkka_kunk_spawn_05.mp3/revision/latest?cb=20201013225745",
+    "sourcePage": "Kunkka/Responses",
+    "revision": 2236436,
+    "quote": "Step lively now, your Admiral is on board!",
+    "sha256": "33f470ebef59a5a0f5818603c997652b5a8890a6b2822de1c0be5a9cd7ee584e"
+  },
+  "kunkka_2": {
+    "text": "Now that was a fail-boat!",
+    "path": "assets/audio/hero-responses/Vo_kunkka_kunk_ability_failure_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a6/Vo_kunkka_kunk_ability_failure_02.mp3/revision/latest?cb=20201013225817",
+    "sourcePage": "Kunkka/Responses",
+    "revision": 2236436,
+    "quote": "Now that was a fail boat!",
+    "sha256": "9c1dfe8bc9f20f5d328372881ace3a02fa3f971a46e23f41d6505949708a34b5"
+  },
+  "kunkka_3": {
+    "category": "Hero lines",
+    "hero": "Kunkka",
+    "text": "You set sail for fail.",
+    "path": "assets/audio/dota-plus/Vo_kunkka_kunk_kill_13.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d4/Vo_kunkka_kunk_kill_13.mp3/revision/latest?cb=20201013225306",
+    "sha256": "ed58e2b3dfd085ab483faf835db58eca469e6892ae7b85cecd7753435286f61d",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You set sail for fail!"
+  },
+  "legion_commander_1": {
+    "text": "Fight me!",
+    "path": "assets/audio/hero-responses/Vo_legion_commander_legcom_duel_06.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/92/Vo_legion_commander_legcom_duel_06.mp3/revision/latest?cb=20201013232041",
+    "sourcePage": "Legion_Commander/Responses",
+    "revision": 2192725,
+    "quote": "Fight me!",
+    "sha256": "9b189c8b3dc8b7813e788665156532815b6b789711cb6ed830c213cc36a00475"
+  },
+  "leshrac_1": {
+    "category": "Hero lines",
+    "hero": "Leshrac",
+    "text": "A thousand of your kind have fallen before me.",
+    "path": "assets/audio/dota-plus/Vo_leshrac_lesh_kill_11.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0e/Vo_leshrac_lesh_kill_11.mp3/revision/latest?cb=20201013234824",
+    "sha256": "cc2616e185d56c1c56bf3880455ed0330af8a82d35ba952ca7aa68f48afc74c1",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "A thousand of your kind have fallen before me."
+  },
+  "leshrac_2": {
+    "text": "Imbalance demands it.",
+    "path": "assets/audio/hero-responses/Vo_leshrac_lesh_attack_09.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/67/Vo_leshrac_lesh_attack_09.mp3/revision/latest?cb=20201013234559",
+    "sourcePage": "Leshrac/Responses",
+    "revision": 1901516,
+    "quote": "Imbalance demands it!",
+    "sha256": "519e51042d956c1dc52602b80aa48ea7f2ac86aaccbb0bd01b2ee39e2e070c40"
+  },
+  "lina_2": {
+    "category": "Hero lines",
+    "hero": "Lina",
+    "text": "That was hot!",
+    "path": "assets/audio/dota-plus/Vo_lina_lina_kill_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d9/Vo_lina_lina_kill_01.mp3/revision/latest?cb=20201017003238",
+    "sha256": "30c99e4df97c9a77eded10662d25f2f11d9a25665590b68a5f3def1e27e44c0a",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "That was hot!"
+  },
+  "lina_3": {
+    "text": "Burn, baby, burn.",
+    "path": "assets/audio/hero-responses/Vo_lina_lina_kill_06.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/ab/Vo_lina_lina_kill_06.mp3/revision/latest?cb=20201017003247",
+    "sourcePage": "Lina/Responses",
+    "revision": 2194054,
+    "quote": "Burn baby, burn!",
+    "sha256": "571a56379770484561e6c92d74d1929d21b77beb5c1522850e024ce4f298eb6e"
+  },
+  "lycan_1": {
+    "category": "Hero lines",
+    "hero": "Lycan",
+    "text": "Wolves need no armor.",
+    "path": "assets/audio/dota-plus/Vo_lycan_lycan_attack_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7f/Vo_lycan_lycan_attack_05.mp3/revision/latest?cb=20201017011825",
+    "sha256": "540d32370b962885e58228454381d5c3d21cd872932bd2554c6edc703878a762",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Wolves need no armor."
+  },
+  "mirana_1": {
+    "category": "Hero lines",
+    "hero": "Mirana",
+    "text": "It was not luck but skill!",
+    "path": "assets/audio/dota-plus/Vo_mirana_mir_kill_04.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d5/Vo_mirana_mir_kill_04.mp3/revision/latest?cb=20211226113734",
+    "sha256": "8514b4b6071b04868b2aaeddc7a80fd5626c5ea451a8e5974771e2df862f120d",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "It was not luck, but skill!"
+  },
+  "natures_prophet_1": {
+    "category": "Hero lines",
+    "hero": "Nature's Prophet",
+    "text": "New life will make its home amongst your bones.",
+    "path": "assets/audio/dota-plus/Vo_furion_furi_kill_11.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0b/Vo_furion_furi_kill_11.mp3/revision/latest?cb=20201011144914",
+    "sha256": "bd3a3545c6efbabf6e3e6024c2679d32f3b22e3ea2dbc6f647b7b74ea43a0e34",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "New life will make its home amongst your bones."
+  },
+  "night_stalker_1": {
+    "text": "Day walker, night stalker.",
+    "path": "assets/audio/hero-responses/Vo_night_stalker_nstalk_move_07.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/03/Vo_night_stalker_nstalk_move_07.mp3/revision/latest?cb=20201017155022",
+    "sourcePage": "Night_Stalker/Responses",
+    "revision": 1901852,
+    "quote": "Day walker, night stalker.",
+    "sha256": "cd77389fdc798a31c0a26efc8d88926ffa2ccbd021e282c2ed6f8fbf1a8c5f6d"
+  },
+  "nyx_assassin_1": {
+    "category": "Hero lines",
+    "hero": "Nyx Assassin",
+    "text": "Nyx, Nyx, Nyx, Nyx.",
+    "path": "assets/audio/dota-plus/Vo_nyx_assassin_nyx_levelup_10.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/ca/Vo_nyx_assassin_nyx_levelup_10.mp3/revision/latest?cb=20201017160331",
+    "sha256": "f1c0278c0436e4ae02a9b17c48ad173fc5edcafa7f30c095b5c4b7450656c95d",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Nyx, Nyx, Nyx, Nyx."
+  },
+  "outworld_destroyer_1": {
+    "text": "Good news travels slowly, bad news has wings.",
+    "path": "assets/audio/hero-responses/Vo_outworld_destroyer_odest_levelup_08.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f5/Vo_outworld_destroyer_odest_levelup_08.mp3/revision/latest?cb=20201018121133",
+    "sourcePage": "Outworld_Destroyer/Responses",
+    "revision": 2176537,
+    "quote": "Good news travels slowly, bad news has wings.",
+    "sha256": "760f5a59c8f63311e923b6361e8cdbabfed2d6e939a3d45f603b5c39e9dcf541"
+  },
+  "pangolier_1": {
+    "category": "Hero lines",
+    "hero": "Pangolier",
+    "text": "Was that intentional? It looked intentional.",
+    "path": "assets/audio/dota-plus/Vo_pangolin_pangolin_kill_08.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0c/Vo_pangolin_pangolin_kill_08.mp3/revision/latest?cb=20200524131631",
+    "sha256": "808e47377a437f7bd1ff14899d25a633242cdfb76d3e9ad3c2230d310e6b3967",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Was that intentional? It looked intentional."
+  },
+  "phantom_lancer_1": {
+    "category": "Hero lines",
+    "hero": "Phantom Lancer",
+    "text": "We outnumbered you. We outnumber them all!",
+    "path": "assets/audio/dota-plus/Vo_phantom_lancer_plance_kill_10.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/39/Vo_phantom_lancer_plance_kill_10.mp3/revision/latest?cb=20201018134229",
+    "sha256": "1ed7ff9410e8b04c4652787780e734faff6d8e2cceaf6ad38b97bf3cb2f681fc",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "We outnumbered you. We outnumber them all!"
+  },
+  "puck_1": {
+    "category": "Hero lines",
+    "hero": "Puck",
+    "text": "Was that smart?",
+    "path": "assets/audio/dota-plus/Vo_puck_puck_ability_dreamcoil_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/83/Vo_puck_puck_ability_dreamcoil_05.mp3/revision/latest?cb=20201018140720",
+    "sha256": "3c30ce5d6cba469ee997015adaf077f06036d2095b21a42c65dfa77f754f919a",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Was that smart?"
+  },
+  "puck_2": {
+    "category": "Hero lines",
+    "hero": "Puck",
+    "text": "I find myself strangely drawn to this odd configuration of activity.",
+    "path": "assets/audio/dota-plus/Vo_puck_puck_battlebegins_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/08/Vo_puck_puck_battlebegins_01.mp3/revision/latest?cb=20201018135905",
+    "sha256": "04a7c1e4e92df7c1e64be2476eebd0757df876ec867fabb83f99cb8ab530b234",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "I find myself strangely drawn to this odd configuration of activity."
+  },
+  "pudge_1": {
+    "text": "Fresh meat!",
+    "path": "assets/audio/hero-responses/Vo_pudge_pud_ability_devour_07.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b1/Vo_pudge_pud_ability_devour_07.mp3/revision/latest?cb=20200821215330",
+    "sourcePage": "Pudge/Responses",
+    "revision": 2192727,
+    "quote": "Fresh meat!",
+    "sha256": "32869d18384610ffe96b9d1974904b7d49caf898d28b299ceb3db429b3481345"
+  },
+  "pudge_2": {
+    "text": "Get over here!",
+    "path": "assets/audio/hero-responses/Vo_pudge_pud_ability_hook_04.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/de/Vo_pudge_pud_ability_hook_04.mp3/revision/latest?cb=20200821215406",
+    "sourcePage": "Pudge/Responses",
+    "revision": 2192727,
+    "quote": "Get over here!",
+    "sha256": "82412a693bb7c001e9621caef333057c6bcfdb863ad27898b32d348bd1b3f993"
+  },
+  "queen_of_pain_1": {
+    "text": "There will be pain, there will be screaming.",
+    "path": "assets/audio/hero-responses/Vo_queenofpain_pain_spawn_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d0/Vo_queenofpain_pain_spawn_02.mp3/revision/latest?cb=20200612092323",
+    "sourcePage": "Queen_of_Pain/Responses",
+    "revision": 2086146,
+    "quote": "There will be pain, there will be screaming!",
+    "sha256": "8e057a9e26401850230edbc5c29a59ec3bc792b54b9822ac28dcb97089067afc"
+  },
+  "queen_of_pain_2": {
+    "text": "I love it when you resist.",
+    "path": "assets/audio/hero-responses/Vo_queenofpain_pain_cast_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fe/Vo_queenofpain_pain_cast_01.mp3/revision/latest?cb=20200612091953",
+    "sourcePage": "Queen_of_Pain/Responses",
+    "revision": 2086146,
+    "quote": "I love it when you resist.",
+    "sha256": "eef616dcfddc24258ba7da589acc4728c8359b4d9051dfbd58318b64da0239a7"
+  },
+  "razor_1": {
+    "category": "Hero lines",
+    "hero": "Razor",
+    "text": "Zapped your ass!",
+    "path": "assets/audio/dota-plus/Vo_razor_raz_kill_09.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/aa/Vo_razor_raz_kill_09.mp3/revision/latest?cb=20201018152418",
+    "sha256": "f3073371bc33ce4e6a63224c366557228de06110d113383a3a7bf237195daa17",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Zapped your ass!"
+  },
+  "razor_2": {
+    "category": "Hero lines",
+    "hero": "Razor",
+    "text": "You can run. You should run.",
+    "path": "assets/audio/dota-plus/Vo_razor_raz_cast_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ea/Vo_razor_raz_cast_01.mp3/revision/latest?cb=20201018152139",
+    "sha256": "3b4f534fa33bba35e763b9ba734cda6003ecb4a00368abed6eac7ca05e9137e1",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You can run, you should run!"
+  },
+  "rubick_1": {
+    "category": "Hero lines",
+    "hero": "Rubick",
+    "text": "Exquisite! Absolutely exquisite!",
+    "path": "assets/audio/dota-plus/Vo_rubick_rubick_itemrare_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/76/Vo_rubick_rubick_itemrare_01.mp3/revision/latest?cb=20201018160422",
+    "sha256": "c87c3a32cbe36382e74e2d40bb1d5c51887f10b954730d6c281ab0ffdba91946",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Exquisite! Absolutely exquisite!"
+  },
+  "shadow_fiend_1": {
+    "category": "Hero lines",
+    "hero": "Shadow Fiend",
+    "text": "Outplayed.",
+    "path": "assets/audio/dota-plus/Vo_nevermore_nev_deny_03.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d6/Vo_nevermore_nev_deny_03.mp3/revision/latest?cb=20201017152641",
+    "sha256": "dc01b57f88140d996815d2153f8f265910a63e17755d5e2ccab1086286d45415",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Outplayed!"
+  },
+  "shadow_shaman_1": {
+    "text": "Neia teia an da ka!",
+    "path": "assets/audio/hero-responses/Vo_shadowshaman_shad_ability_shackle_08.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f4/Vo_shadowshaman_shad_ability_shackle_08.mp3/revision/latest?cb=20201018181354",
+    "sourcePage": "Shadow_Shaman/Responses",
+    "revision": 2229604,
+    "quote": "Neia teia an da ka!",
+    "sha256": "47681545e18b76e07e99029930c481e734a1ce0ce347bca10e91facd98849d2f"
+  },
+  "silencer_1": {
+    "category": "Hero lines",
+    "hero": "Silencer",
+    "text": "Silence, fool!",
+    "path": "assets/audio/dota-plus/Vo_silencer_silen_ability_curse_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/08/Vo_silencer_silen_ability_curse_02.mp3/revision/latest?cb=20201018191340",
+    "sha256": "59b4d4f418aaffa18c42dbb5981b3bdb251bef5cdb0f55af13a788903ff12af8",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Silence, fool!"
+  },
+  "slardar_1": {
+    "category": "Hero lines",
+    "hero": "Slardar",
+    "text": "I came a long way to see you die.",
+    "path": "assets/audio/dota-plus/Vo_slardar_slar_longdistance_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c4/Vo_slardar_slar_longdistance_02.mp3/revision/latest?cb=20201018201847",
+    "sha256": "272534dfa246f284205f861be68676626ac60460b24436ae869bfbe623730969",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "I came a long way to see you die."
+  },
+  "slardar_2": {
+    "category": "Hero lines",
+    "hero": "Slardar",
+    "text": "You were out of your depth.",
+    "path": "assets/audio/dota-plus/Vo_slardar_slar_kill_03.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0b/Vo_slardar_slar_kill_03.mp3/revision/latest?cb=20201018201722",
+    "sha256": "067dc70f8061822e6e531137d0a1e0c824a329ef2fc460b79e1c8153627fb53e",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You were out of your depth!"
+  },
+  "slark_1": {
+    "category": "Hero lines",
+    "hero": "Slark",
+    "text": "Here, fishy-fishy.",
+    "path": "assets/audio/dota-plus/Vo_slark_slark_attack_13.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0b/Vo_slark_slark_attack_13.mp3/revision/latest?cb=20201018202343",
+    "sha256": "bc93c1670d3a95fb2de77c5e3fbc8bd30d8bd440632e157f23ed83b51607aa86",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Here, fishy-fishy!"
+  },
+  "sniper_1": {
+    "category": "Hero lines",
+    "hero": "Sniper",
+    "text": "Ho ho ha ha!",
+    "path": "assets/audio/dota-plus/Vo_sniper_snip_ability_shrapnel_03.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2f/Vo_sniper_snip_ability_shrapnel_03.mp3/revision/latest?cb=20201030101932",
+    "sha256": "00e3e058e0c032b8f038160735463b0ad65e2e78ebfe537380be646983ec9a28",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Ho ho, ha ha!"
+  },
+  "sniper_2": {
+    "text": "You got peeped!",
+    "path": "assets/audio/hero-responses/Vo_sniper_snip_ability_assass_04.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4c/Vo_sniper_snip_ability_assass_04.mp3/revision/latest?cb=20201030101747",
+    "sourcePage": "Sniper/Responses",
+    "revision": 2193865,
+    "quote": "You got peeped!",
+    "sha256": "dba2eec05d1bffb506f5d66367b69acd499a53d041e383d1fed1c8e4a3af99a1"
+  },
+  "sniper_3": {
+    "category": "Hero lines",
+    "hero": "Sniper",
+    "text": "Say goodbye to your head!",
+    "path": "assets/audio/dota-plus/Vo_sniper_snip_tf2_04.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a9/Vo_sniper_snip_tf2_04.mp3/revision/latest?cb=20201030104005",
+    "sha256": "40c4a24334842fb0c470da4a9a54dc7cb88ba2a307abeff362d86d34187b2484",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Say goodbye to your head!"
+  },
+  "sven_1": {
+    "category": "Hero lines",
+    "hero": "Sven",
+    "text": "You look stunned.",
+    "path": "assets/audio/dota-plus/Vo_sven_sven_ability_teleport_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/39/Vo_sven_sven_ability_teleport_01.mp3/revision/latest?cb=20201018223411",
+    "sha256": "f68356dfae3871d5935f40130d91838be5675c7c9e31c24aeb21be79234916c9",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You look stunned!"
+  },
+  "templar_assassin_1": {
+    "text": "The secret is out!",
+    "path": "assets/audio/hero-responses/Vo_templar_assassin_temp_fastres_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/3f/Vo_templar_assassin_temp_fastres_01.mp3/revision/latest?cb=20201020212000",
+    "sourcePage": "Templar_Assassin/Responses",
+    "revision": 1948510,
+    "quote": "The secret is out!",
+    "sha256": "242cecf009caf2b0682ba10729fa1c59b3f2e627d99e4a1cbdf9c667e1d105e8"
+  },
+  "tinker_1": {
+    "category": "Hero lines",
+    "hero": "Tinker",
+    "text": "Pew, pew, pew pew pew!",
+    "path": "assets/audio/dota-plus/Vo_tinker_tink_ability_laser_03.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/55/Vo_tinker_tink_ability_laser_03.mp3/revision/latest?cb=20201020224045",
+    "sha256": "6a0f0257641804788c605067e367cb9f48c10ead1ba8559a50cc07282d6c992d",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Pew, pew, pew, pew, pew!"
+  },
+  "tinker_2": {
+    "category": "Hero lines",
+    "hero": "Tinker",
+    "text": "You can keep your magic, I have laser beams!",
+    "path": "assets/audio/dota-plus/Vo_tinker_tink_ability_laser_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0d/Vo_tinker_tink_ability_laser_01.mp3/revision/latest?cb=20201020224041",
+    "sha256": "1926ac80bdfbd48435730977e45bb448793a19216dc6fcdff2b2b11844a727b7",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "You can keep your magic, I have laser beams!"
+  },
+  "treant_protector_1": {
+    "category": "Hero lines",
+    "hero": "Treant Protector",
+    "text": "A tree killed you. A tree!",
+    "path": "assets/audio/dota-plus/Vo_treant_treant_kill_11.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7a/Vo_treant_treant_kill_11.mp3/revision/latest?cb=20201021215849",
+    "sha256": "9b97288501daecc188763cb997aed324a355c39e455a8d2552b2f9ca85923338",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "A tree killed you. A tree!"
+  },
+  "tusk_1": {
+    "text": "Walrus Punch!",
+    "path": "assets/audio/hero-responses/Vo_tusk_tusk_superpunch_attack_01.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/95/Vo_tusk_tusk_superpunch_attack_01.mp3/revision/latest?cb=20201022201959",
+    "sourcePage": "Tusk/Responses",
+    "revision": 2231299,
+    "quote": "Walrus Punch!",
+    "sha256": "bd7279da6cad6bb9098c595a3000414b7893559e459449264397826326121a87"
+  },
+  "ursa_1": {
+    "category": "Hero lines",
+    "hero": "Ursa",
+    "text": "Fuzzy Wuzzy!",
+    "path": "assets/audio/dota-plus/Vo_ursa_ursa_spawn_05.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2a/Vo_ursa_ursa_spawn_05.mp3/revision/latest?cb=20201022210425",
+    "sha256": "b274c498249a83f67951e11ce1d82532caf3207a4cf3cedc507e42a921377fe8",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "Fuzzy Wuzzy!"
+  },
+  "windranger_1": {
+    "category": "Hero lines",
+    "hero": "Windranger",
+    "text": "If you weren't so damned dead, I'd shoot you again.",
+    "path": "assets/audio/dota-plus/Vo_windrunner_wind_kill_06.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/09/Vo_windrunner_wind_kill_06.mp3/revision/latest?cb=20200904224519",
+    "sha256": "e41a515e22275b7c51aa80c13c7525d9e4c13cec476ce977637f077899ce11ac",
+    "sourcePage": "Chat_Wheel/Dota_Plus",
+    "quote": "If you weren't so damned dead, I'd shoot you again!"
+  },
+  "witch_doctor_1": {
+    "text": "Look at it go!",
+    "path": "assets/audio/hero-responses/Vo_witchdoctor_wdoc_ability_cask_06.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f3/Vo_witchdoctor_wdoc_ability_cask_06.mp3/revision/latest?cb=20201022225908",
+    "sourcePage": "Witch_Doctor/Responses",
+    "revision": 2097163,
+    "quote": "Look at it go!",
+    "sha256": "e4110b1031b74d9adaa381e04047d6aadf2b8ad106263f2a9c204259b8b5b08f"
+  },
+  "zeus_1": {
+    "text": "You can't run from Heaven!",
+    "path": "assets/audio/hero-responses/Vo_zuus_zuus_ability_thunder_02.mp3",
+    "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/57/Vo_zuus_zuus_ability_thunder_02.mp3/revision/latest?cb=20200424161720",
+    "sourcePage": "Zeus/Responses",
+    "revision": 2193221,
+    "quote": "You can't run from heaven!",
+    "sha256": "c686ffd37bde243d4b66be816a7a8ad88f25745ac706e2ed90a4cf582925f015"
+  }
+}

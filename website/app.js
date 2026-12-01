@@ -5,7 +5,7 @@
  * authoritative game engine (same role as LiveRoomViewModel in host mode), and
  * players connect to it peer-to-peer over WebRTC data channels via PeerJS.
  * The only third-party services are the free public PeerJS broker (used just to
- * introduce browsers to each other) and the Dota 2 Wiki API for voice clips.
+ * introduce browsers to each other).
  */
 "use strict";
 
@@ -135,144 +135,32 @@ const Scoring = {
 };
 
 // ---------------------------------------------------------------------------
-// Hero voice resolver (port of DotaVoiceResolver, browser edition)
+// Hosted voice clips
 // ---------------------------------------------------------------------------
 
-const WIKI_API = "https://dota2.fandom.com/api.php";
-const SM2_REGEX = /(?:<sm2>|\{\{sm2\|)\s*([^<}|]+\.(?:mp3|ogg|wav))\s*(?:<\/sm2>|\}\})([^\n]*)/gi;
-const NON_VERBAL_HEROES = new Set(["io", "marci", "phoenix", "primal beast"]);
+let voiceManifest;
 
-const heroEntriesCache = new Map(); // hero name -> Promise<entries[]>
-const quoteUrlCache = new Map();    // quoteId -> url | null (null = page loaded, no match)
-const quoteInflight = new Map();    // quoteId -> Promise<url | null>
-
-async function fetchJson(url, timeoutMs = 6000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: ctrl.signal, referrerPolicy: "no-referrer" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
+function loadVoiceManifest() {
+  if (!voiceManifest) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4500);
+    voiceManifest = fetch("assets/audio/quiz-voices.json", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Voice manifest HTTP ${response.status}`);
+        return response.json();
+      })
+      .catch((error) => {
+        voiceManifest = undefined;
+        throw error;
+      })
+      .finally(() => clearTimeout(timeout));
   }
+  return voiceManifest;
 }
 
-function normalizeText(raw) {
-  return String(raw).toLowerCase()
-    .replace(/’/g, "'")
-    .replace(/don't/g, "do not").replace(/can't/g, "cannot").replace(/won't/g, "will not")
-    .replace(/you'll/g, "you will").replace(/you're/g, "you are").replace(/aren't/g, "are not")
-    .replace(/weren't/g, "were not").replace(/isn't/g, "is not").replace(/it's/g, "it is")
-    .replace(/that's/g, "that is").replace(/i'm/g, "i am").replace(/i'd/g, "i would")
-    .replace(/i've/g, "i have").replace(/i'll/g, "i will")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function tokenize(raw) {
-  const norm = normalizeText(raw);
-  return new Set(norm ? norm.split(" ") : []);
-}
-
-function parseVoiceEntries(wikitext) {
-  const entries = [];
-  for (const m of wikitext.matchAll(SM2_REGEX)) {
-    const filename = m[1].trim().replace(/ /g, "_");
-    if (!filename) continue;
-    const transcript = m[2]
-      .replace(/\[\[(?:[^|\]]*\|)?([^\]]+)\]\]/g, "$1")
-      .replace(/\{\{[^}]+\}\}/g, " ")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/''/g, "")
-      .trim();
-    entries.push({ filename, transcript, norm: normalizeText(transcript), tokens: tokenize(transcript) });
-  }
-  return entries;
-}
-
-function javaStringHash(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
-  return h;
-}
-
-function findBestEntry(heroName, quoteText, quoteId, entries) {
-  if (quoteText.trim().startsWith("*") || NON_VERBAL_HEROES.has(heroName.toLowerCase())) {
-    const preferred = entries.filter((e) => !/death|pain|hurt/i.test(e.filename));
-    const pool = preferred.length ? preferred : entries;
-    return pool[(javaStringHash(quoteId) & 0x7fffffff) % pool.length];
-  }
-  const targetNorm = normalizeText(quoteText);
-  const targetTokens = tokenize(quoteText);
-  if (!targetTokens.size) return null;
-
-  let best = null;
-  let bestScore = 0;
-  for (const entry of entries) {
-    if (!entry.tokens.size) continue;
-    if (entry.norm === targetNorm) return entry;
-    let overlap = 0;
-    for (const t of targetTokens) if (entry.tokens.has(t)) overlap++;
-    if (!overlap) continue;
-    const dice = (2 * overlap) / (targetTokens.size + entry.tokens.size);
-    const substring = entry.norm.length >= 8 && (entry.norm.includes(targetNorm) || targetNorm.includes(entry.norm)) ? 0.25 : 0;
-    const score = Math.min(1, dice + substring);
-    if (score > bestScore) { bestScore = score; best = entry; }
-  }
-  return bestScore >= 0.45 ? best : null;
-}
-
-function getHeroEntries(heroName) {
-  const key = heroName.toLowerCase();
-  if (!heroEntriesCache.has(key)) {
-    const page = `${heroName.replace(/ /g, "_")}/Responses`;
-    const url = `${WIKI_API}?action=parse&page=${encodeURIComponent(page)}&prop=wikitext&redirects=1&format=json&origin=*`;
-    const promise = fetchJson(url).then((data) => {
-      const text = data?.parse?.wikitext?.["*"];
-      if (!text) throw new Error("No wikitext");
-      return parseVoiceEntries(text);
-    });
-    // Never cache network failures: a later Replay should be able to recover.
-    promise.catch(() => heroEntriesCache.delete(key));
-    heroEntriesCache.set(key, promise);
-  }
-  return heroEntriesCache.get(key);
-}
-
-async function resolveFileUrl(filename) {
-  const url = `${WIKI_API}?action=query&titles=${encodeURIComponent("File:" + filename)}&prop=imageinfo&iiprop=url&format=json&origin=*`;
-  const data = await fetchJson(url);
-  for (const page of Object.values(data?.query?.pages || {})) {
-    const direct = page?.imageinfo?.[0]?.url;
-    if (direct && direct.startsWith("http")) return direct;
-  }
-  return null;
-}
-
-function resolveQuoteAudio(q) {
-  if (quoteUrlCache.has(q.quoteId)) return Promise.resolve(quoteUrlCache.get(q.quoteId));
-  if (quoteInflight.has(q.quoteId)) return quoteInflight.get(q.quoteId);
-  const promise = (async () => {
-    const entries = await getHeroEntries(q.hero.name);
-    const entry = entries.length ? findBestEntry(q.hero.name, q.quote, q.quoteId, entries) : null;
-    if (!entry) {
-      quoteUrlCache.set(q.quoteId, null);
-      return null;
-    }
-    const direct = await resolveFileUrl(entry.filename).catch(() => null);
-    const url = direct || `https://dota2.fandom.com/wiki/Special:FilePath/${encodeURIComponent(entry.filename)}`;
-    quoteUrlCache.set(q.quoteId, url);
-    return url;
-  })();
-  promise.finally(() => quoteInflight.delete(q.quoteId)).catch(() => {});
-  quoteInflight.set(q.quoteId, promise);
-  return promise;
-}
-
-function withTimeout(promise, ms) {
-  return Promise.race([promise, new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))]);
+async function resolveQuoteAudio(q) {
+  const entry = (await loadVoiceManifest())[q.quoteId];
+  return entry?.quote === q.quote ? entry.path : null;
 }
 
 // Host-only audio. Players' devices never play voices, so a room doesn't echo.
@@ -323,7 +211,7 @@ class VoicePlayer {
     if (this.muted) { this.set("MUTED"); return; }
     this.set("LOADING");
     let url = null;
-    try { url = await withTimeout(resolveQuoteAudio(q), 4500); } catch (_) { url = null; }
+    try { url = await resolveQuoteAudio(q); } catch (_) { url = null; }
     if (token !== this.token) return;
     if (!url) { this.speak(q, token); return; }
     this.audioActive = true;

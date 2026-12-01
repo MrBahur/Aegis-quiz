@@ -3,10 +3,10 @@ package com.example.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
+import com.example.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,7 +51,6 @@ class HostVoicePlayer(
 
     private var activePlaybackJob: Job? = null
     private var lastQuoteId: String? = null
-    private var lastHeroName: String? = null
     private var lastQuoteText: String? = null
 
     private fun ensureTtsInitialized() {
@@ -91,15 +90,14 @@ class HostVoicePlayer(
         }
     }
 
-    fun prefetch(quoteId: String, heroName: String, quoteText: String) {
+    fun prefetch() {
         scope.launch {
-            DotaVoiceResolver.resolveAudioForQuote(quoteId, heroName, quoteText)
+            DotaVoiceResolver.prefetch()
         }
     }
 
-    fun playQuestionVoice(quoteId: String, heroName: String, quoteText: String) {
+    fun playQuestionVoice(quoteId: String, quoteText: String) {
         lastQuoteId = quoteId
-        lastHeroName = heroName
         lastQuoteText = quoteText
 
         if (_state.value.isMuted) {
@@ -115,11 +113,11 @@ class HostVoicePlayer(
         )
 
         activePlaybackJob = scope.launch {
-            val resolved = DotaVoiceResolver.resolveAudioForQuote(quoteId, heroName, quoteText)
+            val url = DotaVoiceResolver.resolveAudioForQuote(quoteId, quoteText)
             if (_state.value.isMuted) return@launch
 
-            if (resolved != null) {
-                val started = playMp3Url(resolved.mp3Url, resolved.source, quoteText)
+            if (url != null) {
+                val started = playMp3Url(url, quoteText)
                 if (!started && !_state.value.isMuted) {
                     triggerTtsFallback(quoteText)
                 }
@@ -131,12 +129,11 @@ class HostVoicePlayer(
 
     fun replay() {
         val qId = lastQuoteId ?: return
-        val hero = lastHeroName ?: return
         val quote = lastQuoteText ?: return
         if (_state.value.isMuted) {
             _state.value = _state.value.copy(isMuted = false)
         }
-        playQuestionVoice(qId, hero, quote)
+        playQuestionVoice(qId, quote)
     }
 
     fun toggleMute() {
@@ -177,11 +174,11 @@ class HostVoicePlayer(
 
     private suspend fun playMp3Url(
         mp3Url: String,
-        sourceLabel: String,
         fallbackQuote: String
     ): Boolean = withContext(Dispatchers.Main) {
         try {
             releaseMediaPlayerOnly()
+            val sourceLabel = appContext.getString(R.string.app_name)
             val player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
@@ -189,11 +186,7 @@ class HostVoicePlayer(
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build()
                 )
-                setDataSource(
-                    appContext,
-                    Uri.parse(mp3Url),
-                    mapOf("User-Agent" to "AegisQuizAndroid/1.0 (https://github.com/aegis-quiz)")
-                )
+                setDataSource(mp3Url)
                 setOnPreparedListener { mp ->
                     if (_state.value.isMuted) {
                         releaseMediaPlayerOnly()

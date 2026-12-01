@@ -361,11 +361,7 @@ class LiveRoomViewModel(
                 val audioKey = "${updated.matchSeed}_$nextIndex"
                 if (lastPrefetchedAudioKey != audioKey) {
                     lastPrefetchedAudioKey = audioKey
-                    val qId = updated.questionIds.getOrNull(nextIndex)
-                    val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, updated.matchSeed, nextIndex) }
-                    if (resolved != null) {
-                        voicePlayer.prefetch(resolved.quoteId, resolved.correctHero.name, resolved.quote)
-                    }
+                    voicePlayer.prefetch()
                 }
                 startHostTimer(durationMs = 3_000L) {
                     viewModelScope.launch {
@@ -381,7 +377,7 @@ class LiveRoomViewModel(
                     val qId = updated.questionIds.getOrNull(nextIndex)
                     val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, updated.matchSeed, nextIndex) }
                     if (resolved != null) {
-                        voicePlayer.playQuestionVoice(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+                        voicePlayer.playQuestionVoice(resolved.quoteId, resolved.quote)
                     }
                 }
                 val totalMs = updated.timeLimitSec.coerceIn(10, 30) * 1000L
@@ -520,7 +516,7 @@ class LiveRoomViewModel(
             if (voicePlayer.state.value.isMuted) {
                 voicePlayer.toggleMute()
             } else {
-                voicePlayer.playQuestionVoice(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+                voicePlayer.playQuestionVoice(resolved.quoteId, resolved.quote)
             }
         } else {
             voicePlayer.replay()
