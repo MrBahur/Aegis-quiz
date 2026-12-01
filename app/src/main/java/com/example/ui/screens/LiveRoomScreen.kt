@@ -752,8 +752,8 @@ private fun QuestionPhaseView(
                     KahootAnswerTile(
                         index = idx,
                         heroName = hero.name,
-                        selected = lockedIn && me?.lastAnswerIndex?.toInt() == idx,
-                        dimmed = lockedIn && me?.lastAnswerIndex?.toInt() != idx,
+                        selected = lockedIn && me.lastAnswerIndex.toInt() == idx,
+                        dimmed = lockedIn && me.lastAnswerIndex.toInt() != idx,
                         isCorrectHighlight = false,
                         enabled = canTap,
                         onClick = { onSelectAnswer(idx) },
@@ -770,8 +770,8 @@ private fun QuestionPhaseView(
                     KahootAnswerTile(
                         index = idx,
                         heroName = hero.name,
-                        selected = lockedIn && me?.lastAnswerIndex?.toInt() == idx,
-                        dimmed = lockedIn && me?.lastAnswerIndex?.toInt() != idx,
+                        selected = lockedIn && me.lastAnswerIndex.toInt() == idx,
+                        dimmed = lockedIn && me.lastAnswerIndex.toInt() != idx,
                         isCorrectHighlight = false,
                         enabled = canTap,
                         onClick = { onSelectAnswer(idx) },
@@ -839,8 +839,8 @@ private fun RevealPhaseView(
     val roundIdx = data.room.currentQuestionIndex.toInt()
     val me = data.myPlayer
     val answeredThisRound = me != null && me.lastRoundIndex.toInt() == roundIdx
-    val myCorrect = answeredThisRound && me!!.lastAnswerCorrect
-    val streakLabel = if (myCorrect) KahootScoring.killstreakLabel(me!!.streak.toInt()) else null
+    val myCorrect = answeredThisRound && me.lastAnswerCorrect
+    val streakLabel = if (myCorrect) KahootScoring.killstreakLabel(me.streak.toInt()) else null
 
     val voteCounts = IntArray(4)
     data.players.forEach { p ->
