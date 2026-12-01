@@ -1,12 +1,12 @@
-# Aegis Quiz — Local Wi-Fi Dota 2 Hero Lines Trivia
+# Aegis Quiz — Dota 2 Hero Lines Trivia
 
-**Aegis Quiz** is a Kahoot-style live multiplayer trivia app for **Dota 2 hero voice lines**, built with Kotlin and Jetpack Compose. One phone acts as the **Host** (running a local Wi-Fi server and playing each hero's actual voice line aloud), while friends on the same Wi-Fi join instantly from **any web browser** (Chrome/Safari on phones or laptops) or from the **Android app**—with **zero login, zero accounts, and zero cloud backend required**.
+**Aegis Quiz** is a Kahoot-style live multiplayer trivia app for **Dota 2 hero voice lines**, built with Kotlin and Jetpack Compose. It offers two multiplayer modes: the Android app hosts on a local Wi-Fi network, while the separate browser-based web edition can connect players across networks using WebRTC and an optional Cloudflare TURN relay. Both modes work without login or accounts.
 
 ---
 
 ## Key Features
 
-- **100% Local Wi-Fi Multiplayer:** No Google Sign-In, no Firebase, no cloud fees. Everyone joins over the same Wi-Fi network (or the Host's mobile hotspot).
+- **Android App — Local Wi-Fi Multiplayer:** No Google Sign-In or Firebase. Android hosts and players join over the same Wi-Fi network (or the Host's mobile hotspot).
 - **Play from Browser or Android App:** The Host phone runs an embedded HTTP server (`http://<host-ip>:8080`) serving a full mobile-friendly web client (`index.html`) AND a JSON API for Android devices.
 - **Auto-Discovery on Android:** Nearby Android phones on the same Wi-Fi automatically see hosted rooms under **Nearby Wi-Fi Rooms** via DNS-SD/mDNS (`NsdManager`) for 1-tap joining.
 - **Complete Hero Vault:** All **126 Dota 2 heroes** and **378 authentic hero lines** across Strength, Agility, Intelligence, and Universal pools (no Dota Plus chat wheel lines).
@@ -17,7 +17,7 @@
 
 ## Play in the Browser (Web Edition)
 
-The `website/` folder holds a static, server-less version of the game that runs from a URL, with no install and no Wi-Fi restriction. The host's browser runs the match and players join from any network over WebRTC using the room code. Solo Practice mode is included. It deploys to **GitHub Pages** automatically through `.github/workflows/deploy-website.yml` (one-time setup: **Settings → Pages → Source: GitHub Actions**), and it works on Netlify, Cloudflare Pages or Vercel too. See [`website/README.md`](website/README.md).
+The `website/` folder holds a static, server-less version of the game that runs from a URL. The host's browser runs the match and players can join from other networks over WebRTC using the room code. Cross-network connections may use the optional Cloudflare TURN relay; it supplies temporary connection credentials and does not host or store the game. Same-network play can work without the relay. The Android app remains local-Wi-Fi only. Solo Practice mode is included. The site deploys to **GitHub Pages** automatically through `.github/workflows/deploy-website.yml` (one-time setup: **Settings → Pages → Source: GitHub Actions**), and it works on Netlify, Cloudflare Pages or Vercel too. See [`website/README.md`](website/README.md).
 
 ---
 
