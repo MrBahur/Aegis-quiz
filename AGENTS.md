@@ -42,6 +42,7 @@ Sub-module guides with domain-specific details:
 | Hero Voice Audio | `app/src/main/java/com/example/audio/` | `DotaVoiceResolver` (hosted `quiz-voices.json` manifest resolver), `HostVoicePlayer` (`MediaPlayer` + `TextToSpeech` fallback) |
 | State Management | `app/src/main/java/com/example/viewmodel/` | `ArenaHubViewModel` (mDNS scanning), `LiveRoomViewModel` (authoritative Host engine + Client polling) |
 | Web Edition | `website/` | Static, server-less port: host browser runs the engine (`HostSession`), players join over WebRTC (PeerJS). `heroes.js` is generated from the Kotlin catalog via `node website/scripts/build-catalog.mjs` |
+| TURN Proxy | `turn-proxy/` | Cloudflare Worker that keeps the TURN key server-side and returns short-lived Cloudflare Realtime TURN credentials to the web edition (`GET /ice`). Secrets are Worker secrets only. See `website/README.md` → "TURN relay proxy" |
 | UI & Theme | `app/src/main/java/com/example/ui/` | Material 3 Dark Dota 2 Arena theme (`Color.kt`, `Type.kt`, `Theme.kt`), `ArenaComponents.kt`, `ArenaHubScreen.kt`, `LiveRoomScreen.kt` |
 
 ---

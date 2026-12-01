@@ -27,45 +27,80 @@ const ICE_SERVERS = [
   { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
   { urls: "stun:stun.cloudflare.com:3478" }
 ];
-// Optional endpoint that returns a JSON array of ICE servers, appended to
-// ICE_SERVERS (e.g. Metered Open Relay). It holds an API key, so it is never
-// committed: the deploy workflow writes it into config.js from the
-// TURN_CREDENTIALS_URL repository secret. Locally it is empty (STUN only).
+// Optional endpoint that returns TURN servers, appended to ICE_SERVERS. It is
+// the URL of the turn-proxy Cloudflare Worker (../turn-proxy), which keeps the
+// TURN provider key server-side and returns a short-lived credential as
+// { iceServers: [...], expiresAt: <ms> }. A plain JSON array also works. The
+// deploy workflow writes it into config.js from the TURN_CREDENTIALS_URL
+// repository variable. Locally it is empty (STUN only) unless you edit config.js.
 const TURN_CREDENTIALS_URL = String(window.AEGIS_CONFIG?.turnCredentialsUrl || "");
 const JOIN_TIMEOUT_MS = 15000;
 const ICE_TIMEOUT_MS = 30000;
+const ICE_REFRESH_MARGIN_MS = 30 * 60 * 1000;
+const ICE_RETRY_MS = 5 * 60 * 1000;
 
 const isTurn = (server) => [].concat(server?.urls || []).some((u) => /^turns?:/i.test(String(u)));
 let iceServersPromise = null;
 let hasTurn = ICE_SERVERS.some(isTurn);
+// One shared RTCConfiguration. PeerJS keeps this object and reads it for every
+// new connection, so refreshing iceServers here also updates a long-running host.
+const rtcConfig = { iceServers: ICE_SERVERS };
+let iceRefreshTimer = null;
+
+async function fetchTurnServers() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const res = await fetch(TURN_CREDENTIALS_URL, { signal: ctrl.signal, cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json();
+    const list = Array.isArray(body) ? body : body?.iceServers;
+    const extra = Array.isArray(list) ? list.filter((s) => s && s.urls) : [];
+    if (!extra.length) throw new Error("No ICE servers returned");
+    const expiresAt = Number(body?.expiresAt) || 0;
+    return { servers: [...ICE_SERVERS, ...extra], expiresAt };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Refetches short-lived TURN credentials before they expire. */
+function scheduleIceRefresh(delayMs) {
+  clearTimeout(iceRefreshTimer);
+  iceRefreshTimer = setTimeout(async () => {
+    try {
+      const { servers, expiresAt } = await fetchTurnServers();
+      rtcConfig.iceServers = servers;
+      hasTurn = servers.some(isTurn);
+      if (expiresAt) scheduleIceRefresh(expiresAt - Date.now() - ICE_REFRESH_MARGIN_MS);
+    } catch (_) {
+      scheduleIceRefresh(ICE_RETRY_MS);
+    }
+  }, Math.min(Math.max(delayMs, ICE_RETRY_MS), 2 ** 31 - 1));
+}
 
 /** Resolves the ICE server list once per page load. Never rejects. */
 function loadIceServers() {
   if (iceServersPromise) return iceServersPromise;
   iceServersPromise = (async () => {
     if (!TURN_CREDENTIALS_URL) return ICE_SERVERS;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
-      const res = await fetch(TURN_CREDENTIALS_URL, { signal: ctrl.signal, cache: "no-store" });
-      const list = res.ok ? await res.json() : null;
-      const extra = Array.isArray(list) ? list.filter((s) => s && s.urls) : [];
-      if (!extra.length) throw new Error("No ICE servers returned");
-      const servers = [...ICE_SERVERS, ...extra];
+      const { servers, expiresAt } = await fetchTurnServers();
+      rtcConfig.iceServers = servers;
       hasTurn = servers.some(isTurn);
+      if (expiresAt) scheduleIceRefresh(expiresAt - Date.now() - ICE_REFRESH_MARGIN_MS);
       return servers;
     } catch (_) {
       iceServersPromise = null; // try again on the next connection attempt
-      return ICE_SERVERS;
-    } finally {
-      clearTimeout(timer);
+      return ICE_SERVERS; // STUN-only fallback when the proxy is unreachable
     }
   })();
   return iceServersPromise;
 }
 
 async function peerOptions() {
-  return { debug: 0, config: { iceServers: await loadIceServers() } };
+  await loadIceServers();
+  return { debug: 0, config: rtcConfig };
 }
 const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;

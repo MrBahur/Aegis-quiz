@@ -1,6 +1,6 @@
 # Aegis Quiz: Web Edition
 
-A static, server-less version of Aegis Quiz that anyone can play from a URL. It needs no build step, backend, accounts or API keys, so any free static host works.
+A static, server-less version of Aegis Quiz that anyone can play from a URL. The site needs no build step, backend, accounts or API keys, so any free static host works. Cross-network play optionally uses a tiny Cloudflare Worker for TURN credentials (see [TURN relay proxy](#turn-relay-proxy)).
 
 ## How it works
 
@@ -11,14 +11,60 @@ A static, server-less version of Aegis Quiz that anyone can play from a URL. It 
 | Player connection | `app.js` → `ClientSession` | `LiveRoomViewModel` (client mode) + `LocalLanClient` |
 | Hero voice playback (host only) | `app.js` → `VoicePlayer`, `resolveQuoteAudio` | `HostVoicePlayer`, `DotaVoiceResolver` |
 | Hero catalog | `heroes.js` (generated) | `DotaHeroCatalogPart1.kt` / `Part2.kt` |
+| TURN credentials | `../turn-proxy` (Cloudflare Worker) | not needed on a LAN |
 
 - **Multiplayer:** The host's browser tab runs the game. Players connect to it directly over WebRTC data channels through [PeerJS](https://peerjs.com). PeerJS's free public broker only introduces the browsers to each other, and the STUN servers in `ICE_SERVERS` (`app.js`) help them find a direct path. That works when both devices are on the same home Wi-Fi.
-- **Cross-network play needs TURN:** A phone on mobile data, guest/office Wi-Fi with client isolation, or strict NAT needs a TURN relay. The relays PeerJS used to bundle (`*.turn.peerjs.com`) have been shut down, so add your own: either a static entry in `ICE_SERVERS`, or a `TURN_CREDENTIALS_URL` repository secret (Settings → Secrets and variables → Actions) holding an endpoint that returns ICE servers as JSON, such as Metered Open Relay (`https://<app>.metered.live/api/v1/turn/credentials?apiKey=<key>`). The deploy workflow writes it into `config.js`; never commit it. Without one, players on those networks see a "couldn't open a connection to the host's device" message.
+- **Cross-network play needs TURN:** A phone on mobile data, guest/office Wi-Fi with client isolation, or strict NAT needs a TURN relay. The relays PeerJS used to bundle (`*.turn.peerjs.com`) have been shut down, so the site asks the [TURN relay proxy](#turn-relay-proxy) for a short-lived Cloudflare TURN credential when a room is created or joined. If the proxy is unreachable or not configured, the site falls back to STUN only. Same-Wi-Fi play still works, and players on blocked networks see a "couldn't open a connection to the host's device" message.
 - **Room codes:** A room code maps to the PeerJS id `aegisquiz-v1-<CODE>`. Join links look like `https://<site>/?code=K7M9P2`.
 - **No answer leaks:** During `QUESTION` the host never sends `correctIndex`, other players' picks, or score changes. Points are applied at `REVEAL`.
 - **Rejoin:** Each player gets a token in `sessionStorage`. If they refresh or drop mid-match, they come back as the same player.
 - **Voices:** Only the host plays audio. The browser loads clips from this site, and Android streams the same files from the GitHub Pages deployment. The browser reads lines aloud with `speechSynthesis` when a matching clip is unavailable.
 - **Solo Practice** works without multiplayer networking. A locally served copy also plays its bundled voice clips without internet access.
+
+## TURN relay proxy
+
+`../turn-proxy` is a Cloudflare Worker (free plan) that keeps the TURN key off the client. A TURN key is a long-lived secret, so it must never appear in `config.js` or anywhere else the browser can read.
+
+```
+browser ──GET /ice──▶ Worker (holds TURN key as a Worker secret)
+                        │ checks Origin, rate-limits per IP
+                        └─POST generate-ice-servers (ttl 3 h)──▶ Cloudflare Realtime TURN
+browser ◀── { iceServers: [turn:turn.cloudflare.com…, username, credential], expiresAt }
+```
+
+- **Per-request, short-lived credentials:** Each `/ice` call mints a new TURN username and password that expires after `CREDENTIAL_TTL_SECONDS` (3 h, maximum 48 h). A leaked credential stops working on its own. The site refreshes its credential 30 minutes before expiry, so new connections to a long-running host keep working.
+- **Locked down:** CORS allows only `ALLOWED_ORIGINS` (`https://mrbahur.github.io`) plus `http://localhost:<port>` and `http://127.0.0.1:<port>` (`ALLOW_LOCALHOST`). Every other origin, and requests with no `Origin`, get `403` with no CORS headers. A rate-limit binding allows 30 requests per minute per IP, and each page load uses one. Origin checks stop other websites, not scripts that fake the header, so the short TTL and the rate limit are what bound abuse.
+- **Fallback:** If the Worker is down, returns an error, or takes longer than 5 s, the site uses its built-in STUN servers.
+- **Cost:** Cloudflare Realtime TURN's first 1,000 GB per month are free, then $0.05/GB. A quiz sends a few kB per player, and only relayed connections count.
+
+### Why not Metered
+
+Metered's free tier only offers one long-lived credential. Its credential API (creating expiring credentials) returns "not available with the Free Tier", and new Metered credentials also take up to 2 minutes to start working. Cloudflare's credentials are per-request and work immediately.
+
+### One-time setup
+
+1. **TURN key:** Cloudflare dashboard → **Realtime → TURN Server → Create**. Note the *Turn Token ID* and *API Token*.
+2. **Worker secrets:** from `turn-proxy/`, run `npm ci`, then `npx wrangler login`, then:
+   ```bash
+   npx wrangler secret put TURN_KEY_ID          # paste the Turn Token ID
+   npx wrangler secret put TURN_KEY_API_TOKEN   # paste the API Token
+   npx wrangler deploy
+   ```
+   Wrangler prints the Worker URL, e.g. `https://aegis-quiz-turn-proxy.<subdomain>.workers.dev`.
+3. **Deploy from CI:** create a Cloudflare API token from the **Edit Cloudflare Workers** template and add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. `.github/workflows/deploy-turn-proxy.yml` tests the Worker on pull requests and deploys it on pushes to `main` that touch `turn-proxy/`. It never handles the TURN key.
+4. **Point the site at it:** add a repository **variable** (not a secret, since the URL is public anyway) `TURN_CREDENTIALS_URL` = `https://aegis-quiz-turn-proxy.<subdomain>.workers.dev/ice`, then re-run **Deploy Website**. The workflow writes it into `config.js` and refuses URLs with a query string, so an API key can't slip back in.
+
+To rotate the TURN key, create a new one, run the two `wrangler secret put` commands again, then delete the old key. The site needs no redeploy. To serve another domain, add it to `ALLOWED_ORIGINS` in `turn-proxy/wrangler.toml`.
+
+### Develop and test the Worker
+
+```bash
+cd turn-proxy && npm ci && npm test          # unit tests, no network
+# Local Worker with real TURN: pass the key through the environment (never a file)
+TURN_KEY_ID=… TURN_KEY_API_TOKEN=… CLOUDFLARE_INCLUDE_PROCESS_ENV=true npx wrangler dev --port 8787
+```
+
+To point a local copy of the site at it, temporarily set `turnCredentialsUrl: "http://127.0.0.1:8787/ice"` in `config.js`, but don't commit that.
 
 ## Run locally
 
