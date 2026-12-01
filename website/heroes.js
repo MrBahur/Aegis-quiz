@@ -7,9 +7,9 @@ window.AEGIS_HEROES = [
   "title": "Lord of Avernus",
   "attribute": "UNIVERSAL",
   "lines": [
-   "From the Font of Avernus, I come.",
+   "Deep I drink from the font of fate.",
    "The fog of war is no match for the mist of fate.",
-   "My blade is tempered in the black mist."
+   "In the mists of time you are but a blur."
   ]
  },
  {
@@ -19,8 +19,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "Better living through alchemy!",
-   "That was genius! Pure, unadulterated genius!",
-   "We got a whole lot of chemistry between us!"
+   "I can't believe I'm seeing this with my own eyes!",
+   "Failure is just another kind of success. The wrong kind."
   ]
  },
  {
@@ -29,9 +29,9 @@ window.AEGIS_HEROES = [
   "title": "Kaldr",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Time freezes over at my command.",
-   "Cold as the heat death of the universe.",
-   "I am too old for this, and yet I remain eternal."
+   "I waited ages but it was worth it.",
+   "Time to break the ice!",
+   "I'm too old for this!"
   ]
  },
  {
@@ -51,9 +51,9 @@ window.AEGIS_HEROES = [
   "title": "Zet",
   "attribute": "AGILITY",
   "lines": [
-   "The Self is fractured no longer.",
+   "The Self is no more.",
    "You will just have to accept this, and move on.",
-   "Discord must be quelled; unity restored."
+   "Unity must be achieved."
   ]
  },
  {
@@ -73,9 +73,9 @@ window.AEGIS_HEROES = [
   "title": "Atropos",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Blink dagger—really? What a nightmare.",
-   "Sweet dreams, my little prey.",
-   "I am the terror that wakes you in the dark."
+   "I've been dreaming of this moment.",
+   "Now your nightmare lasts forever!",
+   "Some dreams never die! Ahahahahahah!"
   ]
  },
  {
@@ -84,9 +84,9 @@ window.AEGIS_HEROES = [
   "title": "Jinzakk",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Oh yeah, riding high!",
-   "Nothing beats the smell of napalm at dawn.",
-   "Lassoed and ready to roast!"
+   "Aw yeah, off we ride into the sunset.",
+   "A message from on high: You're dead!",
+   "Ah, that's what I'm talking about!"
   ]
  },
  {
@@ -95,9 +95,9 @@ window.AEGIS_HEROES = [
   "title": "Karroch",
   "attribute": "UNIVERSAL",
   "lines": [
-   "The wild answers my call.",
-   "Hawk to the skies, boar to the hunt!",
-   "Hear the roar of the untamed!"
+   "It's not the size of the beast in the fight but…well, actually, size kinda helps.",
+   "I'll be creeping while you are sleeping.",
+   "Hmm, wish I'd learned how to read."
   ]
  },
  {
@@ -106,9 +106,9 @@ window.AEGIS_HEROES = [
   "title": "Strygwyr",
   "attribute": "AGILITY",
   "lines": [
-   "Do not run! You will only die tired.",
-   "The Flayed Twins demand crimson tribute.",
-   "I smell fear, and I smell blood."
+   "Over the field of battle, the smell of blood rises like a promise.",
+   "My drive for blood has found a donor!",
+   "I smell blood."
   ]
  },
  {
@@ -117,9 +117,9 @@ window.AEGIS_HEROES = [
   "title": "Gondar",
   "attribute": "AGILITY",
   "lines": [
-   "Nothing personal, it is just business.",
-   "Track them down, claim the gold.",
-   "A contract fulfilled is a purse well earned."
+   "Just business, nothing personal.",
+   "How many of you do I have to kill?",
+   "My allies have earned their keep."
   ]
  },
  {
@@ -129,8 +129,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "What kind of pub is this?",
-   "Three spirits, one mighty hangover.",
-   "Have one on the house!"
+   "What's wrong? Can't hold your liquor?.. Hello?",
+   "Ah, I love you guys."
   ]
  },
  {
@@ -139,9 +139,9 @@ window.AEGIS_HEROES = [
   "title": "Rigwarl",
   "attribute": "STRENGTH",
   "lines": [
-   "Right in the quills, mate!",
-   "Turn my back on you? Gladly!",
-   "Oi, who wants a proper scrap then?"
+   "Oy, oy, oy, save some of that keg for me, will ya, lads?",
+   "Oh, you want some of this… eh?",
+   "Ah, now I feel better."
   ]
  },
  {
@@ -150,9 +150,9 @@ window.AEGIS_HEROES = [
   "title": "Black Arachnia",
   "attribute": "AGILITY",
   "lines": [
-   "My children are hungry.",
-   "Step into my web, little fly.",
-   "A mother always protects her brood."
+   "I need this like I need another pair of legs.",
+   "You're not afraid of spiders, are you?",
+   "My palps are all atingle."
   ]
  },
  {
@@ -162,8 +162,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "Hurts you more than it hurts me!",
-   "Feel the thunder of my hooves!",
-   "No arena champion can outrun the stampede."
+   "I forgot about the kick on that one.",
+   "I shall honor your name."
   ]
  },
  {
@@ -172,9 +172,9 @@ window.AEGIS_HEROES = [
   "title": "Nessaj",
   "attribute": "STRENGTH",
   "lines": [
-   "Where ride the horsemen, chaos follows.",
-   "We are chaos! We are many!",
-   "Reality splinters before Armageddon."
+   "Where ride the horsemen, death shall follow.",
+   "I consign you to dust.",
+   "You were no match."
   ]
  },
  {
@@ -183,9 +183,9 @@ window.AEGIS_HEROES = [
   "title": "Holy Knight",
   "attribute": "UNIVERSAL",
   "lines": [
-   "All creatures serve the faithful.",
-   "By the grace of Obelis, be converted.",
-   "The hand of judgment falls upon the wicked."
+   "A fulfillment of the prophecy.",
+   "Can't escape your sins.",
+   "What blasphemy is this?"
   ]
  },
  {
@@ -195,8 +195,8 @@ window.AEGIS_HEROES = [
   "attribute": "AGILITY",
   "lines": [
    "Better to run than curse the road.",
-   "Fire and bone, swift as the wind.",
-   "A burning arrow waits in the shadows."
+   "Fire grows hungrier the more it's fed.",
+   "I'll burn your body to ashes."
   ]
  },
  {
@@ -205,8 +205,8 @@ window.AEGIS_HEROES = [
   "title": "Rattletrap",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Tin man, reporting for duty!",
-   "Cogs locked, rockets armed, let us rumble!",
+   "Hard on the outside, but with a soft delicious center.",
+   "Bleep bloop, I am a robot. Eh, just kidding.",
    "I am a can of whoop-ass!"
   ]
  },
@@ -218,7 +218,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "Swift as the wolves of Icewrack!",
    "It just keeps getting better!",
-   "Winter has come to the battlefield."
+   "Is it cold in here or is it just me?"
   ]
  },
  {
@@ -228,8 +228,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "Your life, much like your head, lacked a point.",
-   "A brilliant mind sees through every wall.",
-   "Vacuum pulls the foolish straight to their doom."
+   "We are not so different, my enemies and I. Except my brain is much larger.",
+   "Oh, you didn't see that coming, did you?"
   ]
  },
  {
@@ -238,9 +238,9 @@ window.AEGIS_HEROES = [
   "title": "Mireska Sunbreeze",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Jex! Did you see that?",
-   "Biggest oversight in the fae realm.",
-   "Never make a deal with a faerie."
+   "Oh-ho. Don't mind me. Just a wee fairy going about her business.",
+   "I don't know what I was expecting.",
+   "Are you ready to have some fun?"
   ]
  },
  {
@@ -249,9 +249,9 @@ window.AEGIS_HEROES = [
   "title": "Valora",
   "attribute": "STRENGTH",
   "lines": [
-   "By the light of the first star, I strike!",
-   "My hammer remembers the dawn of creation.",
-   "Night falls, yet the solar guardian endures."
+   "I bear the light of the first stars!",
+   "There are rules about that kind of thing where I come from.",
+   "Even at a fraction of my best, I outshine you immeasurably."
   ]
  },
  {
@@ -260,9 +260,9 @@ window.AEGIS_HEROES = [
   "title": "Shadow Priest",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Zzap! Right back from the brink!",
-   "Not yet—your grave can wait!",
-   "The Nothl Realm twists light into shadow."
+   "If killing you is wrong, I don't want to be right.",
+   "That was almost a disaster.",
+   "Oh, what a beauty!"
   ]
  },
  {
@@ -271,9 +271,9 @@ window.AEGIS_HEROES = [
   "title": "Krobelus",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Oh, my beautiful sisters, come forth!",
-   "I have seen the other side, and it keeps sending me back.",
-   "Exorcism awaits all who stand before me."
+   "Oh come to me, my beautiful ladies.",
+   "It did not take a prophet to see that coming.",
+   "I died a little just now."
   ]
  },
  {
@@ -282,9 +282,9 @@ window.AEGIS_HEROES = [
   "title": "Stormcrafter",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "They are trying to kill me!",
-   "Glimpse back to where you began!",
-   "Static storm gathers over the Red Mist."
+   "Now that's more like it.",
+   "I call down the thunder.",
+   "What weathermancery is this?"
   ]
  },
  {
@@ -294,8 +294,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "You are doomed!",
-   "Mess with the bull, you get the horns of hell.",
-   "Hellfire claims every mortal soul."
+   "Hemmehm, you were lucky this time.",
+   "I gambled, you lost."
   ]
  },
  {
@@ -304,9 +304,9 @@ window.AEGIS_HEROES = [
   "title": "Davion",
   "attribute": "STRENGTH",
   "lines": [
-   "Never make a deal with a dragon unless you are prepared to keep your end.",
-   "By sword and flame, I hold the line.",
-   "The blood of Slyrak burns within me."
+   "Just what I've been waiting for.",
+   "You fought and died with honor.",
+   "In strength is victory."
   ]
  },
  {
@@ -315,9 +315,9 @@ window.AEGIS_HEROES = [
   "title": "Traxex",
   "attribute": "AGILITY",
   "lines": [
-   "Now that you are dead, I find it easy to respect you.",
-   "Silence falls with a frost-tipped arrow.",
-   "Keep your distance, or pay the price."
+   "Now that you're dead, I find it easy to respect you.",
+   "I thought they warned you not to speak with rangers.",
+   "You'll have to do better than that!"
   ]
  },
  {
@@ -326,9 +326,9 @@ window.AEGIS_HEROES = [
   "title": "Kaolin",
   "attribute": "STRENGTH",
   "lines": [
-   "Through stone and tremor, balance is forged.",
-   "A remnant placed is a battle already won.",
-   "Wait for it—rock solid execution."
+   "You are learned in the ways of dying.",
+   "Yes, I just did that.",
+   "Who dares face me now."
   ]
  },
  {
@@ -337,7 +337,7 @@ window.AEGIS_HEROES = [
   "title": "Raigor Stonehoof",
   "attribute": "STRENGTH",
   "lines": [
-   "There may be many earths, but there is only one Earthshaker.",
+   "It was getting far too crowded.",
    "Chaos dunk!",
    "Slammin'!"
   ]
@@ -349,8 +349,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "Get off my lawn!",
-   "I forged this world, and I can split it apart.",
-   "My astral spirit remembers the Great Schism."
+   "You must learn respect for your elders.",
+   "Now shall the battle turn."
   ]
  },
  {
@@ -361,7 +361,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "Balance in all things.",
    "Four words is plenty.",
-   "Through fire, the spirit is tempered."
+   "A flash of inspiration!"
   ]
  },
  {
@@ -371,7 +371,7 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Sproink!",
-   "Do not be mad! I love winning!",
+   "Don't be mad.",
    "You know what I love? Everything!"
   ]
  },
@@ -382,8 +382,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "If light cannot escape me, what hope have you?",
-   "Stare into the abyss, and watch it pull you in.",
-   "Gravity bends all worlds to silence."
+   "Is this real? Am I…real?",
+   "Well, this is a paradox."
   ]
  },
  {
@@ -392,8 +392,8 @@ window.AEGIS_HEROES = [
   "title": "Darkterror",
   "attribute": "AGILITY",
   "lines": [
-   "I have no face, yet I see your end clearly.",
-   "Time stops inside the Chronosphere.",
+   "Some things were just not meant to be.",
+   "You lose face…and life.",
    "From a place beyond time, and time beyond counting."
   ]
  },
@@ -403,9 +403,9 @@ window.AEGIS_HEROES = [
   "title": "Inkbound Master",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Know your place, painted in black ink.",
-   "A masterpiece requires a little blood on the canvas.",
-   "Two souls bound by a single brushstroke."
+   "You die, yet your failure lives on.",
+   "These wretched fools have no idea.",
+   "You've a mind like a child."
   ]
  },
  {
@@ -414,9 +414,9 @@ window.AEGIS_HEROES = [
   "title": "Aurel",
   "attribute": "AGILITY",
   "lines": [
-   "I am too old for this nonsense! Fire the rockets!",
-   "Call down the barrage—watch the skies!",
-   "Holy mother of invention, it actually flies!"
+   "I belong in the sky, and you belong in the ground.",
+   "Let's go for a spin!",
+   "Got 'er oiled up and loaded!"
   ]
  },
  {
@@ -425,9 +425,9 @@ window.AEGIS_HEROES = [
   "title": "Tomokan Outlaw",
   "attribute": "AGILITY",
   "lines": [
-   "Proper skux, that shot!",
-   "Tied to a tree? Classic mistake, mate.",
-   "Catch me in the canopy if you can!"
+   "Proper skux.",
+   "Did you fall out of the nest as a baby?",
+   "Caught ya in your stubbies did we?"
   ]
  },
  {
@@ -436,9 +436,9 @@ window.AEGIS_HEROES = [
   "title": "Sacred Warrior",
   "attribute": "STRENGTH",
   "lines": [
-   "Another life offered to the Nothl gods.",
-   "The closer I come to death, the faster my spears fly.",
-   "Pain is merely fuel for the sacred flame."
+   "You gave all you could give but it was not enough.",
+   "Ahh, this will please the gods.",
+   "My life now has meaning!"
   ]
  },
  {
@@ -449,7 +449,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "One of my favorites!",
    "I am a beacon of knowledge blazing out across a black sea of ignorance!",
-   "Behold the meatball of pure arcane mastery!"
+   "Behold the meatball!"
   ]
  },
  {
@@ -458,9 +458,9 @@ window.AEGIS_HEROES = [
   "title": "Wisp",
   "attribute": "UNIVERSAL",
   "lines": [
-   "*Harmonic chime of tethered starlight*",
-   "*Resonant pulse echoing across the planes*",
-   "*Triumphant crystalline trill*"
+   "*Triumphant Beeps*",
+   "*Friendly Beeps*",
+   "*Ominous Beeps*"
   ]
  },
  {
@@ -469,9 +469,9 @@ window.AEGIS_HEROES = [
   "title": "Twin Head Dragon",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Fire and ice—twice the ruin.",
-   "Burn them down, then freeze the ashes.",
-   "Two heads really are deadlier than one."
+   "Fire and ice!",
+   "We are not amused.",
+   "That was cold blooded."
   ]
  },
  {
@@ -480,9 +480,9 @@ window.AEGIS_HEROES = [
   "title": "Yurnero",
   "attribute": "AGILITY",
   "lines": [
-   "There is a fine line between bravery and stupidity.",
-   "I am the Juggernaut!",
-   "My blade dances faster than the eye can follow."
+   "There's a fine line between bravery and stupidity.",
+   "I'll be back to finish this later.",
+   "How many blades am I holding up?"
   ]
  },
  {
@@ -491,9 +491,9 @@ window.AEGIS_HEROES = [
   "title": "Ezalor",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Do not run from the light!",
-   "Illuminate the path, old friend.",
-   "I may be ancient, yet my steed outruns them all."
+   "Do not fear the light—fear me!",
+   "Really now, you should have seen that coming.",
+   "Get off my lawn…eh, what's a lawn?"
   ]
  },
  {
@@ -525,8 +525,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "Fight me!",
-   "Never trust a demon, or a coward.",
-   "A duel to the death settles every argument."
+   "Never trust a demon.",
+   "I will tear you apart!"
   ]
  },
  {
@@ -537,7 +537,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "A thousand of your kind have fallen before me.",
    "Imbalance demands it!",
-   "All things must burn to reveal the truth."
+   "Ah ha ha! A world out of balance!"
   ]
  },
  {
@@ -547,8 +547,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Lich gonna have your mana!",
-   "Watch your step, it is six feet down.",
-   "Chain Frost bounces best among friends."
+   "Watch your step, it's six feet down.",
+   "Ha ha! Who's ready for a cold one?"
   ]
  },
  {
@@ -557,9 +557,9 @@ window.AEGIS_HEROES = [
   "title": "N'aix",
   "attribute": "STRENGTH",
   "lines": [
-   "Master commands, we obey… and feast!",
-   "The rage inside breaks every chain.",
-   "Fresh host, warm blood!"
+   "You feel the red hand of death.",
+   "This pleases the Master.",
+   "The master is here!"
   ]
  },
  {
@@ -568,7 +568,7 @@ window.AEGIS_HEROES = [
   "title": "Slayer",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Come to mama—it is about to get hot!",
+   "It's not the heat, it's the humiliation.",
    "That was hot!",
    "Burn baby, burn!"
   ]
@@ -579,9 +579,9 @@ window.AEGIS_HEROES = [
   "title": "Demon Witch",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "I have been to hell and back, and back to hell… and back!",
-   "Finger of Death—point and erase.",
-   "You thought you could cross the Demon Witch?"
+   "Feel the rage of a mage!",
+   "Ah, sorry to disappoint you.",
+   "I've got the magic touch."
   ]
  },
  {
@@ -590,9 +590,9 @@ window.AEGIS_HEROES = [
   "title": "Sylla",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Spirit Bear, tear them limb from limb!",
-   "The Bear Clan remembers every oath.",
-   "Two claws, one ancient duty."
+   "This burden may be more than I can bear. Heh.",
+   "I should know better by now.",
+   "Skill comes with age!"
   ]
  },
  {
@@ -601,9 +601,9 @@ window.AEGIS_HEROES = [
   "title": "Moon Rider",
   "attribute": "AGILITY",
   "lines": [
-   "For Selemene and the Dark Moon!",
-   "Nova, my faithful mount, charge!",
-   "Selling mayonnaise? No—Selemene!"
+   "First blood! For Selemene and for the Dark Moon!",
+   "Let the sky tear down the unworthy!",
+   "Lost in the woods, are you?"
   ]
  },
  {
@@ -613,8 +613,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "Wolves need no armor.",
-   "The pack hunts together at midnight.",
-   "Run while you still have legs!"
+   "Go ahead, just try to kill me!",
+   "The wolf is at your door."
   ]
  },
  {
@@ -623,9 +623,9 @@ window.AEGIS_HEROES = [
   "title": "Magnoceros",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Horn first, questions never!",
-   "All of you, right here—Reverse Polarity!",
-   "Skewer through the whole formation!"
+   "I tell you what. You touch my horn, I break your face.",
+   "Yes, this will do just fine.",
+   "Was there ever any doubt?"
   ]
  },
  {
@@ -634,9 +634,9 @@ window.AEGIS_HEROES = [
   "title": "Loyal Companion",
   "attribute": "UNIVERSAL",
   "lines": [
-   "*Confident battle whistle*",
-   "*Sharp rallying whistle before the strike*",
-   "*Cheerful victory whistle*"
+   "*Greeting Whistle*",
+   "*Surprised Whistle*",
+   "*Impressed Whistle*"
   ]
  },
  {
@@ -645,9 +645,9 @@ window.AEGIS_HEROES = [
   "title": "First Son of Heaven",
   "attribute": "STRENGTH",
   "lines": [
-   "Welcome to my Arena of Blood!",
-   "This is Dota!",
-   "Da da da da-da! Victory belongs to the god of war!"
+   "My thanks will come later, when you least expect it.",
+   "THIS IS DOOOOTAAAAA!",
+   "Ha ha ha! I'll always remember how foolish you looked..."
   ]
  },
  {
@@ -656,9 +656,9 @@ window.AEGIS_HEROES = [
   "title": "Gorgon",
   "attribute": "AGILITY",
   "lines": [
-   "Look into my eyes and turn to stone.",
-   "Power is the only beauty worth keeping.",
-   "A serpent never forgets a betrayal."
+   "Don't resist the cobra, little bird.",
+   "Power is the only beauty.",
+   "You knew I was cold-blooded."
   ]
  },
  {
@@ -667,9 +667,9 @@ window.AEGIS_HEROES = [
   "title": "Geomancer",
   "attribute": "AGILITY",
   "lines": [
-   "Hey, how ya doin'?!",
-   "Meepo! More Meepos! Always more Meepos!",
-   "Nothing a shovel and four brothers cannot fix."
+   "How ya doin?",
+   "I guess size ain't everything, eh? Eh!? Ha ha ha aww it is.",
+   "I feel fine. Don't know what everyone's worried about."
   ]
  },
  {
@@ -679,8 +679,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "It was not luck, but skill!",
-   "Sagan, leap into the moonlight!",
-   "A sacred arrow finds its mark from afar."
+   "Run like the dogs you are!",
+   "A gift from the night!"
   ]
  },
  {
@@ -689,9 +689,9 @@ window.AEGIS_HEROES = [
   "title": "Sun Wukong",
   "attribute": "AGILITY",
   "lines": [
-   "I do not need a crown to know I am king.",
-   "Did you really think that tree was harmless?",
-   "Seventy-two transformations and you still fell for a branch!"
+   "Ohh, I'll be signing autographs out front.",
+   "Hey, you're almost as good as me.",
+   "This was over before it started."
   ]
  },
  {
@@ -700,9 +700,9 @@ window.AEGIS_HEROES = [
   "title": "Elemental Tide",
   "attribute": "AGILITY",
   "lines": [
-   "H2-Owned!",
-   "You are washed up!",
-   "Like water, I take whatever form breaks you."
+   "I like what I see.",
+   "You're washed up!",
+   "You're in over your head."
   ]
  },
  {
@@ -711,9 +711,9 @@ window.AEGIS_HEROES = [
   "title": "Master of the Dead",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Death wears twin pistols and never misses.",
-   "Step past the veil and meet your reckoning.",
-   "Pierce the Veil—no armor can save a soul."
+   "How do you put up with these fools?",
+   "Valora, how long have you been on this world?",
+   "A grim end awaits you, friend."
   ]
  },
  {
@@ -722,9 +722,9 @@ window.AEGIS_HEROES = [
   "title": "Slithice",
   "attribute": "AGILITY",
   "lines": [
-   "My song lulls the battlefield to sleep.",
-   "The tide rises, and my illusions multiply.",
-   "Honor lost beneath the waves must be reclaimed."
+   "My legs! I can't feel my legs.",
+   "That's enough out of you.",
+   "You're in deep now."
   ]
  },
  {
@@ -734,8 +734,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "New life will make its home amongst your bones.",
-   "The trees answer my summons everywhere.",
-   "Sprout first, teleport out before they notice."
+   "I'll tear you limb from limb.",
+   "Ah, the sun in my leaves."
   ]
  },
  {
@@ -744,9 +744,9 @@ window.AEGIS_HEROES = [
   "title": "Rotund'jere",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Breathe it in—the pestilence spreads.",
-   "The Reaper's Scythe claims what is owed.",
-   "What a splendidly unhealthy glow you have."
+   "Breathe it in.",
+   "What do you mean, cheer up? I'm quite cheerful.",
+   "I am the rotten apple that spoils the bunch."
   ]
  },
  {
@@ -756,8 +756,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "Day walker, night stalker.",
-   "If ever I put my claws on the sun, I will tear it from the sky.",
-   "Darkness falls, and the hunt begins."
+   "I'm the beast of bedtime tales.",
+   "And the hunt begins."
   ]
  },
  {
@@ -767,8 +767,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "Nyx, Nyx, Nyx, Nyx.",
-   "My queen demands your silence, and your mana.",
-   "Unseen carapace, lethal ambush."
+   "I'm waiting for you.",
+   "Five targets marked for death."
   ]
  },
  {
@@ -777,9 +777,9 @@ window.AEGIS_HEROES = [
   "title": "Aggron Stonebreak",
   "attribute": "STRENGTH",
   "lines": [
-   "That was skill, alright—pure skill!",
-   "We got a Multicast! Wait, how many is four?",
-   "Running is not as fun as hitting!"
+   "That was skill all right. Pure skill.",
+   "You need to work on your skill. Like us.",
+   "Running's not as fun as hitting. Not one bit fun."
   ]
  },
  {
@@ -788,9 +788,9 @@ window.AEGIS_HEROES = [
   "title": "Purist Thunderwrath",
   "attribute": "STRENGTH",
   "lines": [
-   "The Omniscience sees all and shields the faithful.",
-   "Judgment falls upon the unworthy!",
-   "No blade pierces the Guardian Angel."
+   "The All-knowing One senses your regret.",
+   "Be at peace you wretched fool.",
+   "Another stain on the battlefield."
   ]
  },
  {
@@ -799,9 +799,9 @@ window.AEGIS_HEROES = [
   "title": "Nerif",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "I want to die? No—you will die in a house fire!",
-   "False Promise delays the inevitable… or reverses it.",
-   "Even you should have seen that coming. But you did not."
+   "You will die in a house fire.",
+   "I admit this comes as a huge surprise.",
+   "Even you should've seen that coming. But you didn't."
   ]
  },
  {
@@ -811,8 +811,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Good news travels slowly, bad news has wings.",
-   "Your sanity eclipses into nothingness.",
-   "I bring grim tidings from the edge of the void."
+   "I could hear your caterwauling from clear out on the rim.",
+   "I have solid intelligence on what is to come."
   ]
  },
  {
@@ -822,8 +822,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "Was that intentional? It looked intentional.",
-   "A true swashbuckler always leaves a flourish!",
-   "Rolling Thunder—clear the lane, my friends!"
+   "So this whole mess is all your fault?",
+   "Were you watching? That's how it's done."
   ]
  },
  {
@@ -832,9 +832,9 @@ window.AEGIS_HEROES = [
   "title": "Mortred",
   "attribute": "AGILITY",
   "lines": [
-   "Some things were just meant to be cut.",
-   "One dagger, one critical strike, one silent end.",
-   "The Sisters of the Veil never leave a witness."
+   "Death at my hands is an honor.",
+   "How many daggers am I holding up?",
+   "That went well, I think."
   ]
  },
  {
@@ -844,8 +844,8 @@ window.AEGIS_HEROES = [
   "attribute": "AGILITY",
   "lines": [
    "We outnumbered you. We outnumber them all!",
-   "From one, an army of spears.",
-   "Strike one phantom, and two more take its place."
+   "From one: an army.",
+   "Numbers have accomplished what strategy alone could not."
   ]
  },
  {
@@ -854,9 +854,9 @@ window.AEGIS_HEROES = [
   "title": "Icarus",
   "attribute": "UNIVERSAL",
   "lines": [
-   "*Triumphant screech of solar rebirth*",
-   "*Blazing supernova cry across the sky*",
-   "*Radiant shriek of the immortal sun*"
+   "*Triumphant Squawk*",
+   "*Battle Squawk*",
+   "*Taunting Squawk*"
   ]
  },
  {
@@ -865,9 +865,9 @@ window.AEGIS_HEROES = [
   "title": "Apex Predator",
   "attribute": "STRENGTH",
   "lines": [
-   "*Earth-shattering tectonic roar*",
-   "*Feral stampede bellow shaking the lane*",
-   "*Thunderous pulverizing growl*"
+   "*Raawr*",
+   "*Raawr*",
+   "*Raawr*"
   ]
  },
  {
@@ -878,7 +878,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "Was that smart?",
    "I find myself strangely drawn to this odd configuration of activity.",
-   "Dream Coil binds you, yet I phase away!"
+   "Someone chose a poor time to put me out of commission."
   ]
  },
  {
@@ -889,7 +889,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "Fresh meat!",
    "Get over here!",
-   "Look who is coming for dinner!"
+   "Look who's coming for dinner!"
   ]
  },
  {
@@ -898,9 +898,9 @@ window.AEGIS_HEROES = [
   "title": "Oblivion",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "You are only making it worse!",
-   "Nether Ward punishes every reckless spell.",
-   "I will take a crack at that—life drain complete!"
+   "You're only making it worse.",
+   "Ah, this is going to be good.",
+   "I'll take a crack at it."
   ]
  },
  {
@@ -911,7 +911,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "There will be pain, there will be screaming!",
    "I love it when you resist.",
-   "A Sonic Wave straight through the heart."
+   "I know I'm a pain, but you love me anyway."
   ]
  },
  {
@@ -922,7 +922,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "Zapped your ass!",
    "You can run, you should run!",
-   "The Underscape collects every unpaid spark."
+   "Ah ahaha ha! You forgot to ground me!"
   ]
  },
  {
@@ -931,9 +931,9 @@ window.AEGIS_HEROES = [
   "title": "Stealth Assassin",
   "attribute": "AGILITY",
   "lines": [
-   "Peek-a-boo!",
-   "If you can see me, you are already dead.",
-   "Right behind you, never in front."
+   "Heh-ho, you didn't see that coming.",
+   "If you can see me, you're already dead.",
+   "I've been here the whole time."
   ]
  },
  {
@@ -954,8 +954,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Exquisite! Absolutely exquisite!",
-   "I am no thief; I merely borrow your finest spell.",
-   "Such fascinating energies—let me try that myself!"
+   "I am no thief. I merely borrow.",
+   "Let me try that!"
   ]
  },
  {
@@ -964,9 +964,9 @@ window.AEGIS_HEROES = [
   "title": "Crixalis",
   "attribute": "UNIVERSAL",
   "lines": [
-   "It is good to be king.",
-   "Where you tread, the Epicenter wakes.",
-   "Burrowstrike from beneath the dunes!"
+   "It's good to be King!",
+   "You have done a great service.",
+   "A Sandy V-V-Victory!"
   ]
  },
  {
@@ -975,9 +975,9 @@ window.AEGIS_HEROES = [
   "title": "Eredar",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Bow down to the shadow that owns your soul.",
-   "Disruption splits friend from shadow.",
-   "No demon lord rules above me."
+   "And they thought it could get no darker.",
+   "That's it: You're out of the cult.",
+   "You conspired against me."
   ]
  },
  {
@@ -987,8 +987,8 @@ window.AEGIS_HEROES = [
   "attribute": "AGILITY",
   "lines": [
    "Outplayed!",
-   "It is true, I have the soul of a poet—I just cannot remember where I put it.",
-   "One more soul for the Requiem!"
+   "It's true, I have the soul of a poet. I just can't remember where I put it.",
+   "A beautiful soul for my collection."
   ]
  },
  {
@@ -998,8 +998,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Neia teia an da ka!",
-   "Serpent Wards rise and swallow the tower!",
-   "Shackled tight—try moving now!"
+   "I see for you a future full of death!",
+   "Beat you like a drum!"
   ]
  },
  {
@@ -1009,8 +1009,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Silence, fool!",
-   "Quiet now—your intellect belongs to me.",
-   "Global Silence falls across the battlefield."
+   "Shhh, did you hear something?",
+   "What is that horrible noise?"
   ]
  },
  {
@@ -1019,9 +1019,9 @@ window.AEGIS_HEROES = [
   "title": "Dragonus",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "From the Ghastly Eyrie I can see to the ends of the world!",
-   "Missing middle! Oh wait, my flare already hit them.",
-   "Mystic Flare rains down from the heavens."
+   "That my friend was a mistake.",
+   "I shall not report you.",
+   "Court mage to the Nest of Thorns am I."
   ]
  },
  {
@@ -1032,7 +1032,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "I came a long way to see you die.",
    "You were out of your depth!",
-   "Corrosive Haze strips away every shield."
+   "Oh, how the deep ones will feast!"
   ]
  },
  {
@@ -1042,8 +1042,8 @@ window.AEGIS_HEROES = [
   "attribute": "AGILITY",
   "lines": [
    "Here, fishy-fishy!",
-   "Dark Reef could not hold me, and neither can you.",
-   "You took the bait—pounced and leashed!"
+   "I know I can trust you guys.",
+   "You took the bait."
   ]
  },
  {
@@ -1052,9 +1052,9 @@ window.AEGIS_HEROES = [
   "title": "Beatrix",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Mortimer, fire up the kisses!",
-   "Nothing like fresh cookies and scatterblast.",
-   "Do not mess with a Keen grandma and her lizard."
+   "I won't eat you, dear. But Mortimer might.",
+   "You looking for cookin tips, violence, or both?",
+   "Yee haw! Job's done before ya know it!"
   ]
  },
  {
@@ -1074,9 +1074,9 @@ window.AEGIS_HEROES = [
   "title": "Mercurial",
   "attribute": "AGILITY",
   "lines": [
-   "None can escape the haunt of shadows.",
-   "What is this place? Everywhere at once.",
-   "A spectral dagger bridges every distance."
+   "What strange properties this world has.",
+   "What is this place?",
+   "Can no one understand me?"
   ]
  },
  {
@@ -1085,9 +1085,9 @@ window.AEGIS_HEROES = [
   "title": "Barathrum",
   "attribute": "STRENGTH",
   "lines": [
-   "That is the spirit!",
-   "Nowhere to hide when the Charge locks on.",
-   "Across the entire map, I bring the bash!"
+   "That did not go as expected.",
+   "Hah, it's all coming together!",
+   "And there I go. Psyche!"
   ]
  },
  {
@@ -1096,9 +1096,9 @@ window.AEGIS_HEROES = [
   "title": "Raijin Thunderkeg",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Pudding Pop!",
-   "Who is that handsome devil?",
-   "Zip-zap! Looking for me?"
+   "Told you a storm was coming!",
+   "Ooh, who's that handsome devil?",
+   "I love this part!"
   ]
  },
  {
@@ -1108,8 +1108,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "You look stunned!",
-   "God's Strength answers every slight against honor.",
-   "The Vigil Codex is broken, yet my blade stays true."
+   "Hm…now what did we learn from this.",
+   "I'm going to count to one. One."
   ]
  },
  {
@@ -1118,9 +1118,9 @@ window.AEGIS_HEROES = [
   "title": "Squee, Spleen, and Spoon",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Where did they go? Everywhere!",
-   "Do not step there—too late! Boom!",
-   "I told you we needed more gunpowder!"
+   "Where'd he go? Everywhere!",
+   "Just have a seat right over there. And let the smart people work.",
+   "I was told there'd be a mushroom cloud!"
   ]
  },
  {
@@ -1130,8 +1130,8 @@ window.AEGIS_HEROES = [
   "attribute": "AGILITY",
   "lines": [
    "The secret is out!",
-   "Psionic blades cut straight through deception.",
-   "Meld into shadow, strike from silence."
+   "The only mystery is how you lasted so long.",
+   "I saw that ending from miles away."
   ]
  },
  {
@@ -1140,9 +1140,9 @@ window.AEGIS_HEROES = [
   "title": "Demon Marauder",
   "attribute": "AGILITY",
   "lines": [
-   "Stop hitting yourself, stop hitting yourself!",
-   "Fight me in Foulfell, if you dare.",
-   "Sunder swaps our fates in a heartbeat."
+   "Oh, they're gonna hate me for this.",
+   "Fight me now, if you dare.",
+   "A wise blade takes a fool's life."
   ]
  },
  {
@@ -1151,9 +1151,9 @@ window.AEGIS_HEROES = [
   "title": "Leviathan",
   "attribute": "STRENGTH",
   "lines": [
-   "Kunkkaaa!",
-   "I am so hungry I could eat a walrus!",
-   "Ravage the shore—the abyss rises!"
+   "Did you think I'd blunder? You must have mistaken me for Kunkka.",
+   "I'm so hungry I could eat a mackerel.",
+   "Who needs a big brain when you've got teeth like mine?"
   ]
  },
  {
@@ -1162,9 +1162,9 @@ window.AEGIS_HEROES = [
   "title": "Rizzrack",
   "attribute": "STRENGTH",
   "lines": [
-   "Run, run, run, run, run, run, run!",
-   "You are with the trees, aren't you?!",
-   "Cut, cut, cut, cut, cut! Sawblades spinning!"
+   "Oh God I think I'm going to be sick.",
+   "You're with the trees aren't you?",
+   "You mad? Cuz I am! Hahah!"
   ]
  },
  {
@@ -1175,7 +1175,7 @@ window.AEGIS_HEROES = [
   "lines": [
    "Pew, pew, pew, pew, pew!",
    "You can keep your magic, I have laser beams!",
-   "Rearm complete—time for another salvo!"
+   "I predicted all of this you know, all of it!"
   ]
  },
  {
@@ -1184,9 +1184,9 @@ window.AEGIS_HEROES = [
   "title": "Stone Giant",
   "attribute": "STRENGTH",
   "lines": [
-   "Coming through! Quarry to settle!",
-   "Rock and roll—literally!",
-   "Grow taller, hit harder, toss them flying!"
+   "You got rocks in your head.",
+   "It's hard to be this good.",
+   "Are you ready to rubble?"
   ]
  },
  {
@@ -1196,8 +1196,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "A tree killed you. A tree!",
-   "I am really freaking out… very slowly.",
-   "Overgrowth roots the hasty in place."
+   "I'm really freaking out.",
+   "That's what happens when I rush."
   ]
  },
  {
@@ -1206,9 +1206,9 @@ window.AEGIS_HEROES = [
   "title": "Jah'rakal",
   "attribute": "AGILITY",
   "lines": [
-   "Why does everyone hate me?!",
-   "Battle Trance—never stop swinging!",
-   "Axes up close or thrown from afar, you still fall."
+   "Come back and die again.",
+   "You've got to be kidding.",
+   "Why doesn't anybody like me?"
   ]
  },
  {
@@ -1218,8 +1218,8 @@ window.AEGIS_HEROES = [
   "attribute": "STRENGTH",
   "lines": [
    "Walrus Punch!",
-   "Fist bump—right to the jaw!",
-   "Everybody into the snowball, let us roll!"
+   "That was a big ball of failure.",
+   "Oh, that had to hurt!"
   ]
  },
  {
@@ -1228,9 +1228,9 @@ window.AEGIS_HEROES = [
   "title": "Vrogros",
   "attribute": "STRENGTH",
   "lines": [
-   "Hold on to your butts—Dark Rift opens!",
-   "Firestorm rains down on the surface dwellers.",
-   "The Abyssal Horde bows to no surface king."
+   "Hold on to your butts!",
+   "Bow to your new lord.",
+   "I do not thank."
   ]
  },
  {
@@ -1239,9 +1239,9 @@ window.AEGIS_HEROES = [
   "title": "Dirge",
   "attribute": "STRENGTH",
   "lines": [
-   "No brains… only gummy vitamins!",
-   "Tombstone rises! The dead walk again!",
-   "I hate life, yet I refuse to stay buried."
+   "You must be this tall to die.",
+   "No hells. No heavens. Only this…",
+   "Tktktk sing your praises."
   ]
  },
  {
@@ -1251,8 +1251,8 @@ window.AEGIS_HEROES = [
   "attribute": "AGILITY",
   "lines": [
    "Fuzzy Wuzzy!",
-   "For the cubs, I tear every intruder apart!",
-   "Fury Swipes stack faster than you can flee."
+   "A loss so small, the world will hardly notice.",
+   "How is it you heard not my warnings?"
   ]
  },
  {
@@ -1261,9 +1261,9 @@ window.AEGIS_HEROES = [
   "title": "Shendelzare",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Swapped right into the jaws of vengeance.",
-   "The Skywrath throne shall answer for my broken wings.",
-   "Vengeance is a dish best served immediately."
+   "The pain of my enemies is the only pleasure left to me.",
+   "Prepare for the wave of terror: boo!",
+   "Revenge is a dish best served NOW."
   ]
  },
  {
@@ -1272,9 +1272,9 @@ window.AEGIS_HEROES = [
   "title": "Lesale Deathbringer",
   "attribute": "UNIVERSAL",
   "lines": [
-   "I owe it all to me—and a touch of venom!",
-   "Plague Wards sprouting everywhere!",
-   "Sweet toxicity, slow and inevitable."
+   "I owe it all to me.",
+   "I'm a perfect 10…on the pain scale.",
+   "Nothing touches the heart like my venom."
   ]
  },
  {
@@ -1283,9 +1283,9 @@ window.AEGIS_HEROES = [
   "title": "Netherdrake",
   "attribute": "AGILITY",
   "lines": [
-   "Holy crap, I am a flying snake—who needs legs?",
-   "Viper Strike burns to the very bone.",
-   "Corrosive skin melts every foolish attacker."
+   "Who needs legs, when you got wings?",
+   "I fly into a rage.",
+   "Close but not quite."
   ]
  },
  {
@@ -1294,9 +1294,9 @@ window.AEGIS_HEROES = [
   "title": "Bound Form of Necro'lic",
   "attribute": "UNIVERSAL",
   "lines": [
-   "You cannot flee the Narrow Maze.",
-   "My familiars drop from the stone sky.",
-   "Every escaped soul returns to my ledger."
+   "In an eternity of watching, I have seen none like it.",
+   "I am the unyielding face of death.",
+   "Ahh this is much better."
   ]
  },
  {
@@ -1305,9 +1305,9 @@ window.AEGIS_HEROES = [
   "title": "Inai",
   "attribute": "UNIVERSAL",
   "lines": [
-   "The Hidden Temple foresaw your defeat.",
-   "Step through the astral veil and strike.",
-   "My brothers play with elements; I master the void between."
+   "This pleases me to no end.",
+   "Such a limited imagination you have.",
+   "I must admit to enjoying that."
   ]
  },
  {
@@ -1316,9 +1316,9 @@ window.AEGIS_HEROES = [
   "title": "Demnok Lannik",
   "attribute": "INTELLIGENCE",
   "lines": [
-   "Can you believe this? Chaotic Offering falls from the sky!",
-   "My grimoire adds another charred page.",
-   "Fatal Bonds—when one falls, you all burn!"
+   "Have you ever seen this many demons?",
+   "I feed you to my fiends.",
+   "Really? You just did that?"
   ]
  },
  {
@@ -1327,9 +1327,9 @@ window.AEGIS_HEROES = [
   "title": "Skitskurr",
   "attribute": "AGILITY",
   "lines": [
-   "Snip, snip! Another thread cut short.",
-   "Time Lapse—let us try that moment again!",
-   "The pattern of reality weaves at my whim."
+   "You thought you had me, didn't you?",
+   "Shuttle and loom, I weave your doom.",
+   "There's a snag in your plans."
   ]
  },
  {
@@ -1339,8 +1339,8 @@ window.AEGIS_HEROES = [
   "attribute": "UNIVERSAL",
   "lines": [
    "If you weren't so damned dead, I'd shoot you again!",
-   "Easy breezy—shackled to a tree!",
-   "Focus Fire! Try dodging a hundred arrows!"
+   "Could be worse. Oh, wait, no it couldn't.",
+   "Tell me this did not just happen."
   ]
  },
  {
@@ -1349,9 +1349,9 @@ window.AEGIS_HEROES = [
   "title": "Auroth",
   "attribute": "UNIVERSAL",
   "lines": [
-   "Chill, baby—Winter's Curse turns friends to foes.",
-   "What a splendid stanza for my frozen saga.",
-   "Cold Embrace preserves the wise."
+   "That was not wise!",
+   "I'll chase away the autumn.",
+   "Some breathe fire. I breathe ice."
   ]
  },
  {
@@ -1361,8 +1361,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "Look at it go!",
-   "Ooh yeah, feel the Death Ward rhythm!",
-   "Wait for it… Maledict claims the rest!"
+   "Stick a bone in it. You're done.",
+   "Dat make a big mess."
   ]
  },
  {
@@ -1371,9 +1371,9 @@ window.AEGIS_HEROES = [
   "title": "Ostarion",
   "attribute": "STRENGTH",
   "lines": [
-   "I am back, peasants! Bow to your king!",
-   "Reincarnation—death is merely a minor inconvenience.",
-   "Balling out of control!"
+   "Bow to your king!",
+   "WELCOME TO ALL MY NEW SUBJECTS. NOW LET'S GET TO KNOW EACH OTHER.",
+   "I'LL HELP MY WEAK AND PUNY ALLIES WHERE I CAN."
   ]
  },
  {
@@ -1383,8 +1383,8 @@ window.AEGIS_HEROES = [
   "attribute": "INTELLIGENCE",
   "lines": [
    "You can't run from heaven!",
-   "Wait for it—Thundergod's Wrath strikes all!",
-   "By my whiskers, that is good stuff!"
+   "Did you think you could hide from a god?",
+   "By my whiskers, that's good stuff!"
   ]
  }
 ];

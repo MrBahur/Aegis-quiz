@@ -40,7 +40,7 @@ The deploy workflow fails if `heroes.js` is stale.
 
 ## Refresh voice assets
 
-Follow the [sound import guide](../scripts/README.md) to download new Wiki audio and refresh the manifests used by the web and Android hosts.
+Follow the [sound import guide](../scripts/README.md) to download new Wiki audio and refresh the manifests used by the web and Android hosts. Then run `node website/scripts/verify-voice-audio.mjs` to confirm every quote has a valid clip.
 
 ## Deploy (free)
 

@@ -16,6 +16,7 @@ Sub-module guides with domain-specific details:
    - The app must launch directly into `ArenaHubScreen` with zero authentication gates and zero external API keys/secrets required to build or run.
 2. **Authentic Hero Lines Only (No Dota Plus Chat Wheel):**
    - `DotaHeroCatalogPart1.kt` and `DotaHeroCatalogPart2.kt` cover all 126 Dota 2 heroes with authentic hero voice lines only.
+   - Each line must be the verbatim Dota 2 Wiki transcript of one of that hero's own `Vo_*` recordings, so it maps to a hosted clip. Paraphrased or invented lines have no clip and fall back to text-to-speech. Kez and Ringmaster are the only exception, because the Wiki has no recordings for them.
    - Never add Dota Plus chat wheel lines or AI-generated quotes.
 3. **Host-Only Audio Playback:**
    - Hero voice clips (`HostVoicePlayer`) must play **only on the Host device** (`isHost == true`) when entering `RoomStatus.QUESTION` (pre-fetched during `RoomStatus.GET_READY`). Never trigger auto-playback on client phones or browsers (causes room echo).
@@ -24,6 +25,7 @@ Sub-module guides with domain-specific details:
 
 5. **Web Edition Parity:**
    - `website/heroes.js` is generated from the Kotlin catalog. Re-run `node website/scripts/build-catalog.mjs` after any catalog change (the Pages deploy fails if it is stale).
+   - After a catalog change, also run `python3 scripts/download-voice-audio.py` and `node website/scripts/verify-voice-audio.mjs`. The Pages deploy fails if any quote lacks a valid clip.
    - The web host must never send `correctIndex`, other players' picks, or score changes while `status == QUESTION`, and only the host tab plays voice audio.
 
 ---
@@ -37,7 +39,7 @@ Sub-module guides with domain-specific details:
 | Local Room Models | `app/src/main/java/com/example/data/local/LocalRoomModels.kt` | Pure Kotlin `RoomStatus`, `ClientType`, `LocalPlayer`, `LocalRoomState`, `DiscoveredLanRoom`, `RoomSessionConfig` |
 | Local Wi-Fi Stack | `app/src/main/java/com/example/web/` | `LocalLanWebServer` (Host HTTP server), `LocalLanClient` (Android HTTP client), `LanRoomDiscovery` (`NsdManager` mDNS) |
 | Browser Client | `app/src/main/assets/web/index.html` | Single-file HTML/CSS/JS web client served by `LocalLanWebServer` |
-| Hero Voice Audio | `app/src/main/java/com/example/audio/` | `DotaVoiceResolver` (MediaWiki API MP3 resolver), `HostVoicePlayer` (`MediaPlayer` + `TextToSpeech` fallback) |
+| Hero Voice Audio | `app/src/main/java/com/example/audio/` | `DotaVoiceResolver` (hosted `quiz-voices.json` manifest resolver), `HostVoicePlayer` (`MediaPlayer` + `TextToSpeech` fallback) |
 | State Management | `app/src/main/java/com/example/viewmodel/` | `ArenaHubViewModel` (mDNS scanning), `LiveRoomViewModel` (authoritative Host engine + Client polling) |
 | Web Edition | `website/` | Static, server-less port: host browser runs the engine (`HostSession`), players join over WebRTC (PeerJS). `heroes.js` is generated from the Kotlin catalog via `node website/scripts/build-catalog.mjs` |
 | UI & Theme | `app/src/main/java/com/example/ui/` | Material 3 Dark Dota 2 Arena theme (`Color.kt`, `Type.kt`, `Theme.kt`), `ArenaComponents.kt`, `ArenaHubScreen.kt`, `LiveRoomScreen.kt` |

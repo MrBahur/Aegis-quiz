@@ -38,6 +38,9 @@ jobs:
             exit 1
           }
 
+      - name: Verify every quiz quote has a valid hosted voice clip
+        run: node website/scripts/verify-voice-audio.mjs
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
@@ -49,3 +52,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify deployed voice clips (HTTP 200, audio/mpeg, same bytes)
+        run: node website/scripts/verify-voice-audio.mjs --base-url "${{ steps.deployment.outputs.page_url }}"
