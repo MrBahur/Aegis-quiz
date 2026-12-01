@@ -225,6 +225,8 @@ const Scoring = {
 // Hosted voice clips
 // ---------------------------------------------------------------------------
 
+// These heroes have no recorded lines in the quiz voice catalog.
+const SPOKEN_FALLBACK_HEROES = new Set(["kez", "ringmaster"]);
 let voiceManifest;
 
 function loadVoiceManifest() {
@@ -316,7 +318,10 @@ class VoicePlayer {
 
   speak(q, token) {
     const synth = window.speechSynthesis;
-    if (!q || !synth || q.quote.trim().startsWith("*")) { this.set("NO_CLIP"); return; }
+    if (!q || !SPOKEN_FALLBACK_HEROES.has(q.hero.id) || !synth || q.quote.trim().startsWith("*")) {
+      this.set("NO_CLIP");
+      return;
+    }
     try {
       synth.cancel();
       const utter = new SpeechSynthesisUtterance(q.quote);
@@ -1160,7 +1165,7 @@ const VOICE_LABEL = {
   READY: "Hero voice ready to replay",
   MUTED: "🔇 Hero voice muted",
   BLOCKED: "Browser blocked autoplay. Tap Replay.",
-  NO_CLIP: "No voice clip found for this line"
+  NO_CLIP: "Hero voice unavailable. Tap Replay to retry."
 };
 
 function voiceBar(session) {
