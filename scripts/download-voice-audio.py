@@ -5,6 +5,7 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from html import unescape
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -25,6 +26,8 @@ PLAYER = re.compile(
     r'\s*<a\b[^>]*class="ext-audiobutton"[^>]*>.*?</a>\s*</span>',
     re.S,
 )
+# Cooldown ("60"), rarity ("r") and unused ("u") badges sit before a transcript but aren't spoken.
+BADGE = re.compile(r'<span\b[^>]*\bclass="tooltip"[^>]*>\s*(?:\d+|[a-z])\s*</span>')
 
 
 class VisibleText(HTMLParser):
@@ -48,7 +51,7 @@ def player_lines(markup):
         pending = []
         for source, transcript in zip(parts[1::2], parts[2::2]):
             pending.append(VisibleText(source).text)
-            text = VisibleText(transcript).text
+            text = VisibleText(BADGE.sub("", transcript)).text
             if text:
                 # Persona and Arcana variants can share one trailing transcript.
                 for url in pending:
@@ -102,8 +105,9 @@ def chat_wheel_entries(markup):
             if category == "Hero lines":
                 hero_cell = re.match(r'\s*<td rowspan="\d+">(.*?)</td>', row, re.S)
                 if hero_cell:
-                    names = re.findall(r'<a\b[^>]*href="/wiki/[^"]+"[^>]*>([^<>]+)</a>', hero_cell[1])
-                    hero = VisibleText(names[-1]).text if names else None
+                    # Link text can be a nickname ("Thor" for Zeus); the title is the hero page.
+                    names = re.findall(r'<a\b[^>]*href="/wiki/[^"]+"[^>]*\btitle="([^"]+)"', hero_cell[1])
+                    hero = unescape(names[-1]) if names else None
             for source, text in player_lines(row):
                 if not text or (category == "Hero lines" and not hero):
                     raise ValueError(f"Missing Wiki transcript or hero for {source}")
@@ -164,18 +168,22 @@ def quiz_entries(wheel_entries, cache_dir, workers):
         wheel = wheel_by_hero[normalized(hero["name"])]
         page = hero["name"].replace(" ", "_") + "/Responses"
         markup, revision = wiki_page(page, cache_dir)
-        responses = {}
+        responses = defaultdict(list)
         for source, text in player_lines(markup):
-            responses.setdefault(normalized(text), (source, text))
+            responses[normalized(text)].append((source, text))
 
         resolved = {}
+        repeats = defaultdict(int)
         for index, text in enumerate(hero["lines"], 1):
             key = normalized(text)
-            if key in wheel:
+            # Non-verbal heroes repeat one transcript ("Raawr"), so each repeat takes the next clip.
+            repeat = repeats[key]
+            repeats[key] += 1
+            if key in wheel and not repeat:
                 entry = wheel[key].copy()
                 entry.update(sourcePage=CHAT_WHEEL)
-            elif key in responses:
-                source, transcript = responses[key]
+            elif len(responses[key]) > repeat:
+                source, transcript = responses[key][repeat]
                 entry = {"text": transcript, "path": asset_path(source, "hero-responses"),
                          "source": source, "sourcePage": page, "revision": revision}
             else:
@@ -223,7 +231,17 @@ def main():
     verified = {entry["path"]: entry for entry in [*previous_quiz, *entries]}
     download_assets(quiz.values(), args.workers, verified)
     write_json(QUIZ_MANIFEST, quiz)
-    print(f"Mapped {len(quiz)} quiz quotes")
+    referenced = {WEBSITE / unquote(entry["path"]) for entry in [*entries, *quiz.values()]}
+    for directory in ("dota-plus", "hero-responses"):
+        for clip in (WEBSITE / "assets/audio" / directory).glob("*.mp3"):
+            if clip not in referenced:
+                clip.unlink()
+                print(f"Removed unreferenced {clip.relative_to(WEBSITE)}")
+    heroes = json.JSONDecoder().raw_decode(
+        (WEBSITE / "heroes.js").read_text().split("window.AEGIS_HEROES = ", 1)[1])[0]
+    unmapped = [f'{hero["id"]}_{index}' for hero in heroes
+                for index, _ in enumerate(hero["lines"], 1) if f'{hero["id"]}_{index}' not in quiz]
+    print(f"Mapped {len(quiz)} quiz quotes; {len(unmapped)} use the spoken fallback: {', '.join(unmapped)}")
 
 
 if __name__ == "__main__":

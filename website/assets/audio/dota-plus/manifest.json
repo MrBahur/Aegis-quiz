@@ -724,7 +724,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "Hmm-heh-heh-heh-heh-ha!",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_laugh_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/96/Vo_bloodseeker_blod_laugh_02.mp3/revision/latest?cb=20201010175651",
@@ -732,7 +732,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "So much blood.",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_kill_10.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7b/Vo_bloodseeker_blod_kill_10.mp3/revision/latest?cb=20201010175625",
@@ -740,7 +740,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "No blood for you.",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_deny_09.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/21/Vo_bloodseeker_blod_deny_09.mp3/revision/latest?cb=20201010175458",
@@ -748,7 +748,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "I'm seeing red…and it's amazing!",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_drop_rare_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2b/Vo_bloodseeker_blod_drop_rare_01.mp3/revision/latest?cb=20201010175509",
@@ -756,7 +756,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "Don't be negative…be positive!",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_respawn_10.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ea/Vo_bloodseeker_blod_respawn_10.mp3/revision/latest?cb=20201010175929",
@@ -764,7 +764,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "Go ahead…run.",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_ability_rupture_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/eb/Vo_bloodseeker_blod_ability_rupture_02.mp3/revision/latest?cb=20201010175246",
@@ -772,7 +772,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "Lie down…have a cookie.",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_ability_rupture_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8b/Vo_bloodseeker_blod_ability_rupture_04.mp3/revision/latest?cb=20201010175250",
@@ -780,7 +780,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "Over the field of battle, the smell of blood rises like a promise.",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_begin_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c9/Vo_bloodseeker_blod_begin_01.mp3/revision/latest?cb=20201010175343",
@@ -788,7 +788,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Blood finding",
+      "hero": "Bloodseeker",
       "text": "My drive for blood has found a donor!",
       "path": "assets/audio/dota-plus/Vo_bloodseeker_blod_drop_common_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/e4/Vo_bloodseeker_blod_drop_common_01.mp3/revision/latest?cb=20201010175505",
@@ -4468,7 +4468,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "Huh huh. Aha ha hahah ah ahaha!",
       "path": "assets/audio/dota-plus/Vo_mars_mars_laugh_08.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/be/Vo_mars_mars_laugh_08.mp3/revision/latest?cb=20201017101153",
@@ -4476,15 +4476,15 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
-      "text": "240 My thanks will come later, when you least expect it.",
+      "hero": "Mars",
+      "text": "My thanks will come later, when you least expect it.",
       "path": "assets/audio/dota-plus/Vo_mars_mars_thanks_03.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/aa/Vo_mars_mars_thanks_03.mp3/revision/latest?cb=20201017102908",
       "sha256": "6a728ec9aef8cc754d3c24339a3dc47c800d05fad86f045b0f070d7f61ee14ee"
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "Ugh, that's no good.",
       "path": "assets/audio/dota-plus/Vo_mars_mars_lose_05.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4f/Vo_mars_mars_lose_05.mp3/revision/latest?cb=20201017101249",
@@ -4492,7 +4492,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "Ha ha ha! I'll always remember how foolish you looked...",
       "path": "assets/audio/dota-plus/Vo_mars_mars_kill_09.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/af/Vo_mars_mars_kill_09.mp3/revision/latest?cb=20201017101019",
@@ -4500,7 +4500,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "The only one surprised by this is you.",
       "path": "assets/audio/dota-plus/Vo_mars_mars_kill_10.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/ab/Vo_mars_mars_kill_10.mp3/revision/latest?cb=20201017101020",
@@ -4508,7 +4508,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "FIIIGHT MEEE!",
       "path": "assets/audio/dota-plus/Vo_mars_mars_ability4_09.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/e3/Vo_mars_mars_ability4_09.mp3/revision/latest?cb=20201017093248",
@@ -4516,7 +4516,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "DADADA DA DA DA-DA-DA! DADADA DA DA DA-DA-DA!",
       "path": "assets/audio/dota-plus/Vo_mars_mars_song_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9d/Vo_mars_mars_song_02.mp3/revision/latest?cb=20201017102802",
@@ -4524,7 +4524,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "THIS IS DOOOOTAAAAA!",
       "path": "assets/audio/dota-plus/Vo_mars_mars_wheel_all_11.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a8/Vo_mars_mars_wheel_all_11.mp3/revision/latest?cb=20201017102947",
@@ -4532,7 +4532,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Pantheon",
+      "hero": "Mars",
       "text": "WITNESS MEEEE!",
       "path": "assets/audio/dota-plus/Vo_mars_mars_ability4_10.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/90/Vo_mars_mars_ability4_10.mp3/revision/latest?cb=20201017093252",
@@ -6340,7 +6340,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "Uh ha ha ha ha ha ha ha ha ha ha ha!",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_laugh_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b6/Vo_queenofpain_pain_laugh_04.mp3/revision/latest?cb=20200612092112",
@@ -6348,7 +6348,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "There will be pain, there will be screaming.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_spawn_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d0/Vo_queenofpain_pain_spawn_02.mp3/revision/latest?cb=20200612092323",
@@ -6356,7 +6356,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "There will be pain, there will be screaming.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_spawn_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c0/Vo_queenofpain_qop_arc_spawn_02.mp3/revision/latest?cb=20200612093541",
@@ -6364,7 +6364,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "(Eminence of Ristul) Hm hm hm hm hm he.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_laugh_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/38/Vo_queenofpain_qop_arc_laugh_04.mp3/revision/latest?cb=20200612093020",
@@ -6372,7 +6372,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "You hurt the ones you love.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_kill_08.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/3f/Vo_queenofpain_pain_kill_08.mp3/revision/latest?cb=20200615222310",
@@ -6380,7 +6380,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "You hurt the ones you love.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_kill_08.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b1/Vo_queenofpain_qop_arc_kill_08.mp3/revision/latest?cb=20200612092908",
@@ -6388,7 +6388,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "That was perfect.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_kill_12.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1a/Vo_queenofpain_pain_kill_12.mp3/revision/latest?cb=20200612092056",
@@ -6396,7 +6396,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "That was perfect.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_kill_12.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fc/Vo_queenofpain_qop_arc_kill_12.mp3/revision/latest?cb=20200612092913",
@@ -6404,7 +6404,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "Does this hurt?",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_attack_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7b/Vo_queenofpain_pain_attack_04.mp3/revision/latest?cb=20200612091938",
@@ -6412,7 +6412,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "Does this hurt?",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_attack_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f9/Vo_queenofpain_qop_arc_attack_04.mp3/revision/latest?cb=20200612092459",
@@ -6420,7 +6420,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "I love it when you resist.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_cast_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fe/Vo_queenofpain_pain_cast_01.mp3/revision/latest?cb=20200612091953",
@@ -6428,7 +6428,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "I love it when you resist.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_cast_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/42/Vo_queenofpain_qop_arc_cast_01.mp3/revision/latest?cb=20200612092556",
@@ -6436,7 +6436,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "You want me? Come get me.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_taunt_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/3a/Vo_queenofpain_pain_taunt_01.mp3/revision/latest?cb=20200612092330",
@@ -6444,7 +6444,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "(Eminence of Ristul) Where there's a whip, there's a way.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_wheel_all_10.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1e/Vo_queenofpain_qop_arc_wheel_all_10.mp3/revision/latest?cb=20200612093608",
@@ -6452,7 +6452,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "I know I'm a pain, but you love me anyway.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_respawn_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fd/Vo_queenofpain_pain_respawn_04.mp3/revision/latest?cb=20200612092255",
@@ -6460,7 +6460,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "I know I'm a pain, but you love me anyway.",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_respawn_04.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/50/Vo_queenofpain_qop_arc_respawn_04.mp3/revision/latest?cb=20200612093259",
@@ -6468,7 +6468,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "I'm sorry, did you say stop?",
       "path": "assets/audio/dota-plus/Vo_queenofpain_pain_kill_13.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8b/Vo_queenofpain_pain_kill_13.mp3/revision/latest?cb=20200612092056",
@@ -6476,7 +6476,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Queen of Pain_new",
+      "hero": "Queen of Pain",
       "text": "I'm sorry, did you say stop?",
       "path": "assets/audio/dota-plus/Vo_queenofpain_qop_arc_kill_13.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2d/Vo_queenofpain_qop_arc_kill_13.mp3/revision/latest?cb=20200612092914",
@@ -10012,7 +10012,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Ha ha ha ha ha ha ha ha ha!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_laugh_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/db/Vo_zuus_zuus_laugh_01.mp3/revision/latest?cb=20200424162343",
@@ -10020,7 +10020,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Ha ha ha ha ha ha ha ha ha!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_laugh_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8e/Vo_zuus_zuus_arc_laugh_01.mp3/revision/latest?cb=20200424161939",
@@ -10028,7 +10028,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "By my whiskers, that's good stuff!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_level_03.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/30/Vo_zuus_zuus_level_03.mp3/revision/latest?cb=20200424162352",
@@ -10036,7 +10036,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "By my whiskers, that's good stuff!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_level_03.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/cd/Vo_zuus_zuus_arc_level_03.mp3/revision/latest?cb=20200424161947",
@@ -10044,7 +10044,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Ha ha ha ha ha. Well what did you expect?",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_win_05.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/63/Vo_zuus_zuus_win_05.mp3/revision/latest?cb=20200424162612",
@@ -10052,7 +10052,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Ha ha ha ha ha. Well what did you expect?",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_win_05.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/91/Vo_zuus_zuus_arc_win_05.mp3/revision/latest?cb=20200424162207",
@@ -10060,7 +10060,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Wait for it!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_cast_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/ad/Vo_zuus_zuus_cast_02.mp3/revision/latest?cb=20200424162229",
@@ -10068,7 +10068,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Wait for it!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_cast_02.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/49/Vo_zuus_zuus_arc_cast_02.mp3/revision/latest?cb=20200424161814",
@@ -10076,7 +10076,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "That's all it takes to kill you?",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_kill_05.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4d/Vo_zuus_zuus_kill_05.mp3/revision/latest?cb=20200424162320",
@@ -10084,7 +10084,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "That's all it takes to kill you?",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_kill_05.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/72/Vo_zuus_zuus_arc_kill_05.mp3/revision/latest?cb=20200424161916",
@@ -10092,7 +10092,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Oh…this can't be good.",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_death_07.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2d/Vo_zuus_zuus_death_07.mp3/revision/latest?cb=20200424162237",
@@ -10100,7 +10100,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Oh…this can't be good.",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_death_07.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a5/Vo_zuus_zuus_arc_death_07.mp3/revision/latest?cb=20200424161824",
@@ -10108,7 +10108,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Thunderous applause!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_ability_thunder_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/6b/Vo_zuus_zuus_ability_thunder_01.mp3/revision/latest?cb=20200424161719",
@@ -10116,7 +10116,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Thunderous applause!",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_ability_thunder_01.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c0/Vo_zuus_zuus_arc_ability_thunder_01.mp3/revision/latest?cb=20200424161732",
@@ -10124,7 +10124,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Did you think you could hide from a god?",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_rival_13.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/80/Vo_zuus_zuus_rival_13.mp3/revision/latest?cb=20200424162537",
@@ -10132,7 +10132,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "Did you think you could hide from a god?",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_rival_13.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/75/Vo_zuus_zuus_arc_rival_13.mp3/revision/latest?cb=20200424162118",
@@ -10140,7 +10140,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "God's gift to the world: Me.",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_respawn_06.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9c/Vo_zuus_zuus_respawn_06.mp3/revision/latest?cb=20200424162518",
@@ -10148,7 +10148,7 @@
     },
     {
       "category": "Hero lines",
-      "hero": "Thor",
+      "hero": "Zeus",
       "text": "God's gift to the world: Me.",
       "path": "assets/audio/dota-plus/Vo_zuus_zuus_arc_respawn_06.mp3",
       "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/ca/Vo_zuus_zuus_arc_respawn_06.mp3/revision/latest?cb=20200424162055",

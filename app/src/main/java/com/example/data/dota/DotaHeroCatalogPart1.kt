@@ -12,25 +12,25 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
     HeroSeed(
         "abaddon", "Abaddon", "Lord of Avernus", HeroAttribute.UNIVERSAL,
         listOf(
-            "From the Font of Avernus, I come.",
+            "Deep I drink from the font of fate.",
             "The fog of war is no match for the mist of fate.",
-            "My blade is tempered in the black mist."
+            "In the mists of time you are but a blur."
         )
     ),
     HeroSeed(
         "alchemist", "Alchemist", "Razzil Darkbrew", HeroAttribute.STRENGTH,
         listOf(
             "Better living through alchemy!",
-            "That was genius! Pure, unadulterated genius!",
-            "We got a whole lot of chemistry between us!"
+            "I can't believe I'm seeing this with my own eyes!",
+            "Failure is just another kind of success. The wrong kind."
         )
     ),
     HeroSeed(
         "ancient_apparition", "Ancient Apparition", "Kaldr", HeroAttribute.INTELLIGENCE,
         listOf(
-            "Time freezes over at my command.",
-            "Cold as the heat death of the universe.",
-            "I am too old for this, and yet I remain eternal."
+            "I waited ages but it was worth it.",
+            "Time to break the ice!",
+            "I'm too old for this!"
         )
     ),
     HeroSeed(
@@ -44,9 +44,9 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
     HeroSeed(
         "arc_warden", "Arc Warden", "Zet", HeroAttribute.AGILITY,
         listOf(
-            "The Self is fractured no longer.",
+            "The Self is no more.",
             "You will just have to accept this, and move on.",
-            "Discord must be quelled; unity restored."
+            "Unity must be achieved."
         )
     ),
     HeroSeed(
@@ -60,104 +60,104 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
     HeroSeed(
         "bane", "Bane", "Atropos", HeroAttribute.UNIVERSAL,
         listOf(
-            "Blink dagger—really? What a nightmare.",
-            "Sweet dreams, my little prey.",
-            "I am the terror that wakes you in the dark."
+            "I've been dreaming of this moment.",
+            "Now your nightmare lasts forever!",
+            "Some dreams never die! Ahahahahahah!"
         )
     ),
     HeroSeed(
         "batrider", "Batrider", "Jinzakk", HeroAttribute.UNIVERSAL,
         listOf(
-            "Oh yeah, riding high!",
-            "Nothing beats the smell of napalm at dawn.",
-            "Lassoed and ready to roast!"
+            "Aw yeah, off we ride into the sunset.",
+            "A message from on high: You're dead!",
+            "Ah, that's what I'm talking about!"
         )
     ),
     HeroSeed(
         "beastmaster", "Beastmaster", "Karroch", HeroAttribute.UNIVERSAL,
         listOf(
-            "The wild answers my call.",
-            "Hawk to the skies, boar to the hunt!",
-            "Hear the roar of the untamed!"
+            "It's not the size of the beast in the fight but…well, actually, size kinda helps.",
+            "I'll be creeping while you are sleeping.",
+            "Hmm, wish I'd learned how to read."
         )
     ),
     HeroSeed(
         "bloodseeker", "Bloodseeker", "Strygwyr", HeroAttribute.AGILITY,
         listOf(
-            "Do not run! You will only die tired.",
-            "The Flayed Twins demand crimson tribute.",
-            "I smell fear, and I smell blood."
+            "Over the field of battle, the smell of blood rises like a promise.",
+            "My drive for blood has found a donor!",
+            "I smell blood."
         )
     ),
     HeroSeed(
         "bounty_hunter", "Bounty Hunter", "Gondar", HeroAttribute.AGILITY,
         listOf(
-            "Nothing personal, it is just business.",
-            "Track them down, claim the gold.",
-            "A contract fulfilled is a purse well earned."
+            "Just business, nothing personal.",
+            "How many of you do I have to kill?",
+            "My allies have earned their keep."
         )
     ),
     HeroSeed(
         "brewmaster", "Brewmaster", "Mangix", HeroAttribute.UNIVERSAL,
         listOf(
             "What kind of pub is this?",
-            "Three spirits, one mighty hangover.",
-            "Have one on the house!"
+            "What's wrong? Can't hold your liquor?.. Hello?",
+            "Ah, I love you guys."
         )
     ),
     HeroSeed(
         "bristleback", "Bristleback", "Rigwarl", HeroAttribute.STRENGTH,
         listOf(
-            "Right in the quills, mate!",
-            "Turn my back on you? Gladly!",
-            "Oi, who wants a proper scrap then?"
+            "Oy, oy, oy, save some of that keg for me, will ya, lads?",
+            "Oh, you want some of this… eh?",
+            "Ah, now I feel better."
         )
     ),
     HeroSeed(
         "broodmother", "Broodmother", "Black Arachnia", HeroAttribute.AGILITY,
         listOf(
-            "My children are hungry.",
-            "Step into my web, little fly.",
-            "A mother always protects her brood."
+            "I need this like I need another pair of legs.",
+            "You're not afraid of spiders, are you?",
+            "My palps are all atingle."
         )
     ),
     HeroSeed(
         "centaur", "Centaur Warrunner", "Bradwarden", HeroAttribute.STRENGTH,
         listOf(
             "Hurts you more than it hurts me!",
-            "Feel the thunder of my hooves!",
-            "No arena champion can outrun the stampede."
+            "I forgot about the kick on that one.",
+            "I shall honor your name."
         )
     ),
     HeroSeed(
         "chaos_knight", "Chaos Knight", "Nessaj", HeroAttribute.STRENGTH,
         listOf(
-            "Where ride the horsemen, chaos follows.",
-            "We are chaos! We are many!",
-            "Reality splinters before Armageddon."
+            "Where ride the horsemen, death shall follow.",
+            "I consign you to dust.",
+            "You were no match."
         )
     ),
     HeroSeed(
         "chen", "Chen", "Holy Knight", HeroAttribute.UNIVERSAL,
         listOf(
-            "All creatures serve the faithful.",
-            "By the grace of Obelis, be converted.",
-            "The hand of judgment falls upon the wicked."
+            "A fulfillment of the prophecy.",
+            "Can't escape your sins.",
+            "What blasphemy is this?"
         )
     ),
     HeroSeed(
         "clinkz", "Clinkz", "Bone Fletcher", HeroAttribute.AGILITY,
         listOf(
             "Better to run than curse the road.",
-            "Fire and bone, swift as the wind.",
-            "A burning arrow waits in the shadows."
+            "Fire grows hungrier the more it's fed.",
+            "I'll burn your body to ashes."
         )
     ),
     HeroSeed(
         "clockwerk", "Clockwerk", "Rattletrap", HeroAttribute.UNIVERSAL,
         listOf(
-            "Tin man, reporting for duty!",
-            "Cogs locked, rockets armed, let us rumble!",
+            "Hard on the outside, but with a soft delicious center.",
+            "Bleep bloop, I am a robot. Eh, just kidding.",
             "I am a can of whoop-ass!"
         )
     ),
@@ -166,93 +166,93 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         listOf(
             "Swift as the wolves of Icewrack!",
             "It just keeps getting better!",
-            "Winter has come to the battlefield."
+            "Is it cold in here or is it just me?"
         )
     ),
     HeroSeed(
         "dark_seer", "Dark Seer", "Ish'kafel", HeroAttribute.UNIVERSAL,
         listOf(
             "Your life, much like your head, lacked a point.",
-            "A brilliant mind sees through every wall.",
-            "Vacuum pulls the foolish straight to their doom."
+            "We are not so different, my enemies and I. Except my brain is much larger.",
+            "Oh, you didn't see that coming, did you?"
         )
     ),
     HeroSeed(
         "dark_willow", "Dark Willow", "Mireska Sunbreeze", HeroAttribute.UNIVERSAL,
         listOf(
-            "Jex! Did you see that?",
-            "Biggest oversight in the fae realm.",
-            "Never make a deal with a faerie."
+            "Oh-ho. Don't mind me. Just a wee fairy going about her business.",
+            "I don't know what I was expecting.",
+            "Are you ready to have some fun?"
         )
     ),
     HeroSeed(
         "dawnbreaker", "Dawnbreaker", "Valora", HeroAttribute.STRENGTH,
         listOf(
-            "By the light of the first star, I strike!",
-            "My hammer remembers the dawn of creation.",
-            "Night falls, yet the solar guardian endures."
+            "I bear the light of the first stars!",
+            "There are rules about that kind of thing where I come from.",
+            "Even at a fraction of my best, I outshine you immeasurably."
         )
     ),
     HeroSeed(
         "dazzle", "Dazzle", "Shadow Priest", HeroAttribute.UNIVERSAL,
         listOf(
-            "Zzap! Right back from the brink!",
-            "Not yet—your grave can wait!",
-            "The Nothl Realm twists light into shadow."
+            "If killing you is wrong, I don't want to be right.",
+            "That was almost a disaster.",
+            "Oh, what a beauty!"
         )
     ),
     HeroSeed(
         "death_prophet", "Death Prophet", "Krobelus", HeroAttribute.INTELLIGENCE,
         listOf(
-            "Oh, my beautiful sisters, come forth!",
-            "I have seen the other side, and it keeps sending me back.",
-            "Exorcism awaits all who stand before me."
+            "Oh come to me, my beautiful ladies.",
+            "It did not take a prophet to see that coming.",
+            "I died a little just now."
         )
     ),
     HeroSeed(
         "disruptor", "Disruptor", "Stormcrafter", HeroAttribute.INTELLIGENCE,
         listOf(
-            "They are trying to kill me!",
-            "Glimpse back to where you began!",
-            "Static storm gathers over the Red Mist."
+            "Now that's more like it.",
+            "I call down the thunder.",
+            "What weathermancery is this?"
         )
     ),
     HeroSeed(
         "doom", "Doom", "Lucifer", HeroAttribute.STRENGTH,
         listOf(
             "You are doomed!",
-            "Mess with the bull, you get the horns of hell.",
-            "Hellfire claims every mortal soul."
+            "Hemmehm, you were lucky this time.",
+            "I gambled, you lost."
         )
     ),
     HeroSeed(
         "dragon_knight", "Dragon Knight", "Davion", HeroAttribute.STRENGTH,
         listOf(
-            "Never make a deal with a dragon unless you are prepared to keep your end.",
-            "By sword and flame, I hold the line.",
-            "The blood of Slyrak burns within me."
+            "Just what I've been waiting for.",
+            "You fought and died with honor.",
+            "In strength is victory."
         )
     ),
     HeroSeed(
         "drow_ranger", "Drow Ranger", "Traxex", HeroAttribute.AGILITY,
         listOf(
-            "Now that you are dead, I find it easy to respect you.",
-            "Silence falls with a frost-tipped arrow.",
-            "Keep your distance, or pay the price."
+            "Now that you're dead, I find it easy to respect you.",
+            "I thought they warned you not to speak with rangers.",
+            "You'll have to do better than that!"
         )
     ),
     HeroSeed(
         "earth_spirit", "Earth Spirit", "Kaolin", HeroAttribute.STRENGTH,
         listOf(
-            "Through stone and tremor, balance is forged.",
-            "A remnant placed is a battle already won.",
-            "Wait for it—rock solid execution."
+            "You are learned in the ways of dying.",
+            "Yes, I just did that.",
+            "Who dares face me now."
         )
     ),
     HeroSeed(
         "earthshaker", "Earthshaker", "Raigor Stonehoof", HeroAttribute.STRENGTH,
         listOf(
-            "There may be many earths, but there is only one Earthshaker.",
+            "It was getting far too crowded.",
             "Chaos dunk!",
             "Slammin'!"
         )
@@ -261,8 +261,8 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         "elder_titan", "Elder Titan", "Worldsmith", HeroAttribute.STRENGTH,
         listOf(
             "Get off my lawn!",
-            "I forged this world, and I can split it apart.",
-            "My astral spirit remembers the Great Schism."
+            "You must learn respect for your elders.",
+            "Now shall the battle turn."
         )
     ),
     HeroSeed(
@@ -270,14 +270,14 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         listOf(
             "Balance in all things.",
             "Four words is plenty.",
-            "Through fire, the spirit is tempered."
+            "A flash of inspiration!"
         )
     ),
     HeroSeed(
         "enchantress", "Enchantress", "Aiushtha", HeroAttribute.INTELLIGENCE,
         listOf(
             "Sproink!",
-            "Do not be mad! I love winning!",
+            "Don't be mad.",
             "You know what I love? Everything!"
         )
     ),
@@ -285,48 +285,48 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         "enigma", "Enigma", "Fundamental of Gravity", HeroAttribute.UNIVERSAL,
         listOf(
             "If light cannot escape me, what hope have you?",
-            "Stare into the abyss, and watch it pull you in.",
-            "Gravity bends all worlds to silence."
+            "Is this real? Am I…real?",
+            "Well, this is a paradox."
         )
     ),
     HeroSeed(
         "faceless_void", "Faceless Void", "Darkterror", HeroAttribute.AGILITY,
         listOf(
-            "I have no face, yet I see your end clearly.",
-            "Time stops inside the Chronosphere.",
+            "Some things were just not meant to be.",
+            "You lose face…and life.",
             "From a place beyond time, and time beyond counting."
         )
     ),
     HeroSeed(
         "grimstroke", "Grimstroke", "Inkbound Master", HeroAttribute.INTELLIGENCE,
         listOf(
-            "Know your place, painted in black ink.",
-            "A masterpiece requires a little blood on the canvas.",
-            "Two souls bound by a single brushstroke."
+            "You die, yet your failure lives on.",
+            "These wretched fools have no idea.",
+            "You've a mind like a child."
         )
     ),
     HeroSeed(
         "gyrocopter", "Gyrocopter", "Aurel", HeroAttribute.AGILITY,
         listOf(
-            "I am too old for this nonsense! Fire the rockets!",
-            "Call down the barrage—watch the skies!",
-            "Holy mother of invention, it actually flies!"
+            "I belong in the sky, and you belong in the ground.",
+            "Let's go for a spin!",
+            "Got 'er oiled up and loaded!"
         )
     ),
     HeroSeed(
         "hoodwink", "Hoodwink", "Tomokan Outlaw", HeroAttribute.AGILITY,
         listOf(
-            "Proper skux, that shot!",
-            "Tied to a tree? Classic mistake, mate.",
-            "Catch me in the canopy if you can!"
+            "Proper skux.",
+            "Did you fall out of the nest as a baby?",
+            "Caught ya in your stubbies did we?"
         )
     ),
     HeroSeed(
         "huskar", "Huskar", "Sacred Warrior", HeroAttribute.STRENGTH,
         listOf(
-            "Another life offered to the Nothl gods.",
-            "The closer I come to death, the faster my spears fly.",
-            "Pain is merely fuel for the sacred flame."
+            "You gave all you could give but it was not enough.",
+            "Ahh, this will please the gods.",
+            "My life now has meaning!"
         )
     ),
     HeroSeed(
@@ -334,39 +334,39 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         listOf(
             "One of my favorites!",
             "I am a beacon of knowledge blazing out across a black sea of ignorance!",
-            "Behold the meatball of pure arcane mastery!"
+            "Behold the meatball!"
         )
     ),
     HeroSeed(
         "io", "Io", "Wisp", HeroAttribute.UNIVERSAL,
         listOf(
-            "*Harmonic chime of tethered starlight*",
-            "*Resonant pulse echoing across the planes*",
-            "*Triumphant crystalline trill*"
+            "*Triumphant Beeps*",
+            "*Friendly Beeps*",
+            "*Ominous Beeps*"
         )
     ),
     HeroSeed(
         "jakiro", "Jakiro", "Twin Head Dragon", HeroAttribute.INTELLIGENCE,
         listOf(
-            "Fire and ice—twice the ruin.",
-            "Burn them down, then freeze the ashes.",
-            "Two heads really are deadlier than one."
+            "Fire and ice!",
+            "We are not amused.",
+            "That was cold blooded."
         )
     ),
     HeroSeed(
         "juggernaut", "Juggernaut", "Yurnero", HeroAttribute.AGILITY,
         listOf(
-            "There is a fine line between bravery and stupidity.",
-            "I am the Juggernaut!",
-            "My blade dances faster than the eye can follow."
+            "There's a fine line between bravery and stupidity.",
+            "I'll be back to finish this later.",
+            "How many blades am I holding up?"
         )
     ),
     HeroSeed(
         "keeper_of_the_light", "Keeper of the Light", "Ezalor", HeroAttribute.INTELLIGENCE,
         listOf(
-            "Do not run from the light!",
-            "Illuminate the path, old friend.",
-            "I may be ancient, yet my steed outruns them all."
+            "Do not fear the light—fear me!",
+            "Really now, you should have seen that coming.",
+            "Get off my lawn…eh, what's a lawn?"
         )
     ),
     HeroSeed(
@@ -389,8 +389,8 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         "legion_commander", "Legion Commander", "Tresdin", HeroAttribute.STRENGTH,
         listOf(
             "Fight me!",
-            "Never trust a demon, or a coward.",
-            "A duel to the death settles every argument."
+            "Never trust a demon.",
+            "I will tear you apart!"
         )
     ),
     HeroSeed(
@@ -398,29 +398,29 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
         listOf(
             "A thousand of your kind have fallen before me.",
             "Imbalance demands it!",
-            "All things must burn to reveal the truth."
+            "Ah ha ha! A world out of balance!"
         )
     ),
     HeroSeed(
         "lich", "Lich", "Ethreain", HeroAttribute.INTELLIGENCE,
         listOf(
             "Lich gonna have your mana!",
-            "Watch your step, it is six feet down.",
-            "Chain Frost bounces best among friends."
+            "Watch your step, it's six feet down.",
+            "Ha ha! Who's ready for a cold one?"
         )
     ),
     HeroSeed(
         "lifestealer", "Lifestealer", "N'aix", HeroAttribute.STRENGTH,
         listOf(
-            "Master commands, we obey… and feast!",
-            "The rage inside breaks every chain.",
-            "Fresh host, warm blood!"
+            "You feel the red hand of death.",
+            "This pleases the Master.",
+            "The master is here!"
         )
     ),
     HeroSeed(
         "lina", "Lina", "Slayer", HeroAttribute.INTELLIGENCE,
         listOf(
-            "Come to mama—it is about to get hot!",
+            "It's not the heat, it's the humiliation.",
             "That was hot!",
             "Burn baby, burn!"
         )
@@ -428,89 +428,89 @@ internal val dotaHeroSeedsPart1: List<HeroSeed> = listOf(
     HeroSeed(
         "lion", "Lion", "Demon Witch", HeroAttribute.INTELLIGENCE,
         listOf(
-            "I have been to hell and back, and back to hell… and back!",
-            "Finger of Death—point and erase.",
-            "You thought you could cross the Demon Witch?"
+            "Feel the rage of a mage!",
+            "Ah, sorry to disappoint you.",
+            "I've got the magic touch."
         )
     ),
     HeroSeed(
         "lone_druid", "Lone Druid", "Sylla", HeroAttribute.UNIVERSAL,
         listOf(
-            "Spirit Bear, tear them limb from limb!",
-            "The Bear Clan remembers every oath.",
-            "Two claws, one ancient duty."
+            "This burden may be more than I can bear. Heh.",
+            "I should know better by now.",
+            "Skill comes with age!"
         )
     ),
     HeroSeed(
         "luna", "Luna", "Moon Rider", HeroAttribute.AGILITY,
         listOf(
-            "For Selemene and the Dark Moon!",
-            "Nova, my faithful mount, charge!",
-            "Selling mayonnaise? No—Selemene!"
+            "First blood! For Selemene and for the Dark Moon!",
+            "Let the sky tear down the unworthy!",
+            "Lost in the woods, are you?"
         )
     ),
     HeroSeed(
         "lycan", "Lycan", "Banehallow", HeroAttribute.UNIVERSAL,
         listOf(
             "Wolves need no armor.",
-            "The pack hunts together at midnight.",
-            "Run while you still have legs!"
+            "Go ahead, just try to kill me!",
+            "The wolf is at your door."
         )
     ),
     HeroSeed(
         "magnus", "Magnus", "Magnoceros", HeroAttribute.UNIVERSAL,
         listOf(
-            "Horn first, questions never!",
-            "All of you, right here—Reverse Polarity!",
-            "Skewer through the whole formation!"
+            "I tell you what. You touch my horn, I break your face.",
+            "Yes, this will do just fine.",
+            "Was there ever any doubt?"
         )
     ),
     HeroSeed(
         "marci", "Marci", "Loyal Companion", HeroAttribute.UNIVERSAL,
         listOf(
-            "*Confident battle whistle*",
-            "*Sharp rallying whistle before the strike*",
-            "*Cheerful victory whistle*"
+            "*Greeting Whistle*",
+            "*Surprised Whistle*",
+            "*Impressed Whistle*"
         )
     ),
     HeroSeed(
         "mars", "Mars", "First Son of Heaven", HeroAttribute.STRENGTH,
         listOf(
-            "Welcome to my Arena of Blood!",
-            "This is Dota!",
-            "Da da da da-da! Victory belongs to the god of war!"
+            "My thanks will come later, when you least expect it.",
+            "THIS IS DOOOOTAAAAA!",
+            "Ha ha ha! I'll always remember how foolish you looked..."
         )
     ),
     HeroSeed(
         "medusa", "Medusa", "Gorgon", HeroAttribute.AGILITY,
         listOf(
-            "Look into my eyes and turn to stone.",
-            "Power is the only beauty worth keeping.",
-            "A serpent never forgets a betrayal."
+            "Don't resist the cobra, little bird.",
+            "Power is the only beauty.",
+            "You knew I was cold-blooded."
         )
     ),
     HeroSeed(
         "meepo", "Meepo", "Geomancer", HeroAttribute.AGILITY,
         listOf(
-            "Hey, how ya doin'?!",
-            "Meepo! More Meepos! Always more Meepos!",
-            "Nothing a shovel and four brothers cannot fix."
+            "How ya doin?",
+            "I guess size ain't everything, eh? Eh!? Ha ha ha aww it is.",
+            "I feel fine. Don't know what everyone's worried about."
         )
     ),
     HeroSeed(
         "mirana", "Mirana", "Princess of the Moon", HeroAttribute.UNIVERSAL,
         listOf(
             "It was not luck, but skill!",
-            "Sagan, leap into the moonlight!",
-            "A sacred arrow finds its mark from afar."
+            "Run like the dogs you are!",
+            "A gift from the night!"
         )
     ),
     HeroSeed(
         "monkey_king", "Monkey King", "Sun Wukong", HeroAttribute.AGILITY,
         listOf(
-            "I do not need a crown to know I am king.",
-            "Did you really think that tree was harmless?",
-            "Seventy-two transformations and you still fell for a branch!"
+            "Ohh, I'll be signing autographs out front.",
+            "Hey, you're almost as good as me.",
+            "This was over before it started."
         )
     )
 )
