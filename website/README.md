@@ -16,8 +16,8 @@ A static, server-less version of Aegis Quiz that anyone can play from a URL. It 
 - **Room codes:** A room code maps to the PeerJS id `aegisquiz-v1-<CODE>`. Join links look like `https://<site>/?code=K7M9P2`.
 - **No answer leaks:** During `QUESTION` the host never sends `correctIndex`, other players' picks, or score changes. Points are applied at `REVEAL`.
 - **Rejoin:** Each player gets a token in `sessionStorage`. If they refresh or drop mid-match, they come back as the same player.
-- **Voices:** Only the host plays audio. Clips come from the Dota 2 Wiki API (it allows CORS). `<meta name="referrer" content="no-referrer">` is required because the wiki CDN rejects hotlinks that carry a foreign Referer. Lines with no matching clip are read aloud with `speechSynthesis`.
-- **Solo Practice** runs fully offline from the network layer (voice clips still need internet).
+- **Voices:** Only the host plays audio. The browser loads clips from this site, and Android streams the same files from the GitHub Pages deployment. The browser reads lines aloud with `speechSynthesis` when a matching clip is unavailable.
+- **Solo Practice** works without multiplayer networking. A locally served copy also plays its bundled voice clips without internet access.
 
 ## Run locally
 
@@ -37,6 +37,10 @@ node website/scripts/build-catalog.mjs
 ```
 
 The deploy workflow fails if `heroes.js` is stale.
+
+## Refresh voice assets
+
+Follow the [sound import guide](../scripts/README.md) to download new Wiki audio and refresh the manifests used by the web and Android hosts.
 
 ## Deploy (free)
 
