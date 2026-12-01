@@ -29,12 +29,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Visibility
@@ -76,6 +79,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.audio.HostVoiceUiState
+import com.example.audio.VoicePlaybackStatus
 import com.example.data.dota.KahootScoring
 import com.example.data.dota.ResolvedQuestion
 import com.example.data.firestore.ClientType
@@ -216,12 +221,16 @@ fun LiveRoomScreen(
                                 RoomStatus.QUESTION -> QuestionPhaseView(
                                     data = data,
                                     onSelectAnswer = viewModel::submitMyAnswer,
-                                    onHostRevealNow = viewModel::revealAnswer
+                                    onHostRevealNow = viewModel::revealAnswer,
+                                    onReplayVoice = viewModel::replayQuestionVoice,
+                                    onToggleVoiceMute = viewModel::toggleHostVoiceMute
                                 )
 
                                 RoomStatus.REVEAL -> RevealPhaseView(
                                     data = data,
-                                    onHostNext = viewModel::showStandings
+                                    onHostNext = viewModel::showStandings,
+                                    onReplayVoice = viewModel::replayQuestionVoice,
+                                    onToggleVoiceMute = viewModel::toggleHostVoiceMute
                                 )
 
                                 RoomStatus.LEADERBOARD -> LeaderboardPhaseView(
@@ -673,7 +682,9 @@ private fun GetReadyPhaseView(data: LiveRoomUiData) {
 private fun QuestionPhaseView(
     data: LiveRoomUiData,
     onSelectAnswer: (Int) -> Unit,
-    onHostRevealNow: () -> Unit
+    onHostRevealNow: () -> Unit,
+    onReplayVoice: () -> Unit,
+    onToggleVoiceMute: () -> Unit
 ) {
     val question: ResolvedQuestion = data.currentQuestion ?: return
     val roundIdx = data.room.currentQuestionIndex.toInt()
@@ -739,6 +750,14 @@ private fun QuestionPhaseView(
                 Spacer(modifier = Modifier.height(18.dp))
                 ArenaCountdownBar(remainingMs = data.remainingMs, totalMs = totalMs)
             }
+        }
+
+        if (data.isHost) {
+            HostVoiceControlBar(
+                voiceState = data.hostVoiceState,
+                onReplay = onReplayVoice,
+                onToggleMute = onToggleVoiceMute
+            )
         }
 
         // 2x2 Bold Kahoot Answer Grid
@@ -833,7 +852,9 @@ private fun QuestionPhaseView(
 @Composable
 private fun RevealPhaseView(
     data: LiveRoomUiData,
-    onHostNext: () -> Unit
+    onHostNext: () -> Unit,
+    onReplayVoice: () -> Unit,
+    onToggleVoiceMute: () -> Unit
 ) {
     val question = data.currentQuestion ?: return
     val roundIdx = data.room.currentQuestionIndex.toInt()
@@ -906,6 +927,14 @@ private fun RevealPhaseView(
                     }
                 }
             }
+        }
+
+        if (data.isHost) {
+            HostVoiceControlBar(
+                voiceState = data.hostVoiceState,
+                onReplay = onReplayVoice,
+                onToggleMute = onToggleVoiceMute
+            )
         }
 
         // Room Answer Distribution
@@ -1243,6 +1272,135 @@ private fun PodiumPhaseView(
                 .testTag("return_hub_button")
         ) {
             Text(stringResource(R.string.phase_return_hub), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun HostVoiceControlBar(
+    voiceState: HostVoiceUiState,
+    onReplay: () -> Unit,
+    onToggleMute: () -> Unit
+) {
+    val accentColor = when (voiceState.status) {
+        VoicePlaybackStatus.PLAYING_HERO_VOICE -> AegisGold
+        VoicePlaybackStatus.PLAYING_SPOKEN_FALLBACK -> RadiantTeal
+        VoicePlaybackStatus.LOADING -> AegisGold.copy(alpha = 0.7f)
+        VoicePlaybackStatus.MUTED -> DireEmber.copy(alpha = 0.7f)
+        else -> SteelOutline
+    }
+
+    val statusText = when (voiceState.status) {
+        VoicePlaybackStatus.LOADING -> stringResource(R.string.voice_loading)
+        VoicePlaybackStatus.PLAYING_HERO_VOICE -> stringResource(R.string.voice_playing)
+        VoicePlaybackStatus.PLAYING_SPOKEN_FALLBACK -> stringResource(R.string.voice_playing_fallback)
+        VoicePlaybackStatus.MUTED -> stringResource(R.string.voice_muted)
+        VoicePlaybackStatus.READY, VoicePlaybackStatus.IDLE -> stringResource(R.string.voice_ready)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = IronCharcoal,
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("host_voice_control_bar")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(28.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                when (voiceState.status) {
+                    VoicePlaybackStatus.LOADING -> CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = AegisGold,
+                        strokeWidth = 2.dp
+                    )
+                    VoicePlaybackStatus.MUTED -> Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeOff,
+                        contentDescription = null,
+                        tint = DireEmber,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    else -> Icon(
+                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                        contentDescription = null,
+                        tint = if (voiceState.status == VoicePlaybackStatus.PLAYING_SPOKEN_FALLBACK) RadiantTeal else AegisGold,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = IvoryPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val source = voiceState.sourceLabel
+                if (!source.isNullOrBlank() && !voiceState.isMuted) {
+                    Text(
+                        text = source,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MistSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            OutlinedButton(
+                onClick = onReplay,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AegisGold.copy(alpha = 0.6f)),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("replay_voice_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Replay,
+                    contentDescription = null,
+                    tint = AegisGold,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.voice_replay),
+                    color = AegisGold,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+
+            IconButton(
+                onClick = onToggleMute,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("mute_voice_button")
+            ) {
+                Icon(
+                    imageVector = if (voiceState.isMuted) {
+                        Icons.AutoMirrored.Filled.VolumeOff
+                    } else {
+                        Icons.AutoMirrored.Filled.VolumeUp
+                    },
+                    contentDescription = if (voiceState.isMuted) {
+                        stringResource(R.string.voice_unmute_cd)
+                    } else {
+                        stringResource(R.string.voice_mute_cd)
+                    },
+                    tint = if (voiceState.isMuted) DireEmber else IvoryPrimary
+                )
+            }
         }
     }
 }

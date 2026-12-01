@@ -72,4 +72,13 @@
     <string name="leave_dialog_body">You will disconnect from this match room.</string>
     <string name="leave_dialog_confirm">Leave</string>
     <string name="leave_dialog_cancel">Stay</string>
+
+    <string name="voice_loading">Loading hero voice…</string>
+    <string name="voice_playing">Playing Hero Voice</string>
+    <string name="voice_playing_fallback">Speaking Hero Line</string>
+    <string name="voice_ready">Hero Voice Ready</string>
+    <string name="voice_muted">Host Audio Muted</string>
+    <string name="voice_replay">Replay</string>
+    <string name="voice_mute_cd">Mute host voice audio</string>
+    <string name="voice_unmute_cd">Unmute host voice audio</string>
 </resources>

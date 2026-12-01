@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.HostVoicePlayer
+import com.example.audio.HostVoiceUiState
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
 import com.example.data.dota.KahootScoring
@@ -38,7 +40,8 @@ data class LiveRoomUiData(
     val lanServerUrl: String?,
     val lanServerError: String?,
     val actionBusy: Boolean,
-    val actionError: String?
+    val actionError: String?,
+    val hostVoiceState: HostVoiceUiState = HostVoiceUiState()
 )
 
 class LiveRoomViewModel(
@@ -59,6 +62,13 @@ class LiveRoomViewModel(
     private var tickerJob: Job? = null
     private var historySaved = false
     private var autoTransitionKey: String? = null
+    private var lastPrefetchedAudioKey: String? = null
+    private var lastPlayedAudioKey: String? = null
+
+    private val voicePlayer = HostVoicePlayer(
+        appContext = appContext.applicationContext,
+        scope = viewModelScope
+    )
 
     private val lanServer = LocalLanWebServer(
         context = appContext.applicationContext,
@@ -108,13 +118,19 @@ class LiveRoomViewModel(
         Pair(room, players)
     }
 
+    private val auxStateFlow = combine(
+        _actionBusy,
+        _actionError,
+        voicePlayer.state
+    ) { busy, err, voice -> Triple(busy, err, voice) }
+
     val uiState: StateFlow<UiState<LiveRoomUiData>> = combine(
         roomAndPlayersFlow,
         _remainingMs,
         _lanServerUrl,
         _lanServerError,
-        combine(_actionBusy, _actionError) { busy, err -> Pair(busy, err) }
-    ) { (room, players), remaining, lanUrl, lanErr, (busy, err) ->
+        auxStateFlow
+    ) { (room, players), remaining, lanUrl, lanErr, (busy, err, voice) ->
         if (room == null) {
             UiState.Error("This room has been closed by the Host.")
         } else {
@@ -137,7 +153,8 @@ class LiveRoomViewModel(
                     lanServerUrl = lanUrl,
                     lanServerError = lanErr,
                     actionBusy = busy,
-                    actionError = err
+                    actionError = err,
+                    hostVoiceState = voice
                 )
             )
         }
@@ -164,6 +181,17 @@ class LiveRoomViewModel(
 
         when (status) {
             RoomStatus.GET_READY -> {
+                if (isHost) {
+                    val audioKey = "${room.matchSeed}_$roundIdx"
+                    if (lastPrefetchedAudioKey != audioKey) {
+                        lastPrefetchedAudioKey = audioKey
+                        val qId = room.questionIds.getOrNull(roundIdx)
+                        val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, room.matchSeed, roundIdx) }
+                        if (resolved != null) {
+                            voicePlayer.prefetch(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+                        }
+                    }
+                }
                 val key = "READY_$roundIdx"
                 if (autoTransitionKey != key) {
                     autoTransitionKey = key
@@ -176,6 +204,17 @@ class LiveRoomViewModel(
             }
 
             RoomStatus.QUESTION -> {
+                if (isHost) {
+                    val audioKey = "${room.matchSeed}_$roundIdx"
+                    if (lastPlayedAudioKey != audioKey) {
+                        lastPlayedAudioKey = audioKey
+                        val qId = room.questionIds.getOrNull(roundIdx)
+                        val resolved = qId?.let { DotaQuizEngine.resolveQuestion(it, room.matchSeed, roundIdx) }
+                        if (resolved != null) {
+                            voicePlayer.playQuestionVoice(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+                        }
+                    }
+                }
                 val key = "QUESTION_$roundIdx"
                 val totalMs = (room.timeLimitSec.coerceIn(10L, 30L)) * 1000L
                 if (autoTransitionKey != key) {
@@ -208,6 +247,9 @@ class LiveRoomViewModel(
                 tickerJob?.cancel()
                 tickerJob = null
                 _remainingMs.value = 0L
+                if (isHost && status != RoomStatus.REVEAL) {
+                    voicePlayer.stop()
+                }
             }
         }
     }
@@ -418,7 +460,31 @@ class LiveRoomViewModel(
         }
     }
 
+    fun replayQuestionVoice() {
+        val room = latestRoom
+        val roundIdx = room?.currentQuestionIndex?.toInt() ?: -1
+        val qId = room?.questionIds?.getOrNull(roundIdx)
+        val resolved = if (room != null && qId != null) {
+            DotaQuizEngine.resolveQuestion(qId, room.matchSeed, roundIdx)
+        } else null
+
+        if (resolved != null) {
+            if (voicePlayer.state.value.isMuted) {
+                voicePlayer.toggleMute()
+            } else {
+                voicePlayer.playQuestionVoice(resolved.quoteId, resolved.correctHero.name, resolved.quote)
+            }
+        } else {
+            voicePlayer.replay()
+        }
+    }
+
+    fun toggleHostVoiceMute() {
+        voicePlayer.toggleMute()
+    }
+
     fun leaveOrCloseRoom(onDone: () -> Unit) {
+        voicePlayer.stop()
         lanServer.stop()
         _lanServerUrl.value = null
         val room = latestRoom
@@ -441,6 +507,7 @@ class LiveRoomViewModel(
     override fun onCleared() {
         super.onCleared()
         tickerJob?.cancel()
+        voicePlayer.release()
         lanServer.stop()
     }
 
