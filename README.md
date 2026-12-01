@@ -15,6 +15,12 @@
 
 ---
 
+## Play in the Browser (Web Edition)
+
+The `website/` folder holds a static, server-less version of the game that runs from a URL, with no install and no Wi-Fi restriction. The host's browser runs the match and players join from any network over WebRTC using the room code. Solo Practice mode is included. It deploys to **GitHub Pages** automatically through `.github/workflows/deploy-website.yml` (one-time setup: **Settings → Pages → Source: GitHub Actions**), and it works on Netlify, Cloudflare Pages or Vercel too. See [`website/README.md`](website/README.md).
+
+---
+
 ## Complete App Flow
 
 ```

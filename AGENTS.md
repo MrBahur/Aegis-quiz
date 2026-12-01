@@ -5,6 +5,7 @@ This guide provides essential architectural context, product invariants, and bui
 Sub-module guides with domain-specific details:
 - Audio subsystem: `app/src/main/java/com/example/audio/AGENTS.md`
 - Local Wi-Fi networking & browser client: `app/src/main/java/com/example/web/AGENTS.md`
+- Static web edition (hosted on GitHub Pages): `website/README.md`
 
 ---
 
@@ -21,6 +22,10 @@ Sub-module guides with domain-specific details:
 4. **Browser Parity:**
    - Any change to game phases, scoring, or `/api/*` JSON fields in `LocalLanWebServer.kt` must remain compatible with **both** `LocalLanClient.kt` (Android clients) and `app/src/main/assets/web/index.html` (browser players).
 
+5. **Web Edition Parity:**
+   - `website/heroes.js` is generated from the Kotlin catalog. Re-run `node website/scripts/build-catalog.mjs` after any catalog change (the Pages deploy fails if it is stale).
+   - The web host must never send `correctIndex`, other players' picks, or score changes while `status == QUESTION`, and only the host tab plays voice audio.
+
 ---
 
 ## 2. Architecture & Ownership Map
@@ -34,6 +39,7 @@ Sub-module guides with domain-specific details:
 | Browser Client | `app/src/main/assets/web/index.html` | Single-file HTML/CSS/JS web client served by `LocalLanWebServer` |
 | Hero Voice Audio | `app/src/main/java/com/example/audio/` | `DotaVoiceResolver` (MediaWiki API MP3 resolver), `HostVoicePlayer` (`MediaPlayer` + `TextToSpeech` fallback) |
 | State Management | `app/src/main/java/com/example/viewmodel/` | `ArenaHubViewModel` (mDNS scanning), `LiveRoomViewModel` (authoritative Host engine + Client polling) |
+| Web Edition | `website/` | Static, server-less port: host browser runs the engine (`HostSession`), players join over WebRTC (PeerJS). `heroes.js` is generated from the Kotlin catalog via `node website/scripts/build-catalog.mjs` |
 | UI & Theme | `app/src/main/java/com/example/ui/` | Material 3 Dark Dota 2 Arena theme (`Color.kt`, `Type.kt`, `Theme.kt`), `ArenaComponents.kt`, `ArenaHubScreen.kt`, `LiveRoomScreen.kt` |
 
 ---
