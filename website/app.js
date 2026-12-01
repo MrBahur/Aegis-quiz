@@ -5,7 +5,7 @@
  * authoritative game engine (same role as LiveRoomViewModel in host mode), and
  * players connect to it peer-to-peer over WebRTC data channels via PeerJS.
  * The only third-party services are the free public PeerJS broker (used just to
- * introduce browsers to each other).
+ * introduce browsers to each other) and the STUN/TURN servers in ICE_SERVERS.
  */
 "use strict";
 
@@ -15,6 +15,58 @@
 
 const HEROES = window.AEGIS_HEROES || [];
 const PEER_PREFIX = "aegisquiz-v1-";
+
+// WebRTC ICE servers. STUN lets two devices find a direct path to each other,
+// which works on most home Wi-Fi networks. A TURN relay is the only way through
+// when no direct path exists: a phone on mobile data, guest or office Wi-Fi with
+// client isolation, or strict/carrier-grade NAT. The TURN relays PeerJS used to
+// bundle (*.turn.peerjs.com) have been shut down. Add a static TURN entry here
+// ({ urls: "turn:host:3478", username: "...", credential: "..." }), or set
+// TURN_CREDENTIALS_URL below.
+const ICE_SERVERS = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+  { urls: "stun:stun.cloudflare.com:3478" }
+];
+// Optional endpoint that returns a JSON array of ICE servers, appended to
+// ICE_SERVERS (e.g. Metered Open Relay). It holds an API key, so it is never
+// committed: the deploy workflow writes it into config.js from the
+// TURN_CREDENTIALS_URL repository secret. Locally it is empty (STUN only).
+const TURN_CREDENTIALS_URL = String(window.AEGIS_CONFIG?.turnCredentialsUrl || "");
+const JOIN_TIMEOUT_MS = 15000;
+const ICE_TIMEOUT_MS = 30000;
+
+const isTurn = (server) => [].concat(server?.urls || []).some((u) => /^turns?:/i.test(String(u)));
+let iceServersPromise = null;
+let hasTurn = ICE_SERVERS.some(isTurn);
+
+/** Resolves the ICE server list once per page load. Never rejects. */
+function loadIceServers() {
+  if (iceServersPromise) return iceServersPromise;
+  iceServersPromise = (async () => {
+    if (!TURN_CREDENTIALS_URL) return ICE_SERVERS;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    try {
+      const res = await fetch(TURN_CREDENTIALS_URL, { signal: ctrl.signal, cache: "no-store" });
+      const list = res.ok ? await res.json() : null;
+      const extra = Array.isArray(list) ? list.filter((s) => s && s.urls) : [];
+      if (!extra.length) throw new Error("No ICE servers returned");
+      const servers = [...ICE_SERVERS, ...extra];
+      hasTurn = servers.some(isTurn);
+      return servers;
+    } catch (_) {
+      iceServersPromise = null; // try again on the next connection attempt
+      return ICE_SERVERS;
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+  return iceServersPromise;
+}
+
+async function peerOptions() {
+  return { debug: 0, config: { iceServers: await loadIceServers() } };
+}
 const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;
 const MAX_PLAYERS = 40;
@@ -324,13 +376,15 @@ class HostSession {
 
   get isPlayer() { return this.room.hostParticipating; }
 
-  openPeer(attempt) {
+  async openPeer(attempt) {
     if (typeof Peer === "undefined") {
       this.fatal = "Couldn't load the multiplayer library. Check your connection or disable content blockers, then try again. Solo Practice still works offline.";
       this.emit();
       return;
     }
-    const peer = new Peer(PEER_PREFIX + this.room.code, { debug: 0 });
+    const options = await peerOptions();
+    if (this.closed) return;
+    const peer = new Peer(PEER_PREFIX + this.room.code, options);
     this.peer = peer;
     peer.on("open", () => { this.netStatus = "online"; this.emit(); });
     peer.on("connection", (conn) => this.attach(conn));
@@ -364,6 +418,12 @@ class HostSession {
 
   attach(conn) {
     conn.on("data", (msg) => this.onMessage(conn, msg));
+    // The broker reached us, but the two devices couldn't open a network path.
+    conn.on("iceStateChanged", (state) => {
+      if (state === "failed" && !conn.__uid && !this.closed) {
+        toast("A player found this room but couldn't connect to this device. Their network blocks direct links. Try the same Wi-Fi.");
+      }
+    });
     const drop = () => this.onDrop(conn);
     conn.on("close", drop);
     conn.on("error", drop);
@@ -737,7 +797,7 @@ class ClientSession {
     if (peer) { try { peer.destroy(); } catch (_) { /* ignore */ } }
   }
 
-  connect() {
+  async connect() {
     if (this.closed) return;
     if (typeof Peer === "undefined") {
       this.setFatal("Couldn't load the multiplayer library. Check your connection or disable content blockers, then reload.");
@@ -750,16 +810,37 @@ class ClientSession {
     this.connStatus = this.myId ? "reconnecting" : "connecting";
     this.emit();
 
-    const peer = new Peer({ debug: 0 });
+    const options = await peerOptions();
+    if (!live()) return;
+    const peer = new Peer(options);
     this.peer = peer;
-    const timeout = setTimeout(() => {
-      if (live() && !joined) this.onLost(`Couldn't reach room ${this.code}. Check the code, and make sure the host still has the room open.`);
-    }, 15000);
+    // True once the host has answered over the broker: the room exists, so any
+    // failure after that is about the network path between the two devices.
+    let iceStarted = false;
+    const reachedHost = () => iceStarted || Boolean(this.conn?.peerConnection?.remoteDescription);
+    const networkMessage = () => `Found room ${this.code}, but couldn't open a connection to the host's device. ` +
+      (hasTurn
+        ? "One of the networks is blocking the connection. Try a different Wi-Fi network."
+        : "These networks don't allow a direct device-to-device link, which is common on mobile data and on some Wi-Fi routers. Try connecting both devices to another network, such as a phone's hotspot.");
+    let timeout = setTimeout(() => {
+      if (!live() || joined) return;
+      if (reachedHost()) {
+        // ICE is still checking candidate pairs; give it the rest of its budget.
+        timeout = setTimeout(() => { if (live() && !joined) this.onLost(networkMessage()); }, ICE_TIMEOUT_MS - JOIN_TIMEOUT_MS);
+        return;
+      }
+      this.onLost(`Couldn't reach room ${this.code}. Check the code, and make sure the host still has the room open on their screen.`);
+    }, JOIN_TIMEOUT_MS);
 
     peer.on("open", () => {
       if (!live()) return;
       const conn = peer.connect(PEER_PREFIX + this.code, { reliable: true });
       this.conn = conn;
+      conn.on("iceStateChanged", (state) => {
+        if (!live()) return;
+        if (state !== "new") iceStarted = true;
+        if (state === "failed" && !joined) { clearTimeout(timeout); this.onLost(networkMessage()); }
+      });
       conn.on("open", () => {
         if (live()) conn.send({ type: "join", name: this.name, avatar: this.avatar, token: this.token });
       });
@@ -768,7 +849,7 @@ class ClientSession {
         if (msg.type === "joined") { joined = true; clearTimeout(timeout); }
         this.onMessage(msg);
       });
-      const lost = () => { if (live()) { clearTimeout(timeout); this.onLost(); } };
+      const lost = () => { if (live()) { clearTimeout(timeout); this.onLost(reachedHost() && !joined ? networkMessage() : undefined); } };
       conn.on("close", lost);
       conn.on("error", lost);
     });

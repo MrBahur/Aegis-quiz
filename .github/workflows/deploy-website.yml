@@ -43,6 +43,15 @@ jobs:
       - name: Verify every quiz quote has a valid hosted voice clip
         run: node website/scripts/verify-voice-audio.mjs
 
+      - name: Write deploy-time config from secrets
+        env:
+          TURN_CREDENTIALS_URL: ${{ secrets.TURN_CREDENTIALS_URL }}
+        run: |
+          if [ -z "$TURN_CREDENTIALS_URL" ]; then
+            echo "::warning::TURN_CREDENTIALS_URL secret is not set. Players on networks without a direct path won't be able to join."
+          fi
+          node -e 'require("fs").writeFileSync("website/config.js", "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "" }) + ";\n")'
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
