@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- The Dota 2 Wiki CDN rejects hotlinked audio that carries a foreign Referer header. -->
+  <meta name="referrer" content="no-referrer" />
+  <meta name="theme-color" content="#0B0E14" />
+  <meta name="description" content="Kahoot-style live trivia for Dota 2 hero voice lines. Host a room, share the code, and play from any browser." />
+  <title>Aegis Quiz</title>
+  <link rel="icon" href="assets/icon.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="brand">
+      <button type="button" class="brand-left" id="homeBtn" aria-label="Aegis Quiz home">
+        <img src="assets/icon.jpg" alt="" />
+        <span class="brand-title">Aegis Quiz</span>
+      </button>
+      <div class="brand-right">
+        <span class="pill" id="headerPill">WEB ARENA</span>
+        <button type="button" class="ghost-btn hidden" id="leaveBtn">Leave</button>
+      </div>
+    </header>
+
+    <main id="view" class="stack" aria-live="polite"></main>
+
+    <footer class="footer">
+      Fan-made trivia. Dota 2 and hero voice lines are property of Valve. Voice clips are streamed from the
+      <a href="https://dota2.fandom.com" target="_blank" rel="noopener">Dota 2 Wiki</a>.
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <!-- PeerJS: WebRTC data channels so the Host's browser runs the room with no backend server. -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="heroes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

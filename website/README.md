@@ -1,0 +1,48 @@
+# Aegis Quiz: Web Edition
+
+A static, server-less version of Aegis Quiz that anyone can play from a URL. It needs no build step, backend, accounts or API keys, so any free static host works.
+
+## How it works
+
+| Piece | File | Android equivalent |
+| :--- | :--- | :--- |
+| Hub, setup forms, live room UI | `index.html`, `styles.css`, `app.js` (UI section) | `ArenaHubScreen`, `LiveRoomScreen` |
+| Authoritative room engine | `app.js` → `HostSession` | `LiveRoomViewModel` (host mode) |
+| Player connection | `app.js` → `ClientSession` | `LiveRoomViewModel` (client mode) + `LocalLanClient` |
+| Hero voice playback (host only) | `app.js` → `VoicePlayer`, `resolveQuoteAudio` | `HostVoicePlayer`, `DotaVoiceResolver` |
+| Hero catalog | `heroes.js` (generated) | `DotaHeroCatalogPart1.kt` / `Part2.kt` |
+
+- **Multiplayer:** The host's browser tab runs the game. Players connect to it directly over WebRTC data channels through [PeerJS](https://peerjs.com). PeerJS's free public broker only introduces the browsers to each other, and its TURN relays cover strict NATs. Players can be on different networks.
+- **Room codes:** A room code maps to the PeerJS id `aegisquiz-v1-<CODE>`. Join links look like `https://<site>/?code=K7M9P2`.
+- **No answer leaks:** During `QUESTION` the host never sends `correctIndex`, other players' picks, or score changes. Points are applied at `REVEAL`.
+- **Rejoin:** Each player gets a token in `sessionStorage`. If they refresh or drop mid-match, they come back as the same player.
+- **Voices:** Only the host plays audio. Clips come from the Dota 2 Wiki API (it allows CORS). `<meta name="referrer" content="no-referrer">` is required because the wiki CDN rejects hotlinks that carry a foreign Referer. Lines with no matching clip are read aloud with `speechSynthesis`.
+- **Solo Practice** runs fully offline from the network layer (voice clips still need internet).
+
+## Run locally
+
+```bash
+cd website && python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+To try multiplayer on one machine, open the host in one tab and join from another tab or a private window.
+
+## Keep the catalog in sync
+
+`heroes.js` is generated from the Kotlin catalog. After editing hero lines in the app, run:
+
+```bash
+node website/scripts/build-catalog.mjs
+```
+
+The deploy workflow fails if `heroes.js` is stale.
+
+## Deploy (free)
+
+**GitHub Pages (preconfigured):** `.github/workflows/deploy-website.yml` publishes `website/` on every push to `main` that touches it. One-time setup: **Settings → Pages → Source: GitHub Actions**. The site goes live at `https://<user>.github.io/<repo>/`.
+
+**Alternatives** (all free, no config file needed): set the publish directory to `website` and leave the build command empty.
+- Netlify: drag and drop the `website` folder at app.netlify.com/drop, or connect the repo.
+- Cloudflare Pages: connect the repo, output directory `website`.
+- Vercel: import the repo, root directory `website`, framework "Other".
