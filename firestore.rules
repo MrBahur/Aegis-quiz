@@ -1,0 +1,274 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidAttributeFilter(val) {
+      return val is string && val in ['ALL', 'STRENGTH', 'AGILITY', 'INTELLIGENCE', 'UNIVERSAL'];
+    }
+
+    function isValidAvatarKey(val) {
+      return val is string && val in ['STRENGTH', 'AGILITY', 'INTELLIGENCE', 'UNIVERSAL'];
+    }
+
+    function isValidRoomStatus(val) {
+      return val is string && val in ['LOBBY', 'GET_READY', 'QUESTION', 'REVEAL', 'LEADERBOARD', 'FINISHED'];
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidRoom(data) {
+      return isValidRoomCode(data.code) &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 40 &&
+        data.hostParticipating is bool &&
+        isValidRoomStatus(data.status) &&
+        data.roundCount is int && data.roundCount >= 5 && data.roundCount <= 20 &&
+        data.timeLimitSec is int && data.timeLimitSec >= 10 && data.timeLimitSec <= 30 &&
+        isValidAttributeFilter(data.attributeFilter) &&
+        data.currentQuestionIndex is int && data.currentQuestionIndex >= 0 && data.currentQuestionIndex <= 20 &&
+        data.questionIds is list && data.questionIds.size() >= 1 && data.questionIds.size() <= 20 && data.questionIds[0] is string &&
+        data.matchSeed is int &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 50 && data.memberUids[0] is string &&
+        (!('phaseStartedAt' in data) || data.phaseStartedAt == null || isValidTimestamp(data.phaseStartedAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRoomPlayer(data) {
+      return isValidId(data.uid) &&
+        isValidRoomCode(data.roomCode) &&
+        data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+        isValidAvatarKey(data.avatarKey) &&
+        data.clientType is string && data.clientType in ['ANDROID', 'WEB'] &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.streak is int && data.streak >= 0 && data.streak <= 30 &&
+        data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 30 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 30 &&
+        data.lastRoundIndex is int && data.lastRoundIndex >= -1 && data.lastRoundIndex <= 30 &&
+        data.lastAnswerIndex is int && data.lastAnswerIndex >= -1 && data.lastAnswerIndex <= 3 &&
+        data.lastAnswerCorrect is bool &&
+        data.lastRoundPoints is int && data.lastRoundPoints >= 0 && data.lastRoundPoints <= 2000 &&
+        isValidTimestamp(data.joinedAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMatchHistory(data) {
+      return isValidRoomCode(data.roomCode) &&
+        data.rank is int && data.rank >= 1 && data.rank <= 100 &&
+        data.totalPlayers is int && data.totalPlayers >= 1 && data.totalPlayers <= 100 &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 30 &&
+        data.totalRounds is int && data.totalRounds >= 1 && data.totalRounds <= 30 &&
+        data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 30 &&
+        isValidAttributeFilter(data.attributeFilter) &&
+        isValidTimestamp(data.playedAt);
+    }
+
+    // --- ROOMS COLLECTION ---
+    match /rooms/{roomCode} {
+      // Single-room lookup by 6-char room code (no PII stored on room docs)
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+
+      // List strictly scoped to rooms the signed-in user belongs to or hosts
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.memberUids ||
+        resource.data.hostUid == request.auth.uid
+      );
+
+      // Create: only authenticated host initializing a fresh LOBBY room
+      allow create: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        incoming().keys().hasAll([
+          'code', 'hostUid', 'hostName', 'hostParticipating', 'status',
+          'roundCount', 'timeLimitSec', 'attributeFilter', 'currentQuestionIndex',
+          'questionIds', 'matchSeed', 'memberUids', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'code', 'hostUid', 'hostName', 'hostParticipating', 'status',
+          'roundCount', 'timeLimitSec', 'attributeFilter', 'currentQuestionIndex',
+          'questionIds', 'matchSeed', 'memberUids', 'phaseStartedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidRoom(incoming()) &&
+        incoming().code == roomCode &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'LOBBY' &&
+        incoming().currentQuestionIndex == 0 &&
+        incoming().memberUids.size() == 1 &&
+        incoming().memberUids[0] == request.auth.uid;
+
+      // Update: validation helper wraps entire update; terminal FINISHED state locked
+      allow update: if isSignedIn() &&
+        isValidRoomCode(roomCode) &&
+        isValidRoom(incoming()) &&
+        existing().status != 'FINISHED' &&
+        incoming().code == existing().code &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Host advances game phases or adjusts lobby settings
+          (
+            existing().hostUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'currentQuestionIndex', 'phaseStartedAt', 'questionIds',
+              'matchSeed', 'roundCount', 'timeLimitSec', 'attributeFilter',
+              'hostParticipating', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Authenticated Android player joins LOBBY by appending only their own UID
+          (
+            existing().status == 'LOBBY' &&
+            !(request.auth.uid in existing().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidRoomCode(roomCode) && existing().hostUid == request.auth.uid;
+
+      // --- ROOM PLAYERS SUBCOLLECTION ---
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(playerId) && (
+          playerId == request.auth.uid ||
+          existing().hostUid == request.auth.uid ||
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomCode)).data.memberUids
+        );
+
+        // List scoped to parent roomCode without O(n) get() lookups
+        allow list: if isSignedIn() && resource.data.roomCode == roomCode;
+
+        allow create: if isSignedIn() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(playerId) &&
+          incoming().keys().hasAll([
+            'uid', 'roomCode', 'hostUid', 'displayName', 'avatarKey', 'clientType',
+            'score', 'streak', 'bestStreak', 'correctCount',
+            'lastRoundIndex', 'lastAnswerIndex', 'lastAnswerCorrect', 'lastRoundPoints',
+            'joinedAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'uid', 'roomCode', 'hostUid', 'displayName', 'avatarKey', 'clientType',
+            'score', 'streak', 'bestStreak', 'correctCount',
+            'lastRoundIndex', 'lastAnswerIndex', 'lastAnswerCorrect', 'lastRoundPoints',
+            'joinedAt', 'updatedAt'
+          ]) &&
+          isValidRoomPlayer(incoming()) &&
+          incoming().uid == playerId &&
+          incoming().roomCode == roomCode &&
+          incoming().score == 0 &&
+          incoming().streak == 0 &&
+          incoming().bestStreak == 0 &&
+          incoming().correctCount == 0 &&
+          incoming().lastRoundIndex == -1 &&
+          incoming().lastAnswerIndex == -1 &&
+          incoming().lastAnswerCorrect == false &&
+          incoming().lastRoundPoints == 0 &&
+          exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.status == 'LOBBY' &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostUid == incoming().hostUid && (
+            // Android player creating their own participant record
+            (
+              playerId == request.auth.uid &&
+              incoming().clientType == 'ANDROID' &&
+              request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomCode)).data.memberUids
+            ) ||
+            // Host bridging a local Wi-Fi web browser player
+            (
+              request.auth.uid == incoming().hostUid &&
+              incoming().clientType == 'WEB' &&
+              playerId.matches('^web_[a-zA-Z0-9_\\-]{4,32}$')
+            )
+          );
+
+        allow update: if isSignedIn() &&
+          isValidRoomCode(roomCode) &&
+          isValidId(playerId) &&
+          isValidRoomPlayer(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().roomCode == existing().roomCode &&
+          incoming().hostUid == existing().hostUid &&
+          incoming().clientType == existing().clientType &&
+          incoming().joinedAt == existing().joinedAt &&
+          get(/databases/$(database)/documents/rooms/$(roomCode)).data.status != 'FINISHED' && (
+            // Action 1: Submit round answer & update score/streak
+            (
+              (
+                (playerId == request.auth.uid && existing().clientType == 'ANDROID') ||
+                (existing().hostUid == request.auth.uid && existing().clientType == 'WEB')
+              ) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'score', 'streak', 'bestStreak', 'correctCount',
+                'lastRoundIndex', 'lastAnswerIndex', 'lastAnswerCorrect', 'lastRoundPoints', 'updatedAt'
+              ]) &&
+              incoming().lastRoundIndex > existing().lastRoundIndex
+            ) ||
+            // Action 2: Edit nickname or attribute crest while in LOBBY
+            (
+              (playerId == request.auth.uid || existing().hostUid == request.auth.uid) &&
+              get(/databases/$(database)/documents/rooms/$(roomCode)).data.status == 'LOBBY' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarKey', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isSignedIn() && isValidRoomCode(roomCode) && isValidId(playerId) && (
+          playerId == request.auth.uid ||
+          existing().hostUid == request.auth.uid
+        );
+      }
+    }
+
+    // --- PRIVATE PER-USER MATCH HISTORY ---
+    match /users/{userId}/matchHistory/{matchId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(matchId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+        request.auth.uid == userId &&
+        isValidId(matchId) &&
+        incoming().keys().hasAll([
+          'roomCode', 'rank', 'totalPlayers', 'score', 'correctCount',
+          'totalRounds', 'bestStreak', 'attributeFilter', 'playedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'roomCode', 'rank', 'totalPlayers', 'score', 'correctCount',
+          'totalRounds', 'bestStreak', 'attributeFilter', 'playedAt'
+        ]) &&
+        isValidMatchHistory(incoming());
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(matchId);
+    }
+  }
+}

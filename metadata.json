@@ -1,0 +1,6 @@
+{
+  "name": "Aegis Quiz",
+  "description": "Live multiplayer Kahoot-style Dota 2 hero lines quiz game for Android and local Wi-Fi web browsers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

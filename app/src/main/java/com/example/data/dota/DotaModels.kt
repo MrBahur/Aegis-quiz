@@ -1,0 +1,87 @@
+package com.example.data.dota
+
+import kotlin.math.roundToInt
+
+enum class HeroAttribute(val label: String, val shortLabel: String) {
+    STRENGTH("Strength", "STR"),
+    AGILITY("Agility", "AGI"),
+    INTELLIGENCE("Intelligence", "INT"),
+    UNIVERSAL("Universal", "UNI");
+
+    companion object {
+        fun fromRaw(raw: String): HeroAttribute =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: STRENGTH
+    }
+}
+
+enum class AttributeFilter(val label: String) {
+    ALL("All Heroes"),
+    STRENGTH("Strength"),
+    AGILITY("Agility"),
+    INTELLIGENCE("Intelligence"),
+    UNIVERSAL("Universal");
+
+    companion object {
+        fun fromRaw(raw: String): AttributeFilter =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ALL
+    }
+}
+
+data class DotaHero(
+    val id: String,
+    val name: String,
+    val title: String,
+    val attribute: HeroAttribute
+)
+
+data class HeroQuote(
+    val id: String,
+    val heroId: String,
+    val quote: String
+)
+
+data class ResolvedQuestion(
+    val roundIndex: Int,
+    val quoteId: String,
+    val quote: String,
+    val correctHero: DotaHero,
+    val choices: List<DotaHero>,
+    val correctIndex: Int
+)
+
+object KahootScoring {
+    const val BASE_POINTS = 500
+    const val MAX_SPEED_BONUS = 500
+    const val STREAK_STEP_BONUS = 100
+    const val MAX_STREAK_BONUS = 500
+
+    fun computeRoundPoints(
+        isCorrect: Boolean,
+        remainingMs: Long,
+        totalMs: Long,
+        newStreak: Int
+    ): Int {
+        if (!isCorrect) return 0
+        val clampedRatio = if (totalMs > 0L) {
+            (remainingMs.coerceIn(0L, totalMs)).toDouble() / totalMs.toDouble()
+        } else 0.0
+        val speedBonus = (MAX_SPEED_BONUS * clampedRatio).roundToInt()
+        val streakBonus = if (newStreak >= 2) {
+            ((newStreak - 1) * STREAK_STEP_BONUS).coerceAtMost(MAX_STREAK_BONUS)
+        } else 0
+        return BASE_POINTS + speedBonus + streakBonus
+    }
+
+    fun killstreakLabel(streak: Int): String? = when {
+        streak >= 10 -> "BEYOND GODLIKE!"
+        streak == 9 -> "GODLIKE!"
+        streak == 8 -> "MONSTER KILL!"
+        streak == 7 -> "WICKED SICK!"
+        streak == 6 -> "UNSTOPPABLE!"
+        streak == 5 -> "MEGA KILL!"
+        streak == 4 -> "DOMINATING!"
+        streak == 3 -> "KILLING SPREE!"
+        streak == 2 -> "DOUBLE KILL!"
+        else -> null
+    }
+}

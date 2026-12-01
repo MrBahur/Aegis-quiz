@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aegis Quiz — Dota 2 Live Arena</title>
+  <style>
+    :root {
+      --bg: #0B0E14;
+      --slate: #141923;
+      --charcoal: #1D2433;
+      --outline: #334155;
+      --gold: #E6B84C;
+      --gold-dim: rgba(230, 184, 76, 0.18);
+      --teal: #2DD4BF;
+      --ivory: #F8FAFC;
+      --mist: #94A3B8;
+      --t0: #D92D20;
+      --t1: #1570EF;
+      --t2: #D97706;
+      --t3: #0E9F6E;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top center, #1c2233 0%, var(--bg) 58%);
+      color: var(--ivory);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: rgba(20, 25, 35, 0.9);
+      border: 1px solid var(--outline);
+      border-radius: 16px;
+    }
+    .brand-title {
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      font-size: 18px;
+      text-transform: uppercase;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--gold-dim);
+      border: 1px solid rgba(230, 184, 76, 0.4);
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+    }
+    .card {
+      background: var(--slate);
+      border: 1px solid var(--outline);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
+    h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+    .sub { color: var(--mist); font-size: 14px; line-height: 1.5; }
+    .field { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 12px; font-weight: 700; color: var(--mist); text-transform: uppercase; letter-spacing: 0.8px; }
+    input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--outline);
+      background: var(--charcoal);
+      color: var(--ivory);
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+    }
+    input:focus { border-color: var(--gold); }
+    .code-input { text-transform: uppercase; letter-spacing: 6px; font-size: 22px; text-align: center; }
+    .attr-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
+    .attr-btn {
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--outline);
+      background: var(--charcoal);
+      color: var(--mist);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .attr-btn.active { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+    .primary-btn {
+      margin-top: 18px;
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #F6D277, #D99B26);
+      color: #1A1204;
+      font-weight: 800;
+      font-size: 16px;
+      cursor: pointer;
+      letter-spacing: 0.6px;
+    }
+    .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .error-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #FCA5A5;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .quote-stage {
+      background: linear-gradient(160deg, #1E2534 0%, #121722 100%);
+      border: 1px solid rgba(230, 184, 76, 0.35);
+      border-radius: 20px;
+      padding: 26px 20px;
+      text-align: center;
+      position: relative;
+    }
+    .quote-text {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--ivory);
+      margin-top: 10px;
+    }
+    .timer-wrap {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #1F2937;
+      overflow: hidden;
+      margin-top: 16px;
+    }
+    .timer-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), #F59E0B);
+      transition: width 0.25s linear;
+    }
+    .timer-bar.urgent { background: linear-gradient(90deg, #EF4444, #DC2626); }
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .tile {
+      min-height: 92px;
+      padding: 16px 14px;
+      border-radius: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      color: #FFFFFF;
+      font-weight: 800;
+      font-size: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+    .tile:active { transform: scale(0.97); }
+    .tile.t0 { background: linear-gradient(150deg, #E53935, #B71C1C); }
+    .tile.t1 { background: linear-gradient(150deg, #1E88E5, #1565C0); }
+    .tile.t2 { background: linear-gradient(150deg, #F59E0B, #B45309); }
+    .tile.t3 { background: linear-gradient(150deg, #10B981, #047857); }
+    .tile.dim { opacity: 0.35; }
+    .tile.selected { border: 3px solid #FFFFFF; box-shadow: 0 0 0 3px rgba(255,255,255,0.28); }
+    .tile.correct { border: 3px solid #6EE7B7; box-shadow: 0 0 22px rgba(16,185,129,0.55); opacity: 1 !important; }
+    .shape {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.26);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    .roster { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--charcoal);
+      border-radius: 14px;
+      border: 1px solid var(--outline);
+    }
+    .row.me { border-color: var(--gold); background: rgba(230, 184, 76, 0.1); }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(45, 212, 191, 0.16);
+      color: var(--teal);
+      margin-left: 8px;
+    }
+    .vote-bar-row { margin-top: 10px; }
+    .vote-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .vote-track { width: 100%; height: 10px; background: #1F2937; border-radius: 999px; overflow: hidden; }
+    .vote-fill { height: 100%; border-radius: 999px; }
+    .podium {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 12px;
+      margin: 20px 0 12px;
+      min-height: 170px;
+    }
+    .podium-col {
+      flex: 1;
+      border-radius: 16px 16px 8px 8px;
+      padding: 12px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      border: 1px solid var(--outline);
+    }
+    .p1 { min-height: 165px; background: linear-gradient(180deg, rgba(245,197,66,0.28), #1A160B); border-color: var(--gold); }
+    .p2 { min-height: 130px; background: linear-gradient(180deg, rgba(203,213,225,0.22), #151A24); }
+    .p3 { min-height: 105px; background: linear-gradient(180deg, rgba(217,119,69,0.24), #1D1512); }
+    .hidden { display: none !important; }
+    @media (max-width: 460px) {
+      .quote-text { font-size: 19px; }
+      .tile { font-size: 15px; min-height: 86px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="brand">
+      <div class="brand-title">AEGIS QUIZ</div>
+      <div class="pill" id="headerPill">WEB ARENA</div>
+    </header>
+
+    <!-- JOIN SCREEN -->
+    <section id="joinView" class="card">
+      <h1>Enter the Live Arena</h1>
+      <p class="sub">Join the Host's Dota 2 hero lines match directly from your browser.</p>
+      <div class="field">
+        <label for="codeInput">6-Character Room Code</label>
+        <input id="codeInput" class="code-input" maxlength="6" placeholder="K7M9P2" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="nameInput">Arena Nickname</label>
+        <input id="nameInput" maxlength="24" placeholder="e.g. InvokerMain" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label>Hero Attribute Crest</label>
+        <div class="attr-row" id="attrRow">
+          <button type="button" class="attr-btn active" data-attr="STRENGTH">STR</button>
+          <button type="button" class="attr-btn" data-attr="AGILITY">AGI</button>
+          <button type="button" class="attr-btn" data-attr="INTELLIGENCE">INT</button>
+          <button type="button" class="attr-btn" data-attr="UNIVERSAL">UNI</button>
+        </div>
+      </div>
+      <button id="joinBtn" class="primary-btn">Enter Arena</button>
+      <div id="joinError" class="error-box hidden"></div>
+    </section>
+
+    <!-- LIVE GAME STAGE -->
+    <section id="stageView" class="hidden"></section>
+  </div>
+
+  <script>
+    const SHAPES = ["▲", "◆", "●", "■"];
+    const TILE_COLORS = ["#D92D20", "#1570EF", "#D97706", "#0E9F6E"];
+    let selectedAttr = "STRENGTH";
+    let session = { playerId: null, roomCode: null, displayName: null };
+    let pollHandle = null;
+    let submittingRound = -1;
+
+    const joinView = document.getElementById("joinView");
+    const stageView = document.getElementById("stageView");
+    const headerPill = document.getElementById("headerPill");
+    const codeInput = document.getElementById("codeInput");
+    const nameInput = document.getElementById("nameInput");
+    const joinBtn = document.getElementById("joinBtn");
+    const joinError = document.getElementById("joinError");
+
+    document.querySelectorAll(".attr-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".attr-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedAttr = btn.dataset.attr;
+      });
+    });
+
+    // Prefill room code from URL query if present (?code=XXXXXX)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("code")) {
+      codeInput.value = urlParams.get("code").toUpperCase().slice(0, 6);
+    }
+
+    function escapeHtml(text) {
+      return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    joinBtn.addEventListener("click", async () => {
+      joinError.classList.add("hidden");
+      const code = codeInput.value.trim().toUpperCase();
+      const displayName = nameInput.value.trim() || "Browser Hero";
+      if (!/^[A-Z0-9]{6}$/.test(code)) {
+        joinError.textContent = "Please enter the 6-character room code shown on the Host screen.";
+        joinError.classList.remove("hidden");
+        return;
+      }
+      joinBtn.disabled = true;
+      joinBtn.textContent = "Joining Arena…";
+      try {
+        const res = await fetch("/api/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, displayName, avatarKey: selectedAttr })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || "Could not join room.");
+        }
+        session = { playerId: data.playerId, roomCode: data.roomCode, displayName };
+        joinView.classList.add("hidden");
+        stageView.classList.remove("hidden");
+        headerPill.textContent = "ROOM " + data.roomCode;
+        startPolling();
+      } catch (err) {
+        joinError.textContent = err.message || "Connection failed. Check that you are on the same Wi-Fi.";
+        joinError.classList.remove("hidden");
+      } finally {
+        joinBtn.disabled = false;
+        joinBtn.textContent = "Enter Arena";
+      }
+    });
+
+    function startPolling() {
+      if (pollHandle) clearInterval(pollHandle);
+      fetchState();
+      pollHandle = setInterval(fetchState, 600);
+    }
+
+    async function fetchState() {
+      if (!session.roomCode || !session.playerId) return;
+      try {
+        const res = await fetch(
+          `/api/state?code=${encodeURIComponent(session.roomCode)}&playerId=${encodeURIComponent(session.playerId)}`
+        );
+        const state = await res.json();
+        if (!res.ok || !state.ok) {
+          stageView.innerHTML = `<div class="card"><h2>Room Closed</h2><p class="sub">${escapeHtml(state.error || "The host ended this match.")}</p></div>`;
+          return;
+        }
+        renderStage(state);
+      } catch (_) {
+        // Keep last state visible during transient Wi-Fi hiccups
+      }
+    }
+
+    async function submitAnswer(roundIndex, answerIndex) {
+      if (submittingRound === roundIndex) return;
+      submittingRound = roundIndex;
+      try {
+        await fetch("/api/answer", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code: session.roomCode,
+            playerId: session.playerId,
+            roundIndex,
+            answerIndex
+          })
+        });
+        await fetchState();
+      } catch (_) {
+        submittingRound = -1;
+      }
+    }
+
+    function renderStage(state) {
+      const me = (state.players || []).find((p) => p.uid === session.playerId);
+      const status = state.status;
+
+      if (status === "LOBBY") {
+        const listHtml = (state.players || []).map((p) => `
+          <div class="row ${p.uid === session.playerId ? "me" : ""}">
+            <div>
+              <strong>${escapeHtml(p.displayName)}</strong>
+              <span class="badge">${escapeHtml(p.clientType)}</span>
+            </div>
+            <span class="sub">${escapeHtml(p.avatarKey.slice(0, 3))}</span>
+          </div>
+        `).join("");
+        stageView.innerHTML = `
+          <div class="card">
+            <div class="pill">LOBBY • ${state.roundCount} ROUNDS • ${state.timeLimitSec}s</div>
+            <h1 style="margin-top:12px;">You're In, ${escapeHtml(me ? me.displayName : session.displayName)}!</h1>
+            <p class="sub">Waiting for Host (${escapeHtml(state.hostName)}) to launch the match…</p>
+            <div class="roster">${listHtml}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (status === "GET_READY") {
+        stageView.innerHTML = `
+          <div class="quote-stage">
+            <div class="pill">ROUND ${state.currentQuestionIndex + 1} OF ${state.roundCount}</div>
+            <h1 style="margin-top:16px; color: var(--gold);">INCOMING HERO LINE</h1>
+            <p class="sub" style="margin-top:8px;">Eyes on the screen — identify the Dota 2 hero fast for bonus speed points!</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (status === "QUESTION") {
+        const q = state.question;
+        const locked = me && me.lastRoundIndex === state.currentQuestionIndex;
+        const pct = Math.max(0, Math.min(100, (state.remainingMs / (state.timeLimitSec * 1000)) * 100));
+        const urgent = state.remainingMs <= 4000;
+        const tilesHtml = (q ? q.choices : []).map((heroName, idx) => {
+          const isPicked = locked && me.lastAnswerIndex === idx;
+          const cls = `tile t${idx} ${locked ? (isPicked ? "selected" : "dim") : ""}`;
+          return `
+            <button class="${cls}" ${locked ? "disabled" : ""} onclick="submitAnswer(${state.currentQuestionIndex}, ${idx})">
+              <span class="shape">${SHAPES[idx]}</span>
+              <span>${escapeHtml(heroName)}</span>
+            </button>
+          `;
+        }).join("");
+
+        stageView.innerHTML = `
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="quote-stage">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="pill">ROUND ${state.currentQuestionIndex + 1} / ${state.roundCount}</span>
+                <span class="pill">${Math.ceil(state.remainingMs / 1000)}s</span>
+              </div>
+              <div class="quote-text">“${escapeHtml(q ? q.quote : "")}”</div>
+              <div class="timer-wrap"><div class="timer-bar ${urgent ? "urgent" : ""}" style="width:${pct}%"></div></div>
+            </div>
+            <div class="tiles">${tilesHtml}</div>
+            <div class="card" style="padding:14px 18px; text-align:center;">
+              <strong>${locked ? "Answer Locked In — Waiting for Reveal…" : "Tap the Dota 2 hero who says this line!"}</strong>
+              <p class="sub" style="margin-top:4px;">${state.answeredCount} / ${state.players.length} heroes locked in</p>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (status === "REVEAL") {
+        const q = state.question;
+        const answeredThisRound = me && me.lastRoundIndex === state.currentQuestionIndex;
+        const isCorrect = answeredThisRound && me.lastAnswerCorrect;
+        const totalVotes = Math.max(1, (state.voteCounts || []).reduce((a, b) => a + b, 0));
+        const votesHtml = (q ? q.choices : []).map((name, idx) => {
+          const count = (state.voteCounts || [0,0,0,0])[idx] || 0;
+          const w = Math.round((count / totalVotes) * 100);
+          const isRight = idx === q.correctIndex;
+          return `
+            <div class="vote-bar-row">
+              <div class="vote-head">
+                <span>${SHAPES[idx]} ${escapeHtml(name)} ${isRight ? "✓" : ""}</span>
+                <span>${count}</span>
+              </div>
+              <div class="vote-track">
+                <div class="vote-fill" style="width:${w}%; background:${TILE_COLORS[idx]}; opacity:${isRight ? 1 : 0.45}"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        stageView.innerHTML = `
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <div class="quote-stage">
+              <div class="pill">THE HERO WAS</div>
+              <h1 style="margin-top:10px; color:var(--gold); font-size:30px;">${escapeHtml(q.correctHeroName)}</h1>
+              <p class="sub">${escapeHtml(q.correctHeroTitle)} • ${escapeHtml(q.correctHeroAttribute)}</p>
+              <div style="margin-top:14px; font-weight:800; color:${isCorrect ? "#34D399" : "#FCA5A5"};">
+                ${isCorrect ? `+${me.lastRoundPoints} PTS${me.streak >= 2 ? " • " + me.streak + "x STREAK!" : ""}` : "Denied! +0 PTS"}
+              </div>
+            </div>
+            <div class="card">
+              <h2>Room Picks</h2>
+              ${votesHtml}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (status === "LEADERBOARD") {
+        const rows = (state.players || []).map((p, idx) => `
+          <div class="row ${p.uid === session.playerId ? "me" : ""}">
+            <div>
+              <strong style="color:var(--gold); margin-right:8px;">#${idx + 1}</strong>
+              <strong>${escapeHtml(p.displayName)}</strong>
+            </div>
+            <div>
+              <strong>${p.score} pts</strong>
+              ${p.lastRoundPoints > 0 ? `<span class="badge">+${p.lastRoundPoints}</span>` : ""}
+            </div>
+          </div>
+        `).join("");
+        stageView.innerHTML = `
+          <div class="card">
+            <div class="pill">ROUND ${state.currentQuestionIndex + 1} OF ${state.roundCount}</div>
+            <h1 style="margin-top:10px;">Arena Standings</h1>
+            <div class="roster">${rows}</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (status === "FINISHED") {
+        const top = state.players || [];
+        const p1 = top[0];
+        const p2 = top[1];
+        const p3 = top[2];
+        const rows = top.map((p, idx) => `
+          <div class="row ${p.uid === session.playerId ? "me" : ""}">
+            <div><strong>#${idx + 1} ${escapeHtml(p.displayName)}</strong></div>
+            <div><strong>${p.score} pts</strong> <span class="sub">(${p.correctCount}/${state.roundCount})</span></div>
+          </div>
+        `).join("");
+        stageView.innerHTML = `
+          <div class="card">
+            <div class="pill">MATCH COMPLETE</div>
+            <h1 style="margin-top:10px; color:var(--gold);">Aegis Champions</h1>
+            <div class="podium">
+              ${p2 ? `<div class="podium-col p2"><div class="sub">#2</div><strong>${escapeHtml(p2.displayName)}</strong><div style="color:var(--gold);font-weight:700;">${p2.score}</div></div>` : ""}
+              ${p1 ? `<div class="podium-col p1"><div style="color:var(--gold);font-weight:800;">#1</div><strong>${escapeHtml(p1.displayName)}</strong><div style="color:var(--gold);font-weight:800;">${p1.score}</div></div>` : ""}
+              ${p3 ? `<div class="podium-col p3"><div class="sub">#3</div><strong>${escapeHtml(p3.displayName)}</strong><div style="color:var(--gold);font-weight:700;">${p3.score}</div></div>` : ""}
+            </div>
+            <div class="roster">${rows}</div>
+          </div>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "A live multiplayer Dota 2 hero lines quiz room synchronized across Android and bridged local Wi-Fi browser players.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric room join code matching the document ID."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room host."
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display name of the host."
+        },
+        "hostParticipating": {
+          "type": "boolean",
+          "description": "Whether the host also participates as a player in the quiz."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["LOBBY", "GET_READY", "QUESTION", "REVEAL", "LEADERBOARD", "FINISHED"],
+          "description": "Current synchronized game phase."
+        },
+        "roundCount": {
+          "type": "integer",
+          "description": "Number of quiz rounds in this match (5 to 20)."
+        },
+        "timeLimitSec": {
+          "type": "integer",
+          "description": "Countdown timer duration in seconds per question (10 to 30)."
+        },
+        "attributeFilter": {
+          "type": "string",
+          "enum": ["ALL", "STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"],
+          "description": "Optional Dota 2 hero primary attribute filter."
+        },
+        "currentQuestionIndex": {
+          "type": "integer",
+          "description": "Zero-based index of the active round."
+        },
+        "questionIds": {
+          "type": "array",
+          "description": "Ordered list of curated Dota 2 hero line IDs for this match."
+        },
+        "matchSeed": {
+          "type": "integer",
+          "description": "Deterministic PRNG seed ensuring all devices generate identical 4-choice hero layouts."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of authenticated Android player UIDs who joined this room."
+        },
+        "phaseStartedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the current timed phase started."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the room was last updated."
+        }
+      },
+      "required": [
+        "code",
+        "hostUid",
+        "hostName",
+        "hostParticipating",
+        "status",
+        "roundCount",
+        "timeLimitSec",
+        "attributeFilter",
+        "currentQuestionIndex",
+        "questionIds",
+        "matchSeed",
+        "memberUids",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "A participant in a live room (either an authenticated Android player or a Host-bridged local Wi-Fi web browser player).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Player identifier matching document ID (Firebase UID for Android, web_<token> for browser)."
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Denormalized parent room code."
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Denormalized host UID from the parent room."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display nickname in the arena."
+        },
+        "avatarKey": {
+          "type": "string",
+          "enum": ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"],
+          "description": "Selected Dota attribute crest avatar."
+        },
+        "clientType": {
+          "type": "string",
+          "enum": ["ANDROID", "WEB"],
+          "description": "Whether the participant joined via Android app or local Wi-Fi web browser."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Total accumulated Kahoot points."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current consecutive correct answer streak."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Highest streak achieved in this match."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Total correct answers in this match."
+        },
+        "lastRoundIndex": {
+          "type": "integer",
+          "description": "Most recent round index answered (-1 before answering)."
+        },
+        "lastAnswerIndex": {
+          "type": "integer",
+          "description": "Selected choice tile index 0..3 (-1 if unanswered)."
+        },
+        "lastAnswerCorrect": {
+          "type": "boolean",
+          "description": "Whether the most recent answer was correct."
+        },
+        "lastRoundPoints": {
+          "type": "integer",
+          "description": "Points earned on the most recent answered round."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the player joined."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when player state last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "roomCode",
+        "hostUid",
+        "displayName",
+        "avatarKey",
+        "clientType",
+        "score",
+        "streak",
+        "bestStreak",
+        "correctCount",
+        "lastRoundIndex",
+        "lastAnswerIndex",
+        "lastAnswerCorrect",
+        "lastRoundPoints",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "MatchHistoryEntry": {
+      "title": "MatchHistoryEntry",
+      "description": "Personal completed match summary stored privately per user.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "description": "6-character room code of the completed match."
+        },
+        "rank": {
+          "type": "integer",
+          "description": "Final finishing rank (1-based)."
+        },
+        "totalPlayers": {
+          "type": "integer",
+          "description": "Total number of players in the match."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final score achieved."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Total correct answers."
+        },
+        "totalRounds": {
+          "type": "integer",
+          "description": "Total rounds played."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Longest killstreak achieved."
+        },
+        "attributeFilter": {
+          "type": "string",
+          "enum": ["ALL", "STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"],
+          "description": "Hero attribute filter used for the match."
+        },
+        "playedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp()) when the match summary was recorded."
+        }
+      },
+      "required": [
+        "roomCode",
+        "rank",
+        "totalPlayers",
+        "score",
+        "correctCount",
+        "totalRounds",
+        "bestStreak",
+        "attributeFilter",
+        "playedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Live multiplayer quiz rooms indexed by 6-character uppercase room code."
+    },
+    "/rooms/{roomCode}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Participants joined to a specific live quiz room."
+    },
+    "/users/{userId}/matchHistory/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchHistoryEntry" },
+      "description": "Private per-user completed match history."
+    }
+  }
+}
