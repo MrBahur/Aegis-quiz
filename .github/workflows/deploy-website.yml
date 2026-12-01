@@ -43,12 +43,18 @@ jobs:
       - name: Verify every quiz quote has a valid hosted voice clip
         run: node website/scripts/verify-voice-audio.mjs
 
-      - name: Write deploy-time config from secrets
+      - name: Write deploy-time config
+        # TURN_CREDENTIALS_URL is a repository *variable* holding the turn-proxy
+        # Worker URL (https://<worker>.workers.dev/ice). It is not secret: the
+        # TURN key lives only in the Worker. See website/README.md.
         env:
-          TURN_CREDENTIALS_URL: ${{ secrets.TURN_CREDENTIALS_URL }}
+          TURN_CREDENTIALS_URL: ${{ vars.TURN_CREDENTIALS_URL }}
         run: |
           if [ -z "$TURN_CREDENTIALS_URL" ]; then
-            echo "::warning::TURN_CREDENTIALS_URL secret is not set. Players on networks without a direct path won't be able to join."
+            echo "::warning::TURN_CREDENTIALS_URL variable is not set. Players on networks without a direct path won't be able to join."
+          elif ! echo "$TURN_CREDENTIALS_URL" | grep -Eq '^https://[^?]+$'; then
+            echo "::error::TURN_CREDENTIALS_URL must be the turn-proxy Worker URL (https, no query string), never a URL with an API key."
+            exit 1
           fi
           node -e 'require("fs").writeFileSync("website/config.js", "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "" }) + ";\n")'
 

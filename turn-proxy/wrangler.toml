@@ -1,0 +1,26 @@
+# Aegis Quiz TURN proxy. See ../website/README.md ("TURN relay proxy").
+# Secrets are set with `wrangler secret put`, never in this file:
+#   TURN_KEY_ID, TURN_KEY_API_TOKEN  (Cloudflare Realtime TURN key)
+name = "aegis-quiz-turn-proxy"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# Exact origins allowed by CORS (comma-separated, no trailing slash).
+ALLOWED_ORIGINS = "https://mrbahur.github.io"
+# Also allow http://localhost:<port> and http://127.0.0.1:<port> for local dev.
+ALLOW_LOCALHOST = "true"
+# Lifetime of each browser's TURN credential (3 hours; Cloudflare allows up to
+# 48). The site refreshes it before it expires.
+CREDENTIAL_TTL_SECONDS = "10800"
+
+# Per-IP limit: 30 requests per minute per Cloudflare location.
+# Each page load makes one request, so a full room behind one Wi-Fi fits easily.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "4271"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
