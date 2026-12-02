@@ -109,6 +109,8 @@ const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;
 const MAX_PLAYERS = 40;
 const STALE_PLAYER_MS = 12000;
+const PROBE_LIMIT = 20;         // room probes the host answers per window
+const PROBE_WINDOW_MS = 10000;
 const ATTRS = ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"];
 const ATTR_LABEL = { STRENGTH: "Strength", AGILITY: "Agility", INTELLIGENCE: "Intelligence", UNIVERSAL: "Universal" };
 const POOL_LABEL = { ALL: "All Heroes", ...ATTR_LABEL };
@@ -521,9 +523,32 @@ class HostSession {
       case "leave":
         this.onDrop(conn, true);
         break;
+      case "probe":
+        this.handleProbe(conn);
+        break;
       default:
         break; // "ping" and unknown messages only refresh lastSeen
     }
+  }
+
+  // Join-screen lookup: reports whether the room is open, without joining. The
+  // reply carries lobby facts only (never question or answer data), and each
+  // connection gets one answer before the host closes it.
+  handleProbe(conn) {
+    if (conn.__uid || conn.__probed) return;
+    conn.__probed = true;
+    const now = Date.now();
+    if (!this.probeWindow || now - this.probeWindow.start > PROBE_WINDOW_MS) this.probeWindow = { start: now, count: 0 };
+    if (++this.probeWindow.count <= PROBE_LIMIT) {
+      this.send(conn, {
+        type: "probeInfo",
+        status: this.room.status === "LOBBY" ? "LOBBY" : "IN_PROGRESS",
+        playerCount: this.players.length,
+        maxPlayers: MAX_PLAYERS,
+        hostName: this.room.hostName
+      });
+    }
+    setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
   }
 
   handleJoin(conn, msg) {
@@ -1025,6 +1050,52 @@ class ClientSession {
 }
 
 // ---------------------------------------------------------------------------
+// Room probe — asks a host whether a code is live before the player joins
+// ---------------------------------------------------------------------------
+
+const PROBE_SLOW_MS = 5000;  // after this, say "couldn't reach the room yet"
+const PROBE_GIVE_UP_MS = JOIN_TIMEOUT_MS;
+
+// Opens a throwaway peer, sends { type: "probe" } and reports through onResult:
+// { kind: "found", info }, { kind: "missing" }, { kind: "slow" } (still trying)
+// or { kind: "unreachable" }. Returns a cancel function. Never joins the room.
+function probeRoom(code, onResult) {
+  let done = false;
+  let peer = null;
+  let slowTimer = null;
+  let giveUpTimer = null;
+  const finish = (result) => {
+    if (done) return;
+    done = true;
+    clearTimeout(slowTimer);
+    clearTimeout(giveUpTimer);
+    if (peer) { try { peer.destroy(); } catch (_) { /* ignore */ } }
+    if (result) onResult(result);
+  };
+  (async () => {
+    if (typeof Peer === "undefined") return finish(null);
+    const options = await peerOptions();
+    if (done) return;
+    slowTimer = setTimeout(() => { if (!done) onResult({ kind: "slow" }); }, PROBE_SLOW_MS);
+    giveUpTimer = setTimeout(() => finish({ kind: "unreachable" }), PROBE_GIVE_UP_MS);
+    peer = new Peer(options);
+    peer.on("open", () => {
+      if (done) return;
+      const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+      conn.on("open", () => { if (!done) conn.send({ type: "probe" }); });
+      conn.on("data", (msg) => {
+        if (msg && typeof msg === "object" && msg.type === "probeInfo") finish({ kind: "found", info: msg });
+      });
+      conn.on("iceStateChanged", (state) => { if (state === "failed") finish({ kind: "unreachable" }); });
+      // A close before any reply means the host declined to answer (rate limit).
+      conn.on("close", () => finish({ kind: "unreachable" }));
+    });
+    peer.on("error", (err) => finish({ kind: err.type === "peer-unavailable" ? "missing" : "unreachable" }));
+  })();
+  return () => finish(null);
+}
+
+// ---------------------------------------------------------------------------
 // UI — "Battle HUD" theme (see styles.css). Rendering only: every game action
 // below calls the same HostSession / ClientSession methods as before.
 // ---------------------------------------------------------------------------
@@ -1207,7 +1278,7 @@ function renderJoin() {
           <input type="text" id="codeInput" data-field="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escapeHtml(code)}" aria-describedby="codeStatus" />
           <div class="code-boxes" id="codeBoxes" aria-hidden="true">${codeBoxes(code)}</div>
         </div>
-        ${ui.error ? statusLine("codeStatus", ui.error, "bad") : statusLine("codeStatus", CODE_HINT)}
+        <div aria-live="polite">${codeStatusLine()}</div>
       </div>
       ${nameField("e.g. Kotl_main")}
       <div class="spacer"></div>
@@ -1847,11 +1918,14 @@ setInterval(tick, 100);
 function go(screen) {
   ui.screen = screen;
   ui.error = "";
+  if (screen === "join") refreshCodeProbe();
+  else cancelCodeProbe();
   render(true);
   window.scrollTo({ top: 0 });
 }
 
 function enterRoom(session) {
+  cancelCodeProbe();
   ui.session = session;
   ui.seenUids = null;
   ui.lockSeen = null;
@@ -1888,6 +1962,64 @@ function startJoin(code, name, avatar) {
   enterRoom(new ClientSession({ code, name, avatar }));
 }
 
+// ---- Join-screen room probe --------------------------------------------------
+
+const PROBE_DEBOUNCE_MS = 350;
+const codeProbe = { code: "", timer: null, cancel: null, status: null };
+
+function codeStatusLine() {
+  if (ui.error) return statusLine("codeStatus", ui.error, "bad");
+  const st = codeProbe.code === ui.form.code ? codeProbe.status : null;
+  return st ? statusLine("codeStatus", st.text, st.tone) : statusLine("codeStatus", CODE_HINT);
+}
+
+function probeStatus(code, result) {
+  if (result.kind === "missing") return { text: "Room not found", tone: "bad" };
+  if (result.kind !== "found") return { text: "Couldn't reach the room yet", tone: "" };
+  const info = result.info;
+  const count = Math.max(0, Math.floor(Number(info.playerCount)) || 0);
+  const max = Math.floor(Number(info.maxPlayers)) || MAX_PLAYERS;
+  if (info.status !== "LOBBY") {
+    // A player who dropped mid-match keeps a rejoin token for this code.
+    return store.sessionGet(`aegis-token-${code}`)
+      ? { text: "Room found · match in progress, you can rejoin", tone: "ok" }
+      : { text: "Room found · match in progress", tone: "bad" };
+  }
+  if (count >= max) return { text: "Room found · it's full", tone: "bad" };
+  if (count === 0) return { text: "Room found · no players yet", tone: "ok" };
+  return { text: `Room found · ${count} ${count === 1 ? "player" : "players"} waiting`, tone: "ok" };
+}
+
+function showCodeStatus() {
+  document.getElementById("codeStatus")?.replaceWith(
+    document.createRange().createContextualFragment(codeStatusLine()));
+}
+
+function cancelCodeProbe() {
+  clearTimeout(codeProbe.timer);
+  if (codeProbe.cancel) codeProbe.cancel();
+  codeProbe.timer = null;
+  codeProbe.cancel = null;
+}
+
+// Restarts the lookup for the current code: debounced, and the previous probe
+// is cancelled so a stale answer never lands on a new code.
+function refreshCodeProbe() {
+  cancelCodeProbe();
+  const code = ui.form.code;
+  codeProbe.code = code;
+  codeProbe.status = null;
+  showCodeStatus();
+  if (!/^[A-Z0-9]{6}$/.test(code)) return;
+  codeProbe.timer = setTimeout(() => {
+    codeProbe.cancel = probeRoom(code, (result) => {
+      if (codeProbe.code !== code || ui.screen !== "join") return;
+      codeProbe.status = probeStatus(code, result);
+      showCodeStatus();
+    });
+  }, PROBE_DEBOUNCE_MS);
+}
+
 // ---- Event handling ----------------------------------------------------------
 
 // Field edits update their own widgets in place, so typing never re-renders the screen.
@@ -1898,13 +2030,13 @@ viewEl.addEventListener("input", (e) => {
   if (field === "code") {
     const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     if (cleaned !== el.value) el.value = cleaned;
+    const changed = cleaned !== ui.form.code;
     ui.form.code = cleaned;
     const boxes = document.getElementById("codeBoxes");
     if (boxes) boxes.innerHTML = codeBoxes(cleaned);
-    if (ui.error) {
+    if (changed || ui.error) {
       ui.error = "";
-      document.getElementById("codeStatus")?.replaceWith(
-        document.createRange().createContextualFragment(statusLine("codeStatus", CODE_HINT)));
+      refreshCodeProbe();
     }
   } else if (field === "timeLimitSec") {
     const v = Number(el.value);
