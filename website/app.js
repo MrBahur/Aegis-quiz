@@ -242,7 +242,7 @@ const Scoring = {
 // These heroes have no recorded lines in the quiz voice catalog.
 const SPOKEN_FALLBACK_HEROES = new Set(["kez", "ringmaster"]);
 const KILLSTREAK_CLIPS = [
-  "double_kill", "triple_kill_killing_spree", "dominating", "mega_kill",
+  "double_kill", "triple_kill_killing_spree", "ultra_kill_dominating", "rampage_mega_kill",
   "unstoppable", "wicked_sick", "monster_kill", "godlike", "beyond_godlike"
 ];
 let voiceManifest;

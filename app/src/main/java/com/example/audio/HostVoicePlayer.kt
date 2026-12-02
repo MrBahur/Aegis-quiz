@@ -130,8 +130,8 @@ class HostVoicePlayer(
         val clip = when (streak) {
             2 -> R.raw.double_kill
             3 -> R.raw.triple_kill_killing_spree
-            4 -> R.raw.dominating
-            5 -> R.raw.mega_kill
+            4 -> R.raw.ultra_kill_dominating
+            5 -> R.raw.rampage_mega_kill
             6 -> R.raw.unstoppable
             7 -> R.raw.wicked_sick
             8 -> R.raw.monster_kill
