@@ -243,6 +243,10 @@ const Scoring = {
 
 // These heroes have no recorded lines in the quiz voice catalog.
 const SPOKEN_FALLBACK_HEROES = new Set(["kez", "ringmaster"]);
+const KILLSTREAK_CLIPS = [
+  "double_kill", "triple_kill_killing_spree", "dominating", "mega_kill",
+  "unstoppable", "wicked_sick", "monster_kill", "godlike", "beyond_godlike"
+];
 let voiceManifest;
 
 function loadVoiceManifest() {
@@ -330,6 +334,15 @@ class VoicePlayer {
       if (err && err.name === "NotAllowedError") this.set("BLOCKED");
       else this.speak(q, token);
     }
+  }
+
+  playKillstreak(streak) {
+    const clip = KILLSTREAK_CLIPS[streak - 2];
+    if (!clip || this.muted) return;
+    this.stop();
+    // Reuse the media element unlocked by the host's Start or Next click.
+    this.audio.src = `assets/audio/announcer/${clip}.mp3`;
+    this.audio.play().catch(() => {});
   }
 
   speak(q, token) {
@@ -611,7 +624,7 @@ class HostSession {
       this.timer = setTimeout(() => this.setPhase("REVEAL"), totalMs);
     } else if (status === "REVEAL") {
       this.phaseEndsAt = 0;
-      this.applyRoundResults();
+      this.voice.playKillstreak(this.applyRoundResults());
     } else {
       this.phaseEndsAt = 0;
       this.voice.stop();
@@ -622,8 +635,9 @@ class HostSession {
   // Points are applied at REVEAL so nothing broadcast during QUESTION hints at the answer.
   applyRoundResults() {
     const cur = this.room.currentQuestionIndex;
-    if (this.room.appliedRound === cur) return;
+    if (this.room.appliedRound === cur) return 0;
     this.room.appliedRound = cur;
+    let highestMilestone = 0;
     for (const p of this.players) {
       const r = p.pending;
       if (r && r.round === cur) {
@@ -633,6 +647,9 @@ class HostSession {
         p.correctCount += r.correct ? 1 : 0;
         p.lastAnswerCorrect = r.correct;
         p.lastRoundPoints = r.points;
+        if (r.correct && r.newStreak >= 2 && r.newStreak <= 10) {
+          highestMilestone = Math.max(highestMilestone, r.newStreak);
+        }
       } else {
         p.streak = 0;
         p.lastAnswerCorrect = false;
@@ -641,6 +658,7 @@ class HostSession {
       }
       p.pending = null;
     }
+    return highestMilestone;
   }
 
   submitAnswer(uid, roundIndex, answerIndex) {
