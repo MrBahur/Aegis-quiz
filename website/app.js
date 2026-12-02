@@ -1167,10 +1167,12 @@ function joinLink(code) {
 }
 
 // ---- Join-link QR ----------------------------------------------------------
-// Encoder: assets/qr/qrcode.js (qrcode-generator, MIT). Dark modules on a light
+// Encoder: assets/qr/qr-encoder.js (qrcode-generator, MIT). Dark modules on a light
 // tile with a 4-module quiet zone, which every phone camera reads reliably.
 const QR_QUIET = 4;
 const qrCache = new Map();
+let qrWarned = false;
+const QR_UNAVAILABLE = "Couldn't draw the QR code (is assets/qr/qr-encoder.js blocked?). Use the code or the join link instead.";
 
 function qrSvg(text, label) {
   let svg = qrCache.get(text);
@@ -1188,8 +1190,14 @@ function qrSvg(text, label) {
       }
       const size = n + QR_QUIET * 2;
       svg = `<svg class="qr-svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="__LABEL__"><rect class="qr-bg" width="${size}" height="${size}"/><path class="qr-fg" d="${d}"/></svg>`;
-    } catch (_) {
-      svg = ""; // encoder missing or text too long: the link and code are still shown
+    } catch (err) {
+      // Encoder blocked/not loaded (e.g. a content blocker) or text too long. The UI says so
+      // instead of silently dropping the QR; the code and link stay usable.
+      svg = "";
+      if (!qrWarned) {
+        qrWarned = true;
+        console.warn("Join QR unavailable:", err && err.message ? err.message : err);
+      }
     }
     if (qrCache.size > 8) qrCache.clear();
     qrCache.set(text, svg);
@@ -1215,7 +1223,7 @@ function qrOverlayHtml(code) {
     <div class="qr-card cut-border" role="dialog" aria-modal="true" aria-labelledby="qr_title">
       <div class="qr-card-inner">
         <div class="label" id="qr_title">Scan to join</div>
-        <div class="qr-tile">${qrTile(code)}</div>
+        ${qrTile(code) ? `<div class="qr-tile">${qrTile(code)}</div>` : `<p class="body-copy qr-missing">${QR_UNAVAILABLE}</p>`}
         <div class="big-code" id="qr_overlay_code">${escapeHtml(code)}</div>
         <button type="button" class="btn btn-secondary cut-border" id="close_qr_button">Close</button>
       </div>
@@ -1567,10 +1575,10 @@ function renderLobby(st, session) {
             <div class="code-actions">
               <button type="button" class="link-btn go" data-action="copy-link" id="copy_link_button">Copy link</button>
               ${navigator.share ? `<span class="sep" aria-hidden="true">|</span><button type="button" class="link-btn go" data-action="share-link" id="share_link_button">Share</button>` : ""}
-              ${qr ? `<span class="sep narrow-only" aria-hidden="true">|</span><button type="button" class="link-btn go narrow-only" data-action="show-qr" id="show_qr_button" aria-haspopup="dialog">Show QR</button>` : ""}
+              <span class="sep narrow-only" aria-hidden="true">|</span><button type="button" class="link-btn go narrow-only" data-action="show-qr" id="show_qr_button" aria-haspopup="dialog">Show QR</button>
             </div>
             <div class="join-url meta">${escapeHtml(link)}</div>
-            ${qr ? `<div class="lobby-qr" id="lobby_qr"><div class="qr-tile">${qr}</div><span class="label">Scan to join on your phone</span></div>` : ""}
+            <div class="lobby-qr" id="lobby_qr">${qr ? `<div class="qr-tile">${qr}</div><span class="label">Scan to join on your phone</span>` : `<span class="meta qr-missing">${QR_UNAVAILABLE}</span>`}</div>
           </div></div>
         </div>
         <div class="lobby-players">
