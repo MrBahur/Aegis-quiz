@@ -114,9 +114,12 @@ async function peerOptions() {
 }
 const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;
-// Scoreboard auto-advance delay. Solo is shorter: its scoreboard has one row, and
-// the reveal screen before it already waits for a click. A room can override this
-// with config.leaderboardMs (0 = wait for the host's Next round click).
+// Auto-advance delays for the reveal screen (to the scoreboard, or the podium after
+// the last round) and the scoreboard (to the next round). Solo is shorter: there are
+// no other players' picks or rows to read. A room can override them with
+// config.revealMs / config.leaderboardMs (0 = wait for the host's button).
+const REVEAL_MS = 6000;
+const SOLO_REVEAL_MS = 4000;
 const LEADERBOARD_MS = 5000;
 const SOLO_LEADERBOARD_MS = 3000;
 const MAX_PLAYERS = 40;
@@ -433,6 +436,7 @@ class HostSession {
     this.conns = new Map();   // uid -> DataConnection
     this.tokens = new Map();  // rejoin token -> uid
     this.phaseEndsAt = 0;
+    this.phaseMs = 0;         // full length of the current timed phase (drives progress bars)
     this.timer = null;
     this.fastTimer = null;
     this.config = config;
@@ -647,7 +651,7 @@ class HostSession {
     }
     if (dirty) this.checkAllAnswered();
     // Periodic broadcast keeps everyone's countdown in sync even if a message was missed.
-    if (dirty || ["GET_READY", "QUESTION", "LEADERBOARD"].includes(this.room.status)) this.broadcast();
+    if (dirty || ["GET_READY", "QUESTION", "REVEAL", "LEADERBOARD"].includes(this.room.status)) this.broadcast();
     if (dirty) this.emit();
   }
 
@@ -658,6 +662,11 @@ class HostSession {
   leaderboardMs() {
     const ms = this.config.leaderboardMs;
     return ms != null ? Math.max(0, Number(ms) || 0) : this.solo ? SOLO_LEADERBOARD_MS : LEADERBOARD_MS;
+  }
+
+  revealMs() {
+    const ms = this.config.revealMs;
+    return ms != null ? Math.max(0, Number(ms) || 0) : this.solo ? SOLO_REVEAL_MS : REVEAL_MS;
   }
 
   remainingMs() {
@@ -671,27 +680,29 @@ class HostSession {
     if (questionIndex != null) this.room.currentQuestionIndex = questionIndex;
     const q = this.currentQuestion();
 
-    if (status === "GET_READY") {
-      this.phaseEndsAt = Date.now() + GET_READY_MS;
-      this.voice.prefetch(q);
-      this.timer = setTimeout(() => this.setPhase("QUESTION"), GET_READY_MS);
-    } else if (status === "QUESTION") {
-      const totalMs = this.room.timeLimitSec * 1000;
-      this.phaseEndsAt = Date.now() + totalMs;
-      this.voice.play(q);
-      this.timer = setTimeout(() => this.setPhase("REVEAL"), totalMs);
-    } else if (status === "REVEAL") {
-      this.phaseEndsAt = 0;
-      this.voice.playKillstreak(this.applyRoundResults());
-    } else if (status === "LEADERBOARD" && this.leaderboardMs() > 0) {
-      const ms = this.leaderboardMs();
+    this.phaseEndsAt = 0;
+    this.phaseMs = 0;
+    const timed = (ms, then) => {
+      this.phaseMs = ms;
       this.phaseEndsAt = Date.now() + ms;
+      this.timer = setTimeout(then, ms);
+    };
+
+    if (status === "GET_READY") {
+      this.voice.prefetch(q);
+      timed(GET_READY_MS, () => this.setPhase("QUESTION"));
+    } else if (status === "QUESTION") {
+      this.voice.play(q);
+      timed(this.room.timeLimitSec * 1000, () => this.setPhase("REVEAL"));
+    } else if (status === "REVEAL") {
+      this.voice.playKillstreak(this.applyRoundResults());
+      if (this.revealMs() > 0) timed(this.revealMs(), () => this.advance());
+    } else if (status === "LEADERBOARD") {
       this.voice.stop();
       // No user gesture here: the next clip relies on the media element unlocked by an
       // earlier click. If the browser still refuses, play() reports BLOCKED (tap to play).
-      this.timer = setTimeout(() => this.next({ auto: true }), ms);
+      if (this.leaderboardMs() > 0) timed(this.leaderboardMs(), () => this.next({ auto: true }));
     } else {
-      this.phaseEndsAt = 0;
       this.voice.stop();
     }
     this.changed();
@@ -864,6 +875,7 @@ class HostSession {
       hostParticipating: room.hostParticipating,
       currentQuestionIndex: cur,
       remainingMs: this.remainingMs(),
+      phaseMs: this.phaseMs,
       answeredCount: this.players.filter((p) => p.lastRoundIndex === cur).length,
       activeCount: this.players.filter((p) => p.connected).length,
       players,
@@ -1851,12 +1863,38 @@ function renderReveal(st, session) {
           ${session.solo ? "" : roomPicks(st, q)}
           ${hostVoice}
           ${session.isHost
-            ? `<button type="button" class="btn btn-primary" data-action="advance" id="show_standings_button">${isLast ? "Final results" : "Show standings"}</button>`
-            : ""}
+            ? `<button type="button" class="btn btn-primary auto-btn" data-action="advance" id="show_standings_button">${autoFill(st, session)}${isLast ? "Final results" : "Show standings"}</button>`
+            : autoTrack(st, session, isLast ? "Final results" : "Standings")}
         </div>
       </div>
       ${session.isHost && !(session.isPlayer && me) ? "" : footRow(session.isHost ? (session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`) : "Waiting for the host…", session)}
     </section>`;
+}
+
+// ---- Auto-advance progress ---------------------------------------------------
+// REVEAL and LEADERBOARD advance on their own after st.phaseMs. The host's button
+// fills up like a loading bar (clicking it skips the wait); players get a thin bar.
+// tick() keeps every .auto-fill and .auto-secs in sync with the remaining time.
+
+function autoElapsed(st, session) {
+  const total = Number(st.phaseMs) || 0;
+  if (!total) return null;
+  return Math.max(0, Math.min(1, 1 - session.remainingMs() / total));
+}
+
+function autoFill(st, session) {
+  const p = autoElapsed(st, session);
+  return p == null ? "" : `<span class="auto-fill" aria-hidden="true" style="--p:${p.toFixed(3)}"></span>`;
+}
+
+function autoTrack(st, session, label = "") {
+  if (autoElapsed(st, session) == null) return "";
+  const secs = Math.max(1, Math.ceil(session.remainingMs() / 1000));
+  return `
+    <div class="auto-track-wrap">
+      ${label ? `<p class="meta">${escapeHtml(label)} in <span class="auto-secs">${secs}</span>s</p>` : ""}
+      <div class="auto-track">${autoFill(st, session)}</div>
+    </div>`;
 }
 
 function boardRows(st, session, withMoves) {
@@ -1886,7 +1924,9 @@ function renderLeaderboard(st, session) {
       <div class="board-head"><span>#</span><span>Player</span><span class="r">Round</span><span class="r">Total</span></div>
       <div class="board">${boardRows(st, session, true)}</div>
       <div class="spacer"></div>
-      ${session.isHost ? `<button type="button" class="btn btn-primary" data-action="next" id="next_round_button">Next round</button>` : ""}
+      ${session.isHost
+        ? `<button type="button" class="btn btn-primary auto-btn" data-action="next" id="next_round_button">${autoFill(st, session)}Next round</button>`
+        : autoTrack(st, session)}
       ${footRow(session.isHost ? (session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`) : "Waiting for the host…", session)}
     </section>`;
 }
@@ -2118,9 +2158,13 @@ function tick() {
   } else if (st.status === "GET_READY") {
     const num = document.getElementById("countdownNum");
     if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
-  } else if (st.status === "LEADERBOARD") {
+  } else if (st.status === "REVEAL" || st.status === "LEADERBOARD") {
+    const secs = String(Math.max(1, Math.ceil(rem / 1000)));
     const num = document.getElementById("nextIn");
-    if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
+    if (num) num.textContent = secs;
+    viewEl.querySelectorAll(".auto-secs").forEach((el) => { el.textContent = secs; });
+    const p = autoElapsed(st, s);
+    if (p != null) viewEl.querySelectorAll(".auto-fill").forEach((el) => el.style.setProperty("--p", p.toFixed(3)));
   }
 }
 setInterval(tick, 100);

@@ -52,6 +52,11 @@ test("accepts a well-formed snapshot in every phase", () => {
   }
 });
 
+test("keeps phaseMs for the progress bars and defaults it to 0 when missing", () => {
+  assert.equal(sanitizeSnapshot(snapshot("REVEAL", { phaseMs: 6000 })).phaseMs, 6000);
+  assert.equal(sanitizeSnapshot(snapshot("LEADERBOARD")).phaseMs, 0);
+});
+
 test("returns a fresh copy with only known fields", () => {
   const raw = snapshot("LOBBY", { extra: "field", players: [player({ injected: MARKUP })] });
   const st = sanitizeSnapshot(raw);
@@ -86,6 +91,8 @@ const INVALID_TYPES = {
   "negative score": { players: [player({ score: -1 })] },
   "NaN remainingMs": { remainingMs: Number.NaN },
   "huge remainingMs": { remainingMs: LIMITS.phaseMs + 1 },
+  "string phaseMs": { phaseMs: "6000" },
+  "huge phaseMs": { phaseMs: LIMITS.phaseMs + 1 },
   "players as a string": { players: MARKUP },
   "too many players": { players: Array.from({ length: LIMITS.players + 1 }, (_, i) => player({ uid: `p_${i}` })) },
   "duplicate player ids": { players: [player(), player()] },
