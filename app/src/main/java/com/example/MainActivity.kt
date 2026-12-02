@@ -10,12 +10,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -27,7 +26,7 @@ import com.example.ui.screens.LiveRoomScreen
 import com.example.ui.theme.AegisQuizTheme
 import com.example.viewmodel.ArenaHubViewModel
 import com.example.viewmodel.LiveRoomViewModel
-import java.util.UUID
+import com.example.viewmodel.RoomShellViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,7 +45,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun AegisLocalShell() {
-    var activeSession by remember { mutableStateOf<Pair<String, RoomSessionConfig>?>(null) }
+    // Route and room store live in an Activity-scoped ViewModel so rotation keeps the active room,
+    // and a guest route is restored from SavedStateHandle after process death.
+    val shellViewModel: RoomShellViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { RoomShellViewModel(createSavedStateHandle()) }
+        }
+    )
+    val activeRoute by shellViewModel.route.collectAsStateWithLifecycle()
 
     val hubViewModel: ArenaHubViewModel = viewModel(
         factory = viewModelFactory {
@@ -58,19 +64,19 @@ private fun AegisLocalShell() {
     )
     val savedNickname by hubViewModel.savedNickname.collectAsStateWithLifecycle()
     val savedCrest by hubViewModel.savedCrest.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current.applicationContext
 
-    val currentSession = activeSession
-    if (currentSession != null) {
-        val (sessionId, sessionConfig) = currentSession
-        key(sessionId) {
+    val route = activeRoute
+    if (route != null) {
+        key(route.id) {
             val roomViewModel: LiveRoomViewModel = viewModel(
-                key = "room_$sessionId",
+                viewModelStoreOwner = shellViewModel.roomStoreOwner,
+                key = "room_${route.id}",
                 factory = viewModelFactory {
                     initializer {
-                        val app = checkNotNull(this[APPLICATION_KEY])
                         LiveRoomViewModel(
-                            sessionConfig = sessionConfig,
-                            appContext = app.applicationContext
+                            sessionConfig = route.config,
+                            appContext = appContext
                         )
                     }
                 }
@@ -78,7 +84,8 @@ private fun AegisLocalShell() {
             LiveRoomScreen(
                 viewModel = roomViewModel,
                 onExitRoom = {
-                    activeSession = null
+                    // Clears the room store: onCleared() stops the server and releases audio.
+                    shellViewModel.endSession()
                     hubViewModel.refreshNearbyRooms()
                 }
             )
@@ -96,7 +103,7 @@ private fun AegisLocalShell() {
                             is RoomSessionConfig.JoinSession -> hubViewModel.saveProfile(config.playerName, config.playerAvatar)
                             is RoomSessionConfig.SoloSession -> hubViewModel.saveProfile(config.playerName, config.playerAvatar)
                         }
-                        activeSession = UUID.randomUUID().toString() to config
+                        shellViewModel.startSession(config)
                     },
                     contentPadding = innerPadding
                 )

@@ -2,9 +2,16 @@ package com.example.web
 
 import com.example.data.local.RoomStatus
 import com.example.ui.components.QrCodeEncoder
+import com.example.data.local.PlayerRanking
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -141,5 +148,158 @@ class LanProtocolValidatorTest {
         assertTrue(matrix.isDark(3, 3))
         assertTrue(matrix.isDark(0, matrix.size - 1))
         assertTrue(matrix.isDark(matrix.size - 1, 0))
+    }
+
+    /** Renders the matrix with a quiet zone at [scale] pixels per module and decodes it with ZXing. */
+    private fun decodeQr(text: String, scale: Int, pure: Boolean): String? {
+        val matrix = QrCodeEncoder.encode(text)!!
+        val quiet = QrCodeEncoder.QUIET_ZONE_MODULES
+        val side = (matrix.size + quiet * 2) * scale
+        val pixels = ByteArray(side * side) { 0xFF.toByte() }
+        for (r in 0 until matrix.size) for (c in 0 until matrix.size) {
+            if (!matrix.isDark(r, c)) continue
+            for (dy in 0 until scale) for (dx in 0 until scale) {
+                pixels[((r + quiet) * scale + dy) * side + (c + quiet) * scale + dx] = 0
+            }
+        }
+        val source = object : LuminanceSource(side, side) {
+            override fun getRow(y: Int, row: ByteArray?): ByteArray =
+                (row?.takeIf { it.size >= side } ?: ByteArray(side)).also { System.arraycopy(pixels, y * side, it, 0, side) }
+            override fun getMatrix(): ByteArray = pixels
+        }
+        val hints = if (pure) mapOf(DecodeHintType.PURE_BARCODE to true) else mapOf(DecodeHintType.TRY_HARDER to true)
+        return runCatching { QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), hints).text }.getOrNull()
+    }
+
+    /** The symbol must be located by ZXing's camera-style detector and decode to [text]. */
+    private fun scan(text: String): String =
+        (3..8).firstNotNullOfOrNull { decodeQr(text, it, pure = false) } ?: "not locatable"
+
+    @Test
+    fun `qr codes decode back to the exact invite url`() {
+        // 192.168.43.1 is the usual Android hotspot address; it was unscannable before the mask fix.
+        val fixed = listOf(
+            "http://192.168.43.1:8080/?code=K7M9P2",
+            "http://10.0.0.23:8090/?code=ZZ9ZZ9",
+            "http://172.20.10.1:8085/?code=ABC123"
+        )
+        val random = kotlin.random.Random(7)
+        val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        val swept = List(300) {
+            val ip = when (it % 3) {
+                0 -> "192.168.${random.nextInt(256)}.${random.nextInt(1, 255)}"
+                1 -> "10.${random.nextInt(256)}.${random.nextInt(256)}.${random.nextInt(1, 255)}"
+                else -> "172.${random.nextInt(16, 32)}.${random.nextInt(256)}.${random.nextInt(1, 255)}"
+            }
+            val code = String(CharArray(6) { alphabet[random.nextInt(alphabet.length)] })
+            "http://$ip:${8080 + random.nextInt(11)}/?code=$code"
+        }
+        // Locating a symbol in a perfect synthetic image is a ZXing detector heuristic that also misses a
+        // few of ZXing's own symbols, so the sweep checks the payload with the pure decoder and
+        // QrCodeEncoderTest checks the matrix is identical to ZXing's encoder output.
+        for (url in fixed) assertEquals(url, scan(url))
+        for (url in fixed + swept) assertEquals(url, decodeQr(url, scale = 4, pure = true))
+    }
+
+    private fun reply(vararg pairs: Pair<String, Any?>) = JSONObject().apply { pairs.forEach { (k, v) -> put(k, v) } }
+
+    @Test
+    fun `join replies are validated against the requested room`() {
+        val good = reply(
+            "ok" to true, "playerId" to "app_1234", "token" to "tok_abcdefgh1234",
+            "roomCode" to "K7M9P2", "matchGeneration" to 1
+        )
+        val parsed = LocalLanClient.parseJoinResponse(good, "K7M9P2")!!
+        assertEquals("app_1234", parsed.playerId)
+        assertEquals("tok_abcdefgh1234", parsed.token)
+        assertNull(LocalLanClient.parseJoinResponse(JSONObject(good.toString()).put("roomCode", "OTHER1"), "K7M9P2"))
+        assertNull(LocalLanClient.parseJoinResponse(JSONObject(good.toString()).put("token", "short"), "K7M9P2"))
+        assertNull(LocalLanClient.parseJoinResponse(JSONObject(good.toString()).put("playerId", "<x>"), "K7M9P2"))
+        assertNull(LocalLanClient.parseJoinResponse(JSONObject(good.toString()).put("matchGeneration", "1"), "K7M9P2"))
+        // Older hosts sent no separate token; the playerId doubles as the credential.
+        val legacy = LocalLanClient.parseJoinResponse(JSONObject(good.toString()).apply { remove("token") }, "K7M9P2")!!
+        assertEquals("app_1234", legacy.token)
+    }
+
+    @Test
+    fun `responses over the size cap are refused`() {
+        val cap = LocalLanClient.MAX_RESPONSE_BYTES
+        val small = "{\"ok\":true}"
+        assertEquals(small, LocalLanClient.readBounded(small.byteInputStream(), small.length.toLong()))
+        val over = ByteArray(cap + 1) { 'x'.code.toByte() }
+        assertTrue(runCatching { LocalLanClient.readBounded(over.inputStream(), -1L) }.isFailure)
+        assertTrue(runCatching { LocalLanClient.readBounded(small.byteInputStream(), cap + 1L) }.isFailure)
+    }
+
+    @Test
+    fun `snapshot validator is strict about types, ranges and identity`() {
+        fun valid(json: JSONObject, code: String? = "K7M9P2") = LanProtocolValidator.sanitizeSnapshot(json, "app_me", code)
+        val base = baseStateJson("LOBBY").apply { remove("question") }
+        assertNotNull(valid(base))
+        assertNull("round == roundCount", valid(JSONObject(base.toString()).put("currentQuestionIndex", 5)))
+        assertNull("string boolean", valid(JSONObject(base.toString()).apply {
+            getJSONArray("players").getJSONObject(0).put("connected", "false")
+        }))
+        assertNull("string int", valid(JSONObject(base.toString()).apply {
+            getJSONArray("players").getJSONObject(0).put("score", "500")
+        }))
+        assertNull("foreign room", valid(base, code = "OTHER1"))
+        assertNull("bad generation", valid(JSONObject(base.toString()).put("matchGeneration", "2")))
+        assertNull("duplicate uid", valid(JSONObject(base.toString()).apply {
+            getJSONArray("players").getJSONObject(1).put("uid", "app_me")
+        }))
+        val question = baseStateJson("QUESTION")
+        assertNull("three choices", valid(JSONObject(question.toString()).apply {
+            getJSONObject("question").put("choices", JSONArray(listOf("Axe", "Lina", "Pudge")))
+        }))
+        assertNull("duplicate choices", valid(JSONObject(question.toString()).apply {
+            getJSONObject("question").put("choices", JSONArray(listOf("Axe", "Axe", "Pudge", "Invoker")))
+        }))
+        assertNull("invented hero", valid(JSONObject(question.toString()).apply {
+            getJSONObject("question").put("choices", JSONArray(listOf("Axe", "Lina", "Pudge", "Totally Real Hero")))
+        }))
+    }
+
+    @Test
+    fun `older hosts that send avatarKey keep the crest`() {
+        val json = baseStateJson("LOBBY").apply {
+            remove("question")
+            getJSONArray("players").getJSONObject(0).put("avatarKey", "AGILITY")
+        }
+        val snap = LanProtocolValidator.sanitizeSnapshot(json, "app_me")!!
+        assertEquals(com.example.data.dota.HeroAttribute.AGILITY, snap.players.first { it.uid == "app_me" }.avatar)
+    }
+
+    @Test
+    fun `question snapshots never carry the quote id or another player's pick`() {
+        val json = baseStateJson("QUESTION").apply {
+            getJSONObject("question").put("id", "axe_3").put("correctIndex", 0)
+        }
+        val snap = LanProtocolValidator.sanitizeSnapshot(json, "app_me")!!
+        assertFalse(snap.question!!.id.contains("axe"))
+        assertEquals(-1, snap.players.first { it.uid == "app_other" }.lastAnswerIndex)
+        assertEquals(0, snap.players.first { it.uid == "app_other" }.lastRoundPoints)
+    }
+
+    @Test
+    fun `host ranks drive the podium and a broken rank list falls back to the shared policy`() {
+        val fixture = JSONObject(javaClass.classLoader!!.getResource("fixtures/rank-ties.json")!!.readText())
+        val expected = fixture.getJSONArray("expectedOrder").let { a -> List(a.length()) { a.getString(it) } }
+        val src = fixture.getJSONArray("players")
+        val hostOrder = listOf("p1", "a", "p2", "zz", "b1", "b2", "z2")
+        fun snapshotWith(rankOf: (String) -> Int) = baseStateJson("FINISHED").apply {
+            remove("question")
+            put("roundCount", 5)
+            put("players", JSONArray().apply {
+                for (i in 0 until src.length()) {
+                    val p = src.getJSONObject(i)
+                    put(JSONObject(p.toString()).put("rank", rankOf(p.getString("uid"))))
+                }
+            })
+        }
+        val ranked = LanProtocolValidator.sanitizeSnapshot(snapshotWith { hostOrder.indexOf(it) + 1 }, null)!!
+        assertEquals(hostOrder, PlayerRanking.standings(ranked.players).map { it.uid })
+        val broken = LanProtocolValidator.sanitizeSnapshot(snapshotWith { 1 }, null)!!
+        assertEquals(expected, PlayerRanking.standings(broken.players).map { it.uid })
     }
 }

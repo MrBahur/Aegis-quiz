@@ -226,8 +226,8 @@ internal fun LobbyPhaseView(
                                             )
                                             TextButton(
                                                 onClick = {
-                                                    copyToClipboard(context, "Wi-Fi Link", joinUrl)
-                                                    onNotify("Wi-Fi join link copied")
+                                                    copyToClipboard(context, context.getString(R.string.lobby_clip_label_link), joinUrl)
+                                                    onNotify(context.getString(R.string.lobby_link_copied))
                                                 },
                                                 modifier = Modifier.testTag("copy_wifi_link_button")
                                             ) {
@@ -275,7 +275,7 @@ internal fun LobbyPhaseView(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Host Screen Only mode active — share the QR code or Wi-Fi link so players can join!",
+                                text = stringResource(R.string.lobby_host_screen_only),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MistSecondary,
                                 modifier = Modifier.padding(16.dp)
@@ -392,7 +392,7 @@ private fun LobbyCodeCard(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "${data.room.roundCount} Rounds • ${data.room.timeLimitSec}s • ${data.room.attributeFilter.label}",
+                text = stringResource(R.string.lobby_match_summary, data.room.roundCount, data.room.timeLimitSec, data.room.attributeFilter.label),
                 style = MaterialTheme.typography.bodySmall,
                 color = MistSecondary
             )
@@ -403,8 +403,8 @@ private fun LobbyCodeCard(
             ) {
                 OutlinedButton(
                     onClick = {
-                        copyToClipboard(context, "Room Code", data.room.code)
-                        onNotify("Room code ${data.room.code} copied")
+                        copyToClipboard(context, context.getString(R.string.lobby_clip_label_code), data.room.code)
+                        onNotify(context.getString(R.string.lobby_code_copied, data.room.code))
                     },
                     border = BorderStroke(1.dp, AegisGold.copy(alpha = 0.6f)),
                     contentPadding = PaddingValues(horizontal = 10.dp),
@@ -420,16 +420,17 @@ private fun LobbyCodeCard(
                 OutlinedButton(
                     onClick = {
                         val shareText = buildString {
-                            append("Join my Aegis Quiz Dota 2 Hero Lines room! Code: ${data.room.code}")
+                            append(context.getString(R.string.lobby_share_text, data.room.code))
                             if (!joinUrl.isNullOrBlank()) {
-                                append("\nJoin on the same Wi-Fi: $joinUrl")
+                                append("\n")
+                                append(context.getString(R.string.lobby_share_link_line, joinUrl))
                             }
                         }
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shareText)
                         }
-                        context.startActivity(Intent.createChooser(intent, "Invite to Aegis Quiz"))
+                        context.startActivity(Intent.createChooser(intent, context.getString(R.string.lobby_share_chooser)))
                     },
                     border = BorderStroke(1.dp, RadiantTeal.copy(alpha = 0.6f)),
                     contentPadding = PaddingValues(horizontal = 10.dp),
@@ -495,7 +496,7 @@ private fun LobbyPlayerRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isHostPlayer) {
-                    SectionPill(text = "HOST", color = AegisGold)
+                    SectionPill(text = stringResource(R.string.lobby_host_tag), color = AegisGold)
                 }
                 if (!player.connected) {
                     SectionPill(text = stringResource(R.string.phase_offline_tag), color = DireEmber)
@@ -609,12 +610,12 @@ internal fun QuestionPhaseView(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (me.streak >= 2) {
-                    SectionPill(text = "×${me.streak} STREAK", color = AegisGoldBright)
+                    SectionPill(text = stringResource(R.string.phase_streak_pill, me.streak), color = AegisGoldBright)
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
                 }
                 Text(
-                    text = "${me.score} pts",
+                    text = stringResource(R.string.phase_points_value, me.score),
                     style = MaterialTheme.typography.titleMedium,
                     color = AegisGoldBright,
                     fontWeight = FontWeight.Bold
@@ -745,7 +746,7 @@ internal fun QuestionPhaseView(
                 )
                 if (!data.isSolo) {
                     Text(
-                        text = "$answeredCount / $activeCount locked in",
+                        text = stringResource(R.string.phase_locked_in_count, answeredCount, activeCount),
                         style = MaterialTheme.typography.bodySmall,
                         color = MistSecondary
                     )

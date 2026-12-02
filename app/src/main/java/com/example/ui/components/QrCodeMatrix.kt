@@ -269,7 +269,11 @@ object QrCodeEncoder {
         val centers = ALIGNMENT_CENTERS[version]
         for (cy in centers) {
             for (cx in centers) {
-                if (isFunction[cy * size + cx]) continue
+                // Skip only the three corners covered by finder patterns. Centres on the timing row or
+                // column (version 7+, e.g. (6, 22)) are still drawn; the patterns agree where they overlap.
+                val first = centers.first()
+                val last = centers.last()
+                if ((cy == first && cx == first) || (cy == first && cx == last) || (cy == last && cx == first)) continue
                 for (dr in -2..2) {
                     for (dc in -2..2) {
                         val v = maxOf(abs(dr), abs(dc)) != 1
@@ -336,8 +340,11 @@ object QrCodeEncoder {
         setFunc(7, 8, ((formatBits ushr 6) and 1) != 0)
         for (i in 9..14) setFunc(14 - i, 8, ((formatBits ushr (14 - i)) and 1) != 0)
 
-        for (i in 0..7) setFunc(size - 1 - i, 8, ((formatBits ushr (14 - i)) and 1) != 0)
-        for (i in 8..14) setFunc(8, size - 15 + i, ((formatBits ushr (14 - i)) and 1) != 0)
+        // Second copy (ISO/IEC 18004 7.9.1): bits 14..8 run up column 8 from the bottom (rows size-1..size-7),
+        // bits 7..0 run along row 8 (cols size-8..size-1). (size-8, 8) is the dark module, not a format bit.
+        for (i in 0..6) setFunc(size - 1 - i, 8, ((formatBits ushr (14 - i)) and 1) != 0)
+        setFunc(size - 8, 8, true)
+        for (i in 7..14) setFunc(8, size - 15 + i, ((formatBits ushr (14 - i)) and 1) != 0)
 
         return dark
     }
@@ -414,6 +421,35 @@ object QrCodeEncoder {
                     v == dark[(r + 1) * size + c + 1]
                 ) {
                     penalty += 3
+                }
+            }
+        }
+        // Rule 3: finder-like runs (dark:light:dark×3:light:dark) with four light modules on either side.
+        // Without this a mask can imitate a finder pattern and scanners fail to locate the code.
+        // As in ZXing's MaskUtil, a light run that would extend past the symbol does not count, so the
+        // real finder patterns are not scored against every mask.
+        fun at(r: Int, c: Int) = dark[r * size + c]
+        fun lightRow(r: Int, from: Int, to: Int): Boolean {
+            if (from < 0 || to > size) return false
+            for (c in from until to) if (at(r, c)) return false
+            return true
+        }
+        fun lightCol(c: Int, from: Int, to: Int): Boolean {
+            if (from < 0 || to > size) return false
+            for (r in from until to) if (at(r, c)) return false
+            return true
+        }
+        for (r in 0 until size) {
+            for (c in 0 until size) {
+                if (c + 6 < size && at(r, c) && !at(r, c + 1) && at(r, c + 2) && at(r, c + 3) && at(r, c + 4) &&
+                    !at(r, c + 5) && at(r, c + 6) && (lightRow(r, c - 4, c) || lightRow(r, c + 7, c + 11))
+                ) {
+                    penalty += 40
+                }
+                if (r + 6 < size && at(r, c) && !at(r + 1, c) && at(r + 2, c) && at(r + 3, c) && at(r + 4, c) &&
+                    !at(r + 5, c) && at(r + 6, c) && (lightCol(c, r - 4, r) || lightCol(c, r + 7, r + 11))
+                ) {
+                    penalty += 40
                 }
             }
         }
