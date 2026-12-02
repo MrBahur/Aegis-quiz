@@ -50,6 +50,17 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Run unit and Robolectric tests
+        run: gradle :app:testDebugUnitTest --no-configuration-cache --stacktrace
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegis-quiz-unit-test-reports
+          path: app/build/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-configuration-cache --stacktrace
 

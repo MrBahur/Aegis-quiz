@@ -5,6 +5,7 @@ This package powers 100% local Wi-Fi multiplayer for **both** Android app client
 ## Files
 
 - **`LocalLanWebServer.kt`**: Embedded `ServerSocket` HTTP/1.1 server running on the Host phone (ports `8080..8090`).
+- **`LanHttpRequest.kt`**: Bounded HTTP/1.x request reader (`LanHttpRequestReader`) and the listener limits (`LanHttpLimits`).
 - **`LocalLanClient.kt`**: Lightweight `HttpURLConnection` client used by joining Android devices.
 - **`LanRoomDiscovery.kt`**: Android `NsdManager` DNS-SD/mDNS broadcaster (Host) and scanner (Hub).
 - **Paired Asset:** `app/src/main/assets/web/index.html` (must stay in sync with `LocalLanWebServer.kt`).
@@ -21,6 +22,22 @@ All JSON responses include `"ok": true|false` and `"error"` on failure.
 | `POST /api/join` | Android & Browser | `{ code?, displayName, avatarKey, clientType? }` | `{ ok, playerId, roomCode }` |
 | `POST /api/answer` | Android & Browser | `{ code, playerId, roundIndex, answerIndex }` | `{ ok }` |
 | `POST /api/leave` | Android | `{ code, playerId }` | `{ ok }` |
+
+## Listener Limits
+
+Defaults live in `LanHttpLimits` (`LanHttpRequest.kt`). Every refusal is JSON `{ ok: false, error }` with `Connection: close`.
+
+| Limit | Default | Over the limit |
+| :--- | :--- | :--- |
+| Request line | 2 KiB | `414` |
+| One header line / all headers / header count | 4 KiB / 16 KiB / 64 | `431` |
+| Request body (`Content-Length`) | 16 KiB | `413`. Chunked bodies get `411`, a bad `Content-Length` gets `400` |
+| Silence while reading a request | 5 s | `408` |
+| Whole connection, accept to close | 15 s | socket closed |
+| Sockets served at once | 64 | `503` with `Retry-After: 1`, then closed |
+| Players in a room (host included) | 40 (`MAX_ROOM_PLAYERS`, same as the web edition) | `/api/join` returns `{ ok: false, error: "This room is full." }` |
+
+Malformed request lines, headers or query strings get `400`, and a failure while building a response gets `500`. Each connection's failures stay inside `serveConnection`, which rethrows only `CancellationException`, so one bad client never stops the accept loop. `stop()` closes the listener and every active socket, because blocking socket I/O ignores coroutine cancellation.
 
 ## Critical Invariants
 
