@@ -172,6 +172,18 @@ body[data-scene="final"] { background-color: #0C0B08; background-image: radial-g
 .btn-secondary .aside { color: var(--text-dim); opacity: 1; }
 .btn-secondary:not(:disabled):hover { --bd: var(--text-dim); }
 .btn-secondary:focus-visible { --bd: var(--radiant); }
+/* Auto-advance: the button fills left to right until the phase moves on. */
+.auto-btn { position: relative; isolation: isolate; }
+.auto-fill {
+  position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  transform-origin: left center; transform: scaleX(var(--p, 0));
+  transition: transform 100ms linear;
+}
+.btn-primary .auto-fill { background: var(--radiant-ink); }
+.auto-track-wrap { display: grid; gap: 6px; }
+.auto-track-wrap .meta { margin: 0; text-align: center; }
+.auto-track { position: relative; height: 6px; overflow: hidden; background: var(--panel-hi); }
+.auto-track .auto-fill { z-index: 0; background: var(--radiant); }
 .btn.sm { min-height: 54px; font-size: 18px; letter-spacing: .14em; }
 .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 

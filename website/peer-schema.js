@@ -164,6 +164,9 @@
       hostParticipating: bool(own(raw, "hostParticipating")),
       currentQuestionIndex: roundCount === null ? null : int(own(raw, "currentQuestionIndex"), 0, roundCount - 1),
       remainingMs: int(own(raw, "remainingMs"), 0, LIMITS.phaseMs),
+      // Full length of the timed phase, for the auto-advance progress bars. Optional
+      // so an older host's snapshots still validate (0 = no bar).
+      phaseMs: own(raw, "phaseMs") == null ? 0 : int(own(raw, "phaseMs"), 0, LIMITS.phaseMs),
       answeredCount: int(own(raw, "answeredCount"), 0, LIMITS.players),
       activeCount: int(own(raw, "activeCount"), 0, LIMITS.players),
       players: list(own(raw, "players"), (p) => sanitizePlayer(p, showAnswer), { max: LIMITS.players }),
