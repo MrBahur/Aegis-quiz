@@ -708,3 +708,4 @@ body[data-scene="home"] .footer { display: none; }
   .tile-name { font-size: 18px; }
   .board-head, .board-row { grid-template-columns: 24px 1fr 44px 62px; gap: 8px; }
 }
+.qr-missing { text-align: left; max-width: 360px; }
