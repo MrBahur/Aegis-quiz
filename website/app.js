@@ -638,7 +638,10 @@ class HostSession {
     let highestMilestone = 0;
     for (const p of this.players) {
       const r = p.pending;
+      // Computed before the streak is reset: a wrong or missing answer ends a streak of 2+.
+      p.lastStreakBroken = p.streak >= 2 && !(r && r.round === cur && r.correct);
       if (r && r.round === cur) {
+        p.lastAnswerMs = r.answerMs;
         p.score += r.points;
         p.streak = r.newStreak;
         p.bestStreak = Math.max(p.bestStreak, r.newStreak);
@@ -650,6 +653,7 @@ class HostSession {
         }
       } else {
         p.streak = 0;
+        p.lastAnswerMs = -1;
         p.lastAnswerCorrect = false;
         p.lastRoundPoints = 0;
         p.lastAnswerIndex = -1;
@@ -672,7 +676,8 @@ class HostSession {
     const correct = answerIndex === q.correctIndex;
     const newStreak = correct ? p.streak + 1 : 0;
     const points = Scoring.computeRoundPoints(correct, this.remainingMs(), room.timeLimitSec * 1000, newStreak);
-    p.pending = { round: roundIndex, correct, points, newStreak };
+    const answerMs = Math.max(0, room.timeLimitSec * 1000 - this.remainingMs());
+    p.pending = { round: roundIndex, correct, points, newStreak, answerMs };
     p.lastRoundIndex = roundIndex;
     p.lastAnswerIndex = answerIndex;
     this.checkAllAnswered();
@@ -756,7 +761,9 @@ class HostSession {
           lastAnswerIndex,
           lastAnswerCorrect: p.lastAnswerCorrect,
           lastRoundPoints: p.lastRoundPoints,
-          connected: p.connected
+          connected: p.connected,
+          // Only once answers are shown: nothing here may hint at the answer during QUESTION.
+          ...(showAnswer ? { lastAnswerMs: p.lastAnswerMs ?? -1, lastStreakBroken: !!p.lastStreakBroken } : {})
         };
       });
 
@@ -1529,7 +1536,7 @@ function renderReveal(st, session) {
           <div class="result-points" data-countup="${points}">+${points.toLocaleString()}</div>
           <div class="breakdown">
             <div style="--i:0"><span>Base</span><span>+500</span></div>
-            <div style="--i:1"><span>Speed bonus</span><span>+${speed}</span></div>
+            <div style="--i:1"><span>${me.lastAnswerMs >= 0 ? `Speed · ${(me.lastAnswerMs / 1000).toFixed(1)}s` : "Speed bonus"}</span><span>+${speed}</span></div>
             ${streakBonus ? `<div class="streak-line" style="--i:2"><span>${escapeHtml(titleCase(label) || "Streak")} ×${me.streak}</span><span>+${streakBonus}</span></div>` : ""}
           </div>
           ${label ? `<span class="chip aegis streak-badge">${escapeHtml(label)}</span>` : ""}
@@ -1538,11 +1545,12 @@ function renderReveal(st, session) {
     } else {
       const answered = me.answered && me.lastAnswerIndex >= 0;
       const picked = answered ? q.choices[me.lastAnswerIndex] : null;
+      const broken = me.lastStreakBroken ? " Streak broken." : "";
       result = `
         <div class="result bad">
           <div class="result-kicker bad">${answered ? "Wrong hero" : "Too slow"}</div>
           <div class="result-points zero">+0</div>
-          <p class="result-note">${picked ? `You picked <span class="pick">${escapeHtml(picked)}</span>.` : "No answer locked in before the timer ran out."}</p>
+          <p class="result-note">${picked ? `You picked <span class="pick">${escapeHtml(picked)}</span>.` : "No answer locked in before the timer ran out."}${broken}</p>
         </div>
         ${voiceOfCard(st, q, session, false)}`;
     }
