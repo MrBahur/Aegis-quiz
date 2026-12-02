@@ -270,7 +270,7 @@ fun ArenaHubScreen(
             defaultName = defaultNickname.ifBlank { "Arena Host" },
             defaultCrest = defaultCrest,
             onDismiss = { showHostSheet = false },
-            onConfirm = { name, avatar, rounds, timer, filter, hostPlays ->
+            onConfirm = { name, avatar, rounds, timer, filter, hostPlays, soundOn ->
                 showHostSheet = false
                 onStartSession(
                     RoomSessionConfig.HostSession(
@@ -279,7 +279,8 @@ fun ArenaHubScreen(
                         roundCount = rounds,
                         timeLimitSec = timer,
                         attributeFilter = filter,
-                        hostParticipating = hostPlays
+                        hostParticipating = hostPlays,
+                        soundEnabled = soundOn
                     )
                 )
             }
@@ -291,7 +292,7 @@ fun ArenaHubScreen(
             defaultName = defaultNickname.ifBlank { "You" },
             defaultCrest = defaultCrest,
             onDismiss = { showSoloSheet = false },
-            onConfirm = { name, avatar, rounds, timer, filter ->
+            onConfirm = { name, avatar, rounds, timer, filter, soundOn ->
                 showSoloSheet = false
                 onStartSession(
                     RoomSessionConfig.SoloSession(
@@ -299,7 +300,8 @@ fun ArenaHubScreen(
                         playerAvatar = avatar,
                         roundCount = rounds,
                         timeLimitSec = timer,
-                        attributeFilter = filter
+                        attributeFilter = filter,
+                        soundEnabled = soundOn
                     )
                 )
             }
@@ -541,7 +543,7 @@ private fun HostRoomModalSheet(
     defaultName: String,
     defaultCrest: HeroAttribute,
     onDismiss: () -> Unit,
-    onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean) -> Unit
+    onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean, Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var nickname by remember { mutableStateOf(defaultName.take(24)) }
@@ -550,6 +552,7 @@ private fun HostRoomModalSheet(
     var timeLimitSec by remember { mutableIntStateOf(15) }
     var attributeFilter by remember { mutableStateOf(AttributeFilter.ALL) }
     var hostPlays by remember { mutableStateOf(true) }
+    var soundOn by remember { mutableStateOf(true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -593,43 +596,25 @@ private fun HostRoomModalSheet(
 
             CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
 
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = IronCharcoal,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.host_plays_label),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = IvoryPrimary
-                        )
-                        Text(
-                            text = stringResource(R.string.host_plays_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MistSecondary
-                        )
-                    }
-                    Switch(
-                        checked = hostPlays,
-                        onCheckedChange = { hostPlays = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = ObsidianOnGold,
-                            checkedTrackColor = AegisGold
-                        ),
-                        modifier = Modifier.testTag("host_plays_switch")
-                    )
-                }
-            }
+            SettingSwitchRow(
+                label = stringResource(R.string.host_plays_label),
+                description = stringResource(R.string.host_plays_desc),
+                checked = hostPlays,
+                onCheckedChange = { hostPlays = it },
+                testTag = "host_plays_switch"
+            )
+
+            SettingSwitchRow(
+                label = stringResource(R.string.sound_enabled_label),
+                description = stringResource(R.string.sound_enabled_desc),
+                checked = soundOn,
+                onCheckedChange = { soundOn = it },
+                testTag = "host_sound_switch"
+            )
 
             Button(
                 onClick = {
-                    onConfirm(nickname, selectedAvatar, roundCount, timeLimitSec, attributeFilter, hostPlays)
+                    onConfirm(nickname, selectedAvatar, roundCount, timeLimitSec, attributeFilter, hostPlays, soundOn)
                 },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -647,18 +632,62 @@ private fun HostRoomModalSheet(
     }
 }
 
+@Composable
+private fun SettingSwitchRow(
+    label: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = IronCharcoal,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = IvoryPrimary
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MistSecondary
+                )
+            }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = ObsidianOnGold,
+                    checkedTrackColor = AegisGold
+                ),
+                modifier = Modifier.testTag(testTag)
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SoloPracticeModalSheet(
     defaultName: String,
     defaultCrest: HeroAttribute,
     onDismiss: () -> Unit,
-    onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter) -> Unit
+    onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var roundCount by remember { mutableIntStateOf(10) }
     var timeLimitSec by remember { mutableIntStateOf(15) }
     var attributeFilter by remember { mutableStateOf(AttributeFilter.ALL) }
+    var soundOn by remember { mutableStateOf(true) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -694,8 +723,16 @@ private fun SoloPracticeModalSheet(
                 onFilterChange = { attributeFilter = it }
             )
 
+            SettingSwitchRow(
+                label = stringResource(R.string.sound_enabled_label),
+                description = stringResource(R.string.sound_enabled_desc),
+                checked = soundOn,
+                onCheckedChange = { soundOn = it },
+                testTag = "solo_sound_switch"
+            )
+
             Button(
-                onClick = { onConfirm(defaultName, defaultCrest, roundCount, timeLimitSec, attributeFilter) },
+                onClick = { onConfirm(defaultName, defaultCrest, roundCount, timeLimitSec, attributeFilter, soundOn) },
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AegisGold,

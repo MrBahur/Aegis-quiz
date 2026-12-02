@@ -292,12 +292,14 @@ async function resolveQuoteAudio(q) {
 
 // Host-only audio. Players' devices never play voices, so a room doesn't echo.
 class VoicePlayer {
-  constructor(onChange) {
+  // soundOff locks the player silent for the whole match: Replay and Unmute do nothing.
+  constructor(onChange, { soundOff = false } = {}) {
     this.onChange = onChange;
     this.audio = new Audio();
     this.audio.preload = "auto";
-    this.status = "IDLE";
-    this.muted = false;
+    this.soundOff = soundOff;
+    this.muted = soundOff;
+    this.status = soundOff ? "MUTED" : "IDLE";
     this.current = null;
     this.token = 0;
     this.audioActive = false;
@@ -395,11 +397,13 @@ class VoicePlayer {
   }
 
   replay() {
+    if (this.soundOff) return;
     if (this.muted) this.muted = false;
     this.play(this.current);
   }
 
   toggleMute() {
+    if (this.soundOff) return;
     this.muted = !this.muted;
     if (this.muted) {
       this.token++;
@@ -454,7 +458,8 @@ class HostSession {
       appliedRound: -1
     };
     this.players = hostPlays ? [newPlayer(this.myId, config.name, config.avatar, "HOST")] : [];
-    this.voice = new VoicePlayer(() => this.emit());
+    // soundOn === false makes the whole match silent; it can't be turned back on mid-game.
+    this.voice = new VoicePlayer(() => this.emit(), { soundOff: config.soundOn === false });
     this.heartbeat = setInterval(() => this.onHeartbeat(), 1000);
 
     if (!solo) this.openPeer(0);
@@ -1215,6 +1220,7 @@ const ui = {
     timeLimitSec: 15,
     pool: "ALL",
     hostPlays: true,
+    soundOn: true,
     code: ""
   },
   error: "",
@@ -1450,6 +1456,14 @@ function matchFields() {
     <div class="field"><span class="label">Hero pool</span>${segGroup("pool", POOL_OPTIONS, ui.form.pool, "chips")}</div>`;
 }
 
+function soundToggle() {
+  return `
+        <button type="button" class="toggle-row" role="switch" data-action="toggle-sound" id="sound_on_toggle" aria-checked="${ui.form.soundOn}">
+          <span class="copy"><strong>Hero voices</strong><span>Turn off for a silent match. Sound can't be turned on mid-game.</span></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>`;
+}
+
 function renderHostSetup() {
   return `
     <section class="screen">
@@ -1462,8 +1476,9 @@ function renderHostSetup() {
           <span class="copy"><strong>I'm playing too</strong><span>Turn off if this screen is a shared TV.</span></span>
           <span class="switch" aria-hidden="true"></span>
         </button>
+        ${soundToggle()}
       </div>
-      <p class="body-copy" style="font-size:14px;">Your browser runs the match. Keep this tab open and in front, with the volume up.</p>
+      <p class="body-copy" style="font-size:14px;">Your browser runs the match. Keep this tab open and in front${ui.form.soundOn ? ", with the volume up" : ""}.</p>
       <div class="spacer"></div>
       <button type="button" class="btn btn-primary" data-action="create-room" id="create_room_button">Create room</button>
       ${ui.error ? statusLine("hostError", ui.error, "bad") : ""}
@@ -1501,8 +1516,9 @@ function renderSoloSetup() {
     <section class="screen">
       ${topbar(backButton(), `<span class="meta">SOLO PRACTICE</span>`)}
       <h1 class="title">Solo practice</h1>
-      <p class="body-copy">Just you and the heroes. The voice line plays on this device.</p>
+      <p class="body-copy">Just you and the heroes. ${ui.form.soundOn ? "The voice line plays on this device." : "Read each line and name the hero."}</p>
       ${matchFields()}
+      <div class="toggles">${soundToggle()}</div>
       <div class="spacer"></div>
       <button type="button" class="btn btn-primary" data-action="start-solo" id="start_solo_button">Start practice</button>
     </section>`;
@@ -1538,6 +1554,13 @@ function waveHeights(seed, count) {
 }
 
 function voicePanel(session, q) {
+  if (session.isHost && session.voice.soundOff) {
+    return `
+      <div class="voice cut-border"><div class="voice-inner">
+        <div class="listen-hint meta"><span class="status-dot"></span>SOUND OFF · READ THE LINE</div>
+        <div class="quote">${escapeHtml(q.quote)}</div>
+      </div></div>`;
+  }
   if (!session.isHost) {
     return `
       <div class="voice cut-border"><div class="voice-inner">
@@ -1845,7 +1868,7 @@ function renderReveal(st, session) {
       </div>`;
   }
 
-  const hostVoice = session.isHost ? `
+  const hostVoice = session.isHost && !session.voice.soundOff ? `
     <div class="reveal-voice">
       <span class="meta">${escapeHtml(VOICE_LABEL[session.voice.status] || "")}</span>
       <span>
@@ -2355,6 +2378,10 @@ viewEl.addEventListener("click", (e) => {
       ui.form.hostPlays = !ui.form.hostPlays;
       el.setAttribute("aria-checked", String(ui.form.hostPlays));
       break;
+    case "toggle-sound":
+      ui.form.soundOn = !ui.form.soundOn;
+      render(true);
+      break;
     case "create-room": {
       const name = cleanName(ui.form.name, "Host");
       rememberProfile();
@@ -2364,7 +2391,8 @@ viewEl.addEventListener("click", (e) => {
         roundCount: ui.form.roundCount,
         timeLimitSec: ui.form.timeLimitSec,
         pool: ui.form.pool,
-        hostPlays: ui.form.hostPlays
+        hostPlays: ui.form.hostPlays,
+        soundOn: ui.form.soundOn
       }, { solo: false });
       session.voice.unlock();
       enterRoom(session);
@@ -2390,7 +2418,8 @@ viewEl.addEventListener("click", (e) => {
         roundCount: ui.form.roundCount,
         timeLimitSec: ui.form.timeLimitSec,
         pool: ui.form.pool,
-        hostPlays: true
+        hostPlays: true,
+        soundOn: ui.form.soundOn
       }, { solo: true });
       enterRoom(session);
       session.start();
@@ -2414,8 +2443,8 @@ viewEl.addEventListener("click", (e) => {
       }
       break;
     }
-    case "voice-replay": s?.voice.replay(); break;
-    case "voice-mute": s?.voice.toggleMute(); break;
+    case "voice-replay": if (s?.isHost) s.voice.replay(); break;
+    case "voice-mute": if (s?.isHost) s.voice.toggleMute(); break;
     case "copy-link": {
       const link = joinLink(s.snapshot().code);
       const done = () => toast("Join link copied");

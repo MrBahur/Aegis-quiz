@@ -672,7 +672,7 @@ internal fun QuestionPhaseView(
             }
         }
 
-        if (data.isHost) {
+        if (data.isHost && !data.hostVoiceState.soundOff) {
             HostVoiceControlBar(
                 voiceState = data.hostVoiceState,
                 onReplay = onReplayVoice,

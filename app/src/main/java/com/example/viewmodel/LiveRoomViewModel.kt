@@ -105,12 +105,14 @@ class LiveRoomViewModel(
     private val _uiState = MutableStateFlow<UiState<LiveRoomUiData>>(UiState.Loading)
     val uiState: StateFlow<UiState<LiveRoomUiData>> = _uiState.asStateFlow()
 
-    private val voicePlayer: HostVoicePlayer? =
-        if (enableAudio && (sessionConfig is RoomSessionConfig.HostSession || sessionConfig is RoomSessionConfig.SoloSession)) {
-            HostVoicePlayer(app, viewModelScope)
-        } else {
-            null
-        }
+    private val voicePlayer: HostVoicePlayer? = when {
+        !enableAudio -> null
+        sessionConfig is RoomSessionConfig.HostSession ->
+            HostVoicePlayer(app, viewModelScope, soundOff = !sessionConfig.soundEnabled)
+        sessionConfig is RoomSessionConfig.SoloSession ->
+            HostVoicePlayer(app, viewModelScope, soundOff = !sessionConfig.soundEnabled)
+        else -> null
+    }
 
     // ---- Authoritative Host / Solo state (mutated only under stateMutex) ----
     private var hostRoom: LocalRoomState? = null
