@@ -21,7 +21,7 @@ A static, server-less version of Aegis Quiz that anyone can play from a URL. The
 - **No answer leaks:** During `QUESTION` the host never sends `correctIndex`, other players' picks, or score changes. Points are applied at `REVEAL`.
 - **Rejoin:** Each player gets a token in `sessionStorage`. If they refresh or drop mid-match, they come back as the same player.
 - **Voices:** Only the host plays audio. The browser loads clips from this site, and Android streams the same files from the GitHub Pages deployment. The browser reads lines aloud only for Kez and Ringmaster, whose lines lack recordings. If another hero's clip fails to load or play, the host can tap Replay to retry it.
-- The **classic Dota 2 streak announcer** plays on the host at reveal for the highest new streak milestone that round, from 2 through 10 consecutive correct answers. The three-answer cue plays Triple Kill followed by Killing Spree. Both editions bundle the clips locally. [Dota 2 Wiki recordings](https://dota2.fandom.com/wiki/Category:Sounds_vo_announcer_killing_spree)
+- The **classic Dota 2 streak announcer** plays on the host at reveal for the highest new streak milestone that round, from 2 through 10 consecutive correct answers. Three, four and five answers chain two lines: Triple Kill then Killing Spree, Ultra Kill then Dominating, and Rampage then Mega Kill. Both editions bundle the clips locally. [Dota 2 Wiki recordings](https://dota2.fandom.com/wiki/Category:Sounds_vo_announcer_killing_spree)
 - **Solo Practice** works without multiplayer networking. A locally served copy also plays its bundled voice clips without internet access.
 
 ## TURN relay proxy
