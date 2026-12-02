@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
+import com.example.data.dota.HeroMinimapIcons
 import com.example.data.local.ClientType
 import com.example.data.local.LocalPlayer
 import com.example.data.local.LocalRoomState
@@ -152,6 +153,17 @@ class LocalLanWebServer(
             when {
                 method == "GET" && (path == "/" || path == "/index.html") -> {
                     writeResponse(output, 200, "text/html; charset=utf-8", cachedHtml)
+                }
+
+                method == "GET" && path.startsWith(ICON_ROUTE) && path.endsWith(".png") -> {
+                    val heroId = path.removePrefix(ICON_ROUTE).removeSuffix(".png")
+                    val icon = HeroMinimapIcons.readBytes(context.assets, heroId)
+                    if (icon != null) {
+                        // Icons never change while the app runs; caching stops 450 ms polling re-downloads.
+                        writeResponse(output, 200, "image/png", icon, cacheControl = "public, max-age=86400")
+                    } else {
+                        writeResponse(output, 404, "text/plain; charset=utf-8", "Not found".toByteArray())
+                    }
                 }
 
                 method == "GET" && path == "/api/state" -> {
@@ -325,6 +337,20 @@ class LocalLanWebServer(
                     JSONObject().apply {
                         put("quote", resolved.quote)
                         put("choices", JSONArray(resolved.choices.map { it.name }))
+                        put("choiceIds", JSONArray(resolved.choices.map { it.id }))
+                        // Browser players load icons from this Host; null means "show initials".
+                        put(
+                            "choiceIcons",
+                            JSONArray(
+                                resolved.choices.map { hero ->
+                                    if (HeroMinimapIcons.hasIcon(context.assets, hero.id)) {
+                                        "$ICON_ROUTE${hero.id}.png"
+                                    } else {
+                                        JSONObject.NULL
+                                    }
+                                }
+                            )
+                        )
                         if (status == RoomStatus.REVEAL || status == RoomStatus.LEADERBOARD || status == RoomStatus.FINISHED) {
                             put("correctIndex", resolved.correctIndex)
                             put("correctHeroName", resolved.correctHero.name)
@@ -365,14 +391,15 @@ class LocalLanWebServer(
         output: BufferedOutputStream,
         code: Int,
         contentType: String,
-        body: ByteArray
+        body: ByteArray,
+        cacheControl: String = "no-store"
     ) {
         val statusText = if (code == 200) "OK" else "Not Found"
         val headers = buildString {
             append("HTTP/1.1 $code $statusText\r\n")
             append("Content-Type: $contentType\r\n")
             append("Content-Length: ${body.size}\r\n")
-            append("Cache-Control: no-store\r\n")
+            append("Cache-Control: $cacheControl\r\n")
             append("Connection: close\r\n\r\n")
         }
         output.write(headers.toByteArray(StandardCharsets.UTF_8))
@@ -407,5 +434,6 @@ class LocalLanWebServer(
 
     companion object {
         private const val TAG = "LocalLanWebServer"
+        private const val ICON_ROUTE = "/${HeroMinimapIcons.ASSET_DIR}/"
     }
 }

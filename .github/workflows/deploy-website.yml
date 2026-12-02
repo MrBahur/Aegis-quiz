@@ -43,6 +43,9 @@ jobs:
       - name: Verify every quiz quote has a valid hosted voice clip
         run: node website/scripts/verify-voice-audio.mjs
 
+      - name: Verify every hero has a valid local minimap icon
+        run: node website/scripts/verify-hero-icons.mjs
+
       - name: Write deploy-time config
         # TURN_CREDENTIALS_URL is a repository *variable* holding the turn-proxy
         # Worker URL (https://<worker>.workers.dev/ice). It is not secret: the
@@ -82,3 +85,6 @@ jobs:
 
       - name: Verify deployed voice clips (HTTP 200, audio/mpeg, same bytes)
         run: node website/scripts/verify-voice-audio.mjs --base-url "${{ steps.deployment.outputs.page_url }}"
+
+      - name: Verify deployed hero minimap icons (HTTP 200, image/png, same bytes)
+        run: node website/scripts/verify-hero-icons.mjs --base-url "${{ steps.deployment.outputs.page_url }}"

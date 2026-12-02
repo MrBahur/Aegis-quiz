@@ -28,6 +28,10 @@ Sub-module guides with domain-specific details:
    - After a catalog change, also run `python3 scripts/download-voice-audio.py` and `node website/scripts/verify-voice-audio.mjs`. The Pages deploy fails if any quote lacks a valid clip.
    - The web host must never send `correctIndex`, other players' picks, or score changes while `status == QUESTION`, and only the host tab plays voice audio.
 
+6. **Local Hero Minimap Icons:**
+   - Hero choices show the hero's Dota 2 Wiki minimap icon (a custom icon when the Wiki has one), never geometric shapes. Liquipedia (`LIQUIPEDIA_FILES` in the importer) is used only when the Wiki has no icon, currently for Ringmaster. Unknown heroes, and heroes without an icon, show initials.
+   - After a catalog change, run `python3 scripts/download-hero-icons.py` and `node website/scripts/verify-hero-icons.mjs --online`. The importer writes the website icons, `website/hero-icons.js` and the APK copies in `app/src/main/assets/hero-minimap-icons/`, and the Pages and APK workflows fail if they drift. See `scripts/README.md`.
+
 ---
 
 ## 2. Architecture & Ownership Map
@@ -39,6 +43,7 @@ Sub-module guides with domain-specific details:
 | Local Room Models | `app/src/main/java/com/example/data/local/LocalRoomModels.kt` | Pure Kotlin `RoomStatus`, `ClientType`, `LocalPlayer`, `LocalRoomState`, `DiscoveredLanRoom`, `RoomSessionConfig` |
 | Local Wi-Fi Stack | `app/src/main/java/com/example/web/` | `LocalLanWebServer` (Host HTTP server), `LocalLanClient` (Android HTTP client), `LanRoomDiscovery` (`NsdManager` mDNS) |
 | Browser Client | `app/src/main/assets/web/index.html` | Single-file HTML/CSS/JS web client served by `LocalLanWebServer` |
+| Hero Minimap Icons | `app/src/main/java/com/example/data/dota/HeroMinimapIcons.kt`, `ui/components/HeroMinimapIcon.kt` | Bundled `assets/hero-minimap-icons/<heroId>.png` index and the Compose icon badge with an initials fallback |
 | Hero Voice Audio | `app/src/main/java/com/example/audio/` | `DotaVoiceResolver` (hosted `quiz-voices.json` manifest resolver), `HostVoicePlayer` (`MediaPlayer` + `TextToSpeech` fallback) |
 | State Management | `app/src/main/java/com/example/viewmodel/` | `ArenaHubViewModel` (mDNS scanning), `LiveRoomViewModel` (authoritative Host engine + Client polling) |
 | Web Edition | `website/` | Static, server-less port: host browser runs the engine (`HostSession`), players join over WebRTC (PeerJS). `heroes.js` is generated from the Kotlin catalog via `node website/scripts/build-catalog.mjs` |

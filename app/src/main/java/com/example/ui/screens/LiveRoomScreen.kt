@@ -86,6 +86,7 @@ import com.example.data.local.LocalPlayer
 import com.example.data.local.RoomStatus
 import com.example.ui.components.ArenaBackdrop
 import com.example.ui.components.ArenaCountdownBar
+import com.example.ui.components.HeroMinimapIcon
 import com.example.ui.components.AttributeCrestBadge
 import com.example.ui.components.KahootAnswerTile
 import com.example.ui.components.KillstreakPill
@@ -752,6 +753,7 @@ private fun QuestionPhaseView(
                 question.choices.take(2).forEachIndexed { idx, hero ->
                     KahootAnswerTile(
                         index = idx,
+                        heroId = hero.id,
                         heroName = hero.name,
                         selected = lockedIn && me.lastAnswerIndex.toInt() == idx,
                         dimmed = lockedIn && me.lastAnswerIndex.toInt() != idx,
@@ -770,6 +772,7 @@ private fun QuestionPhaseView(
                     val idx = offset + 2
                     KahootAnswerTile(
                         index = idx,
+                        heroId = hero.id,
                         heroName = hero.name,
                         selected = lockedIn && me.lastAnswerIndex.toInt() == idx,
                         dimmed = lockedIn && me.lastAnswerIndex.toInt() != idx,
@@ -943,14 +946,30 @@ private fun RevealPhaseView(
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${style.shapeSymbol}  ${hero.name}" + if (isRight) "  ✓" else "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (isRight) Color(0xFF6EE7B7) else IvoryPrimary,
-                                fontWeight = if (isRight) FontWeight.Bold else FontWeight.Normal
-                            )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                HeroMinimapIcon(
+                                    heroId = hero.id,
+                                    heroName = hero.name,
+                                    badgeSize = 26.dp,
+                                    iconSize = 22.dp,
+                                    background = ObsidianBg
+                                )
+                                Text(
+                                    text = hero.name + if (isRight) "  ✓" else "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (isRight) Color(0xFF6EE7B7) else IvoryPrimary,
+                                    fontWeight = if (isRight) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Text(
                                 text = "$count",
                                 style = MaterialTheme.typography.labelLarge,

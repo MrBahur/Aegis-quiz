@@ -46,7 +46,6 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -160,20 +159,20 @@ fun AttributeCrestBadge(
 
 data class KahootTileStyle(
     val start: Color,
-    val end: Color,
-    val shapeSymbol: String
+    val end: Color
 )
 
 fun kahootTileStyle(index: Int): KahootTileStyle = when (index % 4) {
-    0 -> KahootTileStyle(TileCrimson, TileCrimsonDark, "▲")
-    1 -> KahootTileStyle(TileSapphire, TileSapphireDark, "◆")
-    2 -> KahootTileStyle(TileAmber, TileAmberDark, "●")
-    else -> KahootTileStyle(TileEmerald, TileEmeraldDark, "■")
+    0 -> KahootTileStyle(TileCrimson, TileCrimsonDark)
+    1 -> KahootTileStyle(TileSapphire, TileSapphireDark)
+    2 -> KahootTileStyle(TileAmber, TileAmberDark)
+    else -> KahootTileStyle(TileEmerald, TileEmeraldDark)
 }
 
 @Composable
 fun KahootAnswerTile(
     index: Int,
+    heroId: String?,
     heroName: String,
     selected: Boolean,
     dimmed: Boolean,
@@ -227,15 +226,11 @@ fun KahootAnswerTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Color.Black.copy(alpha = 0.28f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    TileShapeCanvas(index = index, modifier = Modifier.size(16.dp))
-                }
+                HeroMinimapIcon(
+                    heroId = heroId,
+                    heroName = heroName,
+                    modifier = Modifier.testTag("answer_tile_icon_$index")
+                )
                 if (isCorrectHighlight) {
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
@@ -254,44 +249,6 @@ fun KahootAnswerTile(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-        }
-    }
-}
-
-@Composable
-private fun TileShapeCanvas(index: Int, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        when (index % 4) {
-            0 -> { // Triangle
-                val path = Path().apply {
-                    moveTo(w / 2f, 0f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(path, Color.White)
-            }
-
-            1 -> { // Diamond
-                val path = Path().apply {
-                    moveTo(w / 2f, 0f)
-                    lineTo(w, h / 2f)
-                    lineTo(w / 2f, h)
-                    lineTo(0f, h / 2f)
-                    close()
-                }
-                drawPath(path, Color.White)
-            }
-
-            2 -> { // Circle
-                drawCircle(Color.White, radius = minOf(w, h) / 2f)
-            }
-
-            else -> { // Square
-                drawRect(Color.White)
-            }
         }
     }
 }
