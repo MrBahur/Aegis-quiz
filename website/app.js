@@ -1149,6 +1149,114 @@ function joinLink(code) {
   return `${location.origin}${location.pathname}?code=${encodeURIComponent(code)}`;
 }
 
+// ---- Join-link QR ----------------------------------------------------------
+// Encoder: assets/qr/qrcode.js (qrcode-generator, MIT). Dark modules on a light
+// tile with a 4-module quiet zone, which every phone camera reads reliably.
+const QR_QUIET = 4;
+const qrCache = new Map();
+
+function qrSvg(text, label) {
+  let svg = qrCache.get(text);
+  if (!svg) {
+    try {
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      const n = qr.getModuleCount();
+      let d = "";
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) d += `M${c + QR_QUIET} ${r + QR_QUIET}h1v1h-1z`;
+        }
+      }
+      const size = n + QR_QUIET * 2;
+      svg = `<svg class="qr-svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="__LABEL__"><rect class="qr-bg" width="${size}" height="${size}"/><path class="qr-fg" d="${d}"/></svg>`;
+    } catch (_) {
+      svg = ""; // encoder missing or text too long: the link and code are still shown
+    }
+    if (qrCache.size > 8) qrCache.clear();
+    qrCache.set(text, svg);
+  }
+  return svg.replace("__LABEL__", escapeHtml(label));
+}
+
+function qrTile(code) {
+  return qrSvg(joinLink(code), `QR code to join room ${code}`);
+}
+
+let qrOverlay = null;
+let qrReturnFocus = null;
+
+function qrOverlayCode() {
+  const s = ui.session;
+  const st = s && s.isHost && ui.screen === "room" ? s.snapshot() : null;
+  return st && st.status === "LOBBY" ? st.code : null;
+}
+
+function qrOverlayHtml(code) {
+  return `
+    <div class="qr-card cut-border" role="dialog" aria-modal="true" aria-labelledby="qr_title">
+      <div class="qr-card-inner">
+        <div class="label" id="qr_title">Scan to join</div>
+        <div class="qr-tile">${qrTile(code)}</div>
+        <div class="big-code" id="qr_overlay_code">${escapeHtml(code)}</div>
+        <button type="button" class="btn btn-secondary cut-border" id="close_qr_button">Close</button>
+      </div>
+    </div>`;
+}
+
+function openQrOverlay() {
+  const code = qrOverlayCode();
+  if (!code || qrOverlay) return;
+  qrReturnFocus = document.activeElement;
+  qrOverlay = document.createElement("div");
+  qrOverlay.className = "qr-overlay";
+  qrOverlay.id = "qr_overlay";
+  qrOverlay.dataset.code = code;
+  qrOverlay.innerHTML = qrOverlayHtml(code);
+  document.body.appendChild(qrOverlay);
+  document.body.classList.add("qr-open");
+  document.getElementById("close_qr_button").focus();
+}
+
+function closeQrOverlay() {
+  if (!qrOverlay) return;
+  qrOverlay.remove();
+  qrOverlay = null;
+  document.body.classList.remove("qr-open");
+  const back = document.getElementById("show_qr_button") || qrReturnFocus;
+  qrReturnFocus = null;
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+
+// Called after every render: follows a changed room code, closes when the lobby is gone.
+function syncQrOverlay() {
+  if (!qrOverlay) return;
+  const code = qrOverlayCode();
+  if (!code) closeQrOverlay();
+  else if (code !== qrOverlay.dataset.code) {
+    qrOverlay.dataset.code = code;
+    qrOverlay.innerHTML = qrOverlayHtml(code);
+    document.getElementById("close_qr_button").focus();
+  }
+}
+
+// Escape closes; Tab cycles inside the dialog (its only control is Close).
+document.addEventListener("keydown", (e) => {
+  if (!qrOverlay) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeQrOverlay();
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    document.getElementById("close_qr_button")?.focus();
+  }
+}, true);
+// The overlay lives outside #view, so it handles its own clicks (backdrop or Close).
+document.addEventListener("click", (e) => {
+  if (qrOverlay && (e.target === qrOverlay || e.target.closest("#close_qr_button"))) closeQrOverlay();
+});
+
 function setUrlCode(code) {
   const url = code ? `${location.pathname}?code=${encodeURIComponent(code)}` : location.pathname;
   history.replaceState(null, "", url);
@@ -1429,6 +1537,7 @@ function renderLobby(st, session) {
     reconnecting: ["Reconnecting…", ""]
   }[session.netStatus] || ["", ""];
   const link = joinLink(st.code);
+  const qr = qrTile(st.code);
   return `
     <section class="screen is-wide">
       ${topbar(`<span class="tag">Host</span>`, leaveButton(session), `<span class="net ${netCls}"><span class="status-dot"></span>${netLabel}</span>`)}
@@ -1441,8 +1550,10 @@ function renderLobby(st, session) {
             <div class="code-actions">
               <button type="button" class="link-btn go" data-action="copy-link" id="copy_link_button">Copy link</button>
               ${navigator.share ? `<span class="sep" aria-hidden="true">|</span><button type="button" class="link-btn go" data-action="share-link" id="share_link_button">Share</button>` : ""}
+              ${qr ? `<span class="sep narrow-only" aria-hidden="true">|</span><button type="button" class="link-btn go narrow-only" data-action="show-qr" id="show_qr_button" aria-haspopup="dialog">Show QR</button>` : ""}
             </div>
             <div class="join-url meta">${escapeHtml(link)}</div>
+            ${qr ? `<div class="lobby-qr" id="lobby_qr"><div class="qr-tile">${qr}</div><span class="label">Scan to join on your phone</span></div>` : ""}
           </div></div>
         </div>
         <div class="lobby-players">
@@ -1847,6 +1958,7 @@ function render(force = false) {
     ui.enterTimer = setTimeout(() => viewEl.classList.remove("enter"), 1600);
     window.scrollTo({ top: 0 });
   }
+  syncQrOverlay();
   tick();
 }
 
@@ -2177,6 +2289,7 @@ viewEl.addEventListener("click", (e) => {
       else toast(link);
       break;
     }
+    case "show-qr": openQrOverlay(); break;
     case "share-link": {
       const code = s.snapshot().code;
       navigator.share({ title: "Join my Aegis Quiz room", text: `Room code ${code}`, url: joinLink(code) }).catch(() => {});
