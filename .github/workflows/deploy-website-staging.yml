@@ -90,6 +90,9 @@ jobs:
           node-version: 22
 
       # The same checks as the production deploy (deploy-website.yml).
+      - name: Run web edition tests (peer data validation, safe rendering, CSP)
+        run: node --test website/tests/*.test.mjs
+
       - name: Verify hero catalog is in sync with the Android app
         run: |
           cp website/heroes.js "$RUNNER_TEMP/heroes.committed.js"
@@ -155,6 +158,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             .github/scripts/validate-staging-site.mjs
+            website/scripts/pin-csp.mjs
             turn-proxy/package.json
             turn-proxy/package-lock.json
 
@@ -193,6 +197,18 @@ jobs:
           fi
           node -e 'require("fs").writeFileSync(process.argv[1], "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "", peerPrefix: process.env.STAGING_PEER_PREFIX }) + ";\n")' "$RUNNER_TEMP/site/config.js"
           cat "$RUNNER_TEMP/site/config.js"
+
+      # Uses the trusted pin-csp.mjs on the artifact's index.html (data only).
+      # Refs from before the CSP was added have no policy to pin.
+      - name: Pin the Content Security Policy to the TURN proxy
+        env:
+          TURN_CREDENTIALS_URL: ${{ vars.TURN_CREDENTIALS_URL }}
+        run: |
+          if grep -q 'http-equiv="Content-Security-Policy"' "$RUNNER_TEMP/site/index.html"; then
+            node trusted/website/scripts/pin-csp.mjs --file "$RUNNER_TEMP/site/index.html"
+          else
+            echo "::warning::This ref's index.html has no Content Security Policy, so none was pinned."
+          fi
 
       - name: Deploy to Cloudflare Pages (preview)
         id: deploy
@@ -275,6 +291,12 @@ jobs:
         env:
           URL: ${{ needs.deploy.outputs.url }}
         run: node website/scripts/verify-hero-icons.mjs --base-url "$URL"
+
+      - name: Verify the deployed Content Security Policy
+        env:
+          URL: ${{ needs.deploy.outputs.url }}
+          TURN_CREDENTIALS_URL: ${{ vars.TURN_CREDENTIALS_URL }}
+        run: node website/scripts/pin-csp.mjs --base-url "$URL"
 
   # Credentialed: only the workflow ref and pinned tooling; the selected ref is
   # just a branch name here and is never checked out.

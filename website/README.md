@@ -12,6 +12,7 @@ A static, server-less version of Aegis Quiz that anyone can play from a URL. The
 | Hero voice playback (host only) | `app.js` → `VoicePlayer`, `resolveQuoteAudio` | `HostVoicePlayer`, `DotaVoiceResolver` |
 | Hero catalog | `heroes.js` (generated) | `DotaHeroCatalogPart1.kt` / `Part2.kt` |
 | Join-link QR (host lobby) | `app.js` → `qrSvg`, `assets/qr/` | none (web only) |
+| Host message validation (player side) | `peer-schema.js` | none (web only) |
 | Hero minimap icons | `hero-icons.js`, `assets/images/hero-minimap-icons/` (generated) | `HeroMinimapIcon`, `assets/hero-minimap-icons/` |
 | TURN credentials | `../turn-proxy` (Cloudflare Worker) | not needed on a LAN |
 
@@ -22,6 +23,8 @@ A static, server-less version of Aegis Quiz that anyone can play from a URL. The
 - **Room codes:** A room code maps to the PeerJS id `aegisquiz-v1-<CODE>`. Staging deploys set `peerPrefix` in `config.js` to `aegisquiz-staging-v1-`, so test rooms never collide with live ones on the shared broker. Join links look like `https://<site>/?code=K7M9P2`.
 - **Room lookup:** Once 6 characters are typed, the Join screen opens a short-lived connection and sends `{ type: "probe" }`. The host replies once with `probeInfo` (`status` `LOBBY` / `IN_PROGRESS`, `playerCount`, `maxPlayers`, `hostName`), then closes it. A probe never joins or appears in the roster, carries no question data, and the host answers at most 20 per 10 s. No reply within 5 s shows "Couldn't reach the room yet", not "Room not found".
 - **No answer leaks:** During `QUESTION` the host never sends `correctIndex`, other players' picks, or score changes. Points are applied at `REVEAL`.
+- **Players don't trust the host:** A host is just another browser, so `ClientSession` passes every host message through `peer-schema.js` before keeping it. Each snapshot is checked against a bounded schema: known statuses, integer ranges, at most 40 players and 20 rounds, exactly 4 choices, length-limited text, and the question fields each phase allows. Only a fresh copy of the known fields is kept, and answer fields sent during `QUESTION` are dropped. An invalid snapshot is ignored and the last valid one stays on screen. Three invalid snapshots in a row, or an invalid join reply, end the session with a plain message. Peer text is always rendered escaped. Control and bidi-override characters are removed from names on both sides, so one player's name can't make the room unreadable for everyone. If you change what the host sends, update `peer-schema.js` and `tests/`.
+- **Content Security Policy:** `index.html` sets a CSP in a `<meta>` tag. Scripts can run only from this site and the pinned PeerJS file, never inline. `connect-src` allows the PeerJS broker (`0.peerjs.com`), plus any `*.workers.dev` or localhost TURN proxy for local runs. The deploy workflows run `scripts/pin-csp.mjs`, which narrows that to the configured `TURN_CREDENTIALS_URL` origin. After deploying, they check the policy the live site serves. If you add an external script or service, add it to the policy, or the browser will block it.
 - **Rejoin:** Each player gets a token in `sessionStorage`. If they refresh or drop mid-match, they come back as the same player.
 - **Round flow:** Get ready (3 s) → question → reveal (the host taps **Show standings**) → scoreboard → next round. The scoreboard advances on its own after 5 s (3 s in Solo Practice) and shows "Next in Ns" on every screen. The host's **Next round** button skips the wait. The delay is `LEADERBOARD_MS` / `SOLO_LEADERBOARD_MS` in `app.js`, and a room can override it with `config.leaderboardMs` (`0` waits for the button).
 - **Voices:** Only the host plays audio. The browser loads clips from this site, and Android streams the same files from the GitHub Pages deployment. The browser reads lines aloud only for Kez and Ringmaster, whose lines lack recordings. If another hero's clip fails to load or play, the host can tap Replay to retry it.
@@ -81,6 +84,15 @@ cd website && python3 -m http.server 8000
 ```
 
 To try multiplayer on one machine, open the host in one tab and join from another tab or a private window.
+
+## Tests
+
+```bash
+node --test website/tests/*.test.mjs        # peer data validation, safe rendering, CSP
+node website/scripts/pin-csp.mjs --check   # the committed Content Security Policy
+```
+
+The tests need no install or network. `tests/harness.mjs` loads the real `app.js` into a Node `vm` with small browser stand-ins. The tests then run a `HostSession` and a `ClientSession` through a whole match, including a rematch and a rejoin. Every host message goes through the player's validation, and every screen is rendered with benign markup in the names. The **Website Checks** workflow runs these on pull requests, and both deploy workflows run them before publishing.
 
 ## Keep the catalog in sync
 

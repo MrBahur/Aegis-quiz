@@ -44,6 +44,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Run web edition tests (peer data validation, safe rendering, CSP)
+        run: node --test website/tests/*.test.mjs
+
       - name: Verify hero catalog is in sync with the Android app
         run: |
           cp website/heroes.js /tmp/heroes.committed.js
@@ -74,6 +81,13 @@ jobs:
           fi
           node -e 'require("fs").writeFileSync("website/config.js", "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "" }) + ";\n")'
 
+      - name: Pin the Content Security Policy to the TURN proxy
+        # index.html allows any *.workers.dev and localhost proxy for local runs.
+        # The deployed page allows only the configured one.
+        env:
+          TURN_CREDENTIALS_URL: ${{ vars.TURN_CREDENTIALS_URL }}
+        run: node website/scripts/pin-csp.mjs
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
@@ -103,3 +117,8 @@ jobs:
 
       - name: Verify deployed hero minimap icons (HTTP 200, image/png, same bytes)
         run: node website/scripts/verify-hero-icons.mjs --base-url "${{ steps.deployment.outputs.page_url }}"
+
+      - name: Verify the deployed Content Security Policy
+        env:
+          TURN_CREDENTIALS_URL: ${{ vars.TURN_CREDENTIALS_URL }}
+        run: node website/scripts/pin-csp.mjs --base-url "${{ steps.deployment.outputs.page_url }}"
