@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import worker, { isAllowedOrigin, turnServersOnly, ttlSeconds } from "../src/index.js";
 
 const PAGES = "https://mrbahur.github.io";
+const STAGING_PATTERN = "https://*.aegis-quiz-staging.pages.dev";
 const CF_RESPONSE = {
   iceServers: [
     { urls: ["stun:stun.cloudflare.com:3478", "stun:stun.cloudflare.com:53"] },
@@ -23,6 +24,7 @@ function makeEnv(overrides = {}) {
     TURN_KEY_ID: "test-key-id",
     TURN_KEY_API_TOKEN: "test-api-token",
     ALLOWED_ORIGINS: PAGES,
+    ALLOWED_ORIGIN_PATTERNS: STAGING_PATTERN,
     ALLOW_LOCALHOST: "true",
     CREDENTIAL_TTL_SECONDS: "10800",
     ...overrides
@@ -58,6 +60,37 @@ test("origin allowlist", () => {
   assert.equal(isAllowedOrigin("null", env), false);
   assert.equal(isAllowedOrigin(null, env), false);
   assert.equal(isAllowedOrigin("http://localhost:8000", makeEnv({ ALLOW_LOCALHOST: "false" })), false);
+});
+
+test("staging pattern allows one-label preview subdomains only", () => {
+  const env = makeEnv();
+  assert.equal(isAllowedOrigin("https://feat-new-ui.aegis-quiz-staging.pages.dev", env), true);
+  assert.equal(isAllowedOrigin("https://3f2a91bc.aegis-quiz-staging.pages.dev", env), true);
+  // The project root is not covered by the pattern (list it in ALLOWED_ORIGINS if needed).
+  assert.equal(isAllowedOrigin("https://aegis-quiz-staging.pages.dev", env), false);
+  assert.equal(isAllowedOrigin("https://a.b.aegis-quiz-staging.pages.dev", env), false);
+  assert.equal(isAllowedOrigin("http://feat.aegis-quiz-staging.pages.dev", env), false);
+  assert.equal(isAllowedOrigin("https://feat.aegis-quiz-staging.pages.dev:8443", env), false);
+  assert.equal(isAllowedOrigin("https://feat.aegis-quiz-staging.pages.dev.evil.example", env), false);
+  assert.equal(isAllowedOrigin("https://feat.evil-aegis-quiz-staging.pages.dev", env), false);
+  assert.equal(isAllowedOrigin("https://feat.aegis-quiz-stagingXpages.dev", env), false);
+  assert.equal(isAllowedOrigin("https://-bad.aegis-quiz-staging.pages.dev", env), false);
+});
+
+test("overly broad or malformed patterns are ignored", () => {
+  for (const pattern of ["https://*", "https://*.dev", "*", "https://*.*.pages.dev", "http://*.x.pages.dev", "https://a*.x.pages.dev"]) {
+    const env = makeEnv({ ALLOWED_ORIGIN_PATTERNS: pattern });
+    assert.equal(isAllowedOrigin("https://evil.example", env), false, pattern);
+    assert.equal(isAllowedOrigin("https://feat.x.pages.dev", env), false, pattern);
+    assert.equal(isAllowedOrigin("https://ab.x.pages.dev", env), false, pattern);
+  }
+});
+
+test("staging preview origin gets CORS headers", async () => {
+  const origin = "https://feat-new-ui.aegis-quiz-staging.pages.dev";
+  const res = await worker.fetch(req(origin, "/ice", "OPTIONS"), makeEnv());
+  assert.equal(res.status, 204);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), origin);
 });
 
 test("rejects disallowed or missing origins without calling Cloudflare", async () => {

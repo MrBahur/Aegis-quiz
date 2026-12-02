@@ -1,0 +1,224 @@
+name: Deploy Website (staging)
+
+# Manually deploys the web edition (/website) from any branch, tag or commit to
+# a Cloudflare Pages *preview* (https://<branch>.<project>.pages.dev), so it can
+# be tested on real phones. It never touches GitHub Pages: production
+# (https://mrbahur.github.io/Aegis-quiz/) and the voice clips the Android app
+# streams from it are only published by deploy-website.yml from main.
+#
+# Run it from Actions → "Deploy Website (staging)" → Run workflow, and enter the
+# branch to deploy. Tick "teardown" to delete that branch's staging deployments.
+#
+# Required repository secrets (shared with deploy-turn-proxy.yml):
+#   CLOUDFLARE_API_TOKEN   needs Account → Cloudflare Pages → Edit
+#   CLOUDFLARE_ACCOUNT_ID  Cloudflare account id
+# Optional repository variables:
+#   STAGING_PAGES_PROJECT  Cloudflare Pages project name (default aegis-quiz-staging)
+#   TURN_CREDENTIALS_URL   same turn-proxy URL as production
+# One-time setup (create the Pages project): see "Staging deploys" in website/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch, tag or commit SHA to deploy (e.g. feat/new-lobby)"
+        required: true
+        type: string
+      teardown:
+        description: "Delete this ref's staging deployments instead of deploying"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-staging-${{ inputs.ref }}
+  cancel-in-progress: false
+
+env:
+  PAGES_PROJECT: ${{ vars.STAGING_PAGES_PROJECT || 'aegis-quiz-staging' }}
+  # Staging rooms use their own PeerJS ids on the shared public broker, so a
+  # test room can never collide with a live one. Production keeps the default.
+  STAGING_PEER_PREFIX: aegisquiz-staging-v1-
+
+jobs:
+  deploy:
+    if: ${{ !inputs.teardown }}
+    runs-on: ubuntu-latest
+    environment:
+      name: website-staging
+      url: ${{ steps.deploy.outputs.alias_url || steps.deploy.outputs.url }}
+    steps:
+      - name: Validate inputs
+        id: ref
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' || printf '%s' "$REF" | grep -q '\.\.'; then
+            echo "::error::'$REF' is not a valid branch, tag or commit SHA."
+            exit 1
+          fi
+          branch="${REF#refs/heads/}"
+          branch="${branch#refs/tags/}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout ${{ inputs.ref }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The same checks as the production deploy (deploy-website.yml).
+      - name: Verify hero catalog is in sync with the Android app
+        run: |
+          cp website/heroes.js "$RUNNER_TEMP/heroes.committed.js"
+          node website/scripts/build-catalog.mjs
+          diff -q "$RUNNER_TEMP/heroes.committed.js" website/heroes.js || {
+            echo "::error::website/heroes.js is stale. Run: node website/scripts/build-catalog.mjs"
+            exit 1
+          }
+
+      - name: Verify every quiz quote has a valid hosted voice clip
+        run: node website/scripts/verify-voice-audio.mjs
+
+      - name: Verify every hero has a valid local minimap icon
+        run: node website/scripts/verify-hero-icons.mjs
+
+      - name: Write deploy-time config
+        # Same TURN proxy URL as production. The proxy allows the staging origin
+        # through ALLOWED_ORIGIN_PATTERNS in turn-proxy/wrangler.toml.
+        env:
+          TURN_CREDENTIALS_URL: ${{ vars.TURN_CREDENTIALS_URL }}
+        run: |
+          if [ -z "$TURN_CREDENTIALS_URL" ]; then
+            echo "::warning::TURN_CREDENTIALS_URL variable is not set. Staging is STUN-only."
+          elif ! echo "$TURN_CREDENTIALS_URL" | grep -Eq '^https://[^?]+$'; then
+            echo "::error::TURN_CREDENTIALS_URL must be the turn-proxy Worker URL (https, no query string), never a URL with an API key."
+            exit 1
+          fi
+          node -e 'require("fs").writeFileSync("website/config.js", "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "", peerPrefix: process.env.STAGING_PEER_PREFIX }) + ";\n")'
+          cat website/config.js
+
+      - name: Install wrangler (version pinned by turn-proxy/package-lock.json)
+        working-directory: turn-proxy
+        run: npm ci
+
+      - name: Deploy to Cloudflare Pages (preview)
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH: ${{ steps.ref.outputs.branch }}
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
+            exit 1
+          fi
+          turn-proxy/node_modules/.bin/wrangler pages deploy website \
+            --project-name "$PAGES_PROJECT" \
+            --branch "$BRANCH" \
+            --commit-hash "$(git rev-parse HEAD)" \
+            --commit-dirty=true
+          # shellcheck disable=SC2016 # the single-quoted script is JavaScript
+          node -e '
+            const lines = require("fs").readFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH, "utf8").split("\n").filter(Boolean);
+            const out = lines.map((l) => JSON.parse(l)).reverse().find((e) => e.type === "pages-deploy-detailed" || e.type === "pages-deploy");
+            if (!out || !out.url) { console.error("::error::wrangler did not report a deployment URL"); process.exit(1); }
+            if (out.environment === "production") {
+              // Still Cloudflare, never GitHub Pages, but the TURN proxy only allows preview subdomains.
+              console.log(`::warning::"${process.env.BRANCH}" is the production branch of the ${process.env.PAGES_PROJECT} Cloudflare Pages project, so it has no branch URL and the TURN proxy will not allow it. See "Staging deploys" in website/README.md.`);
+            }
+            const lines2 = [`url=${out.url}`, `alias_url=${out.alias || ""}`];
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, lines2.join("\n") + "\n");
+          '
+
+      - name: Verify deployed voice clips (HTTP 200, audio/mpeg, same bytes)
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: node website/scripts/verify-voice-audio.mjs --base-url "$URL"
+
+      - name: Verify deployed hero minimap icons (HTTP 200, image/png, same bytes)
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: node website/scripts/verify-hero-icons.mjs --base-url "$URL"
+
+      - name: Summary
+        env:
+          REF: ${{ inputs.ref }}
+          URL: ${{ steps.deploy.outputs.url }}
+          ALIAS_URL: ${{ steps.deploy.outputs.alias_url }}
+        run: |
+          {
+            echo "### Staging deploy of \`$REF\` ($(git rev-parse --short HEAD))"
+            echo ""
+            if [ -n "$ALIAS_URL" ]; then
+              echo "- **Branch URL (stays the same for this branch):** $ALIAS_URL"
+            fi
+            echo "- **This deployment:** $URL"
+            echo "- PeerJS prefix: \`$STAGING_PEER_PREFIX\` (rooms never collide with production)"
+            echo ""
+            echo "Production (GitHub Pages) was not touched. Tear down with this workflow and **teardown** ticked."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  teardown:
+    if: ${{ inputs.teardown }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate inputs
+        id: ref
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' || printf '%s' "$REF" | grep -q '\.\.'; then
+            echo "::error::'$REF' is not a valid branch, tag or commit SHA."
+            exit 1
+          fi
+          branch="${REF#refs/heads/}"
+          branch="${branch#refs/tags/}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      # Checks out the branch the workflow runs from, only to get the pinned wrangler.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install wrangler (version pinned by turn-proxy/package-lock.json)
+        working-directory: turn-proxy
+        run: npm ci
+
+      - name: Delete this branch's preview deployments
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BRANCH: ${{ steps.ref.outputs.branch }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
+            exit 1
+          fi
+          wrangler=turn-proxy/node_modules/.bin/wrangler
+          deleted=0
+          # The list API returns one page of recent deployments, so repeat until
+          # no preview deployment of this branch is left (bounded, just in case).
+          for _ in $(seq 1 20); do
+            ids=$("$wrangler" pages deployment list --project-name "$PAGES_PROJECT" --environment preview --json \
+              | node -e '
+                  let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
+                    const rows = JSON.parse(s.slice(s.indexOf("[")));
+                    for (const r of rows) if (r.Branch === process.env.BRANCH) console.log(r.Id);
+                  });')
+            [ -z "$ids" ] && break
+            for id in $ids; do
+              "$wrangler" pages deployment delete "$id" --project-name "$PAGES_PROJECT" --force
+              deleted=$((deleted + 1))
+            done
+          done
+          echo "Deleted $deleted staging deployment(s) of '$BRANCH' from $PAGES_PROJECT."
+          echo "### Staging teardown of \`$BRANCH\`: deleted $deleted deployment(s)" >> "$GITHUB_STEP_SUMMARY"
