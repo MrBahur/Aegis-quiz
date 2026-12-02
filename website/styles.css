@@ -285,6 +285,12 @@ body[data-scene="final"] { background-color: #0C0B08; background-image: radial-g
 .player-chip.off { opacity: .5; }
 .player-chip.off .dot { background: var(--text-mute); }
 .player-chip.me { background: var(--radiant-deep); border-color: var(--radiant-line); }
+.player-chip .chip-kick {
+  flex: none; width: 44px; height: 44px; margin: -12px -8px -12px 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; color: var(--text-mute); font: inherit; font-size: 16px; cursor: pointer;
+}
+.player-chip .chip-kick:hover, .player-chip .chip-kick:focus-visible { color: var(--dire); }
 .player-chip .tag { padding: 2px 6px; font-size: 11px; }
 .player-flow { display: flex; flex-wrap: wrap; gap: 6px; }
 .player-flow .player-chip { padding: 7px 10px; font-size: 14px; }
@@ -315,6 +321,27 @@ body[data-scene="final"] { background-color: #0C0B08; background-image: radial-g
 .solo-link:hover { color: var(--text); border-color: var(--line-hi); }
 .attribution { font-size: 11px; color: var(--text-mute); line-height: 1.5; padding-top: 6px; }
 .attribution a { color: var(--text-dim); }
+
+/* ---------- Join-link QR (lobby panel + phone overlay) ---------- */
+/* The only fixed colours: a QR needs dark modules on a light tile to scan on every phone camera. */
+:root { --qr-light: #fff; --qr-dark: #0b0f14; }
+.qr-tile { --c: var(--chamfer-sm); padding: 10px; background: var(--qr-light); clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c)); line-height: 0; }
+.qr-svg { display: block; width: 100%; height: auto; }
+.qr-bg { fill: var(--qr-light); }
+.qr-fg { fill: var(--qr-dark); }
+.lobby-qr { display: none; }
+.qr-overlay {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--bg-0) 90%, transparent);
+  overflow-y: auto;
+}
+body.qr-open { overflow: hidden; }
+.qr-card { --c: var(--chamfer-lg); --fill: var(--panel); width: min(100%, 360px); }
+.qr-card-inner { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 20px 20px; text-align: center; }
+.qr-card .label { letter-spacing: .3em; }
+.qr-card .qr-tile { width: min(100%, 280px); }
+.qr-card .big-code { font-size: clamp(44px, 15vw, 64px); }
+.qr-card .btn { width: 100%; }
 
 /* ---------- Lobby (M3 / D1) ---------- */
 .code-panel { --c: var(--chamfer-lg); --fill: linear-gradient(180deg, #18212D, #10161E); }
@@ -576,6 +603,9 @@ body[data-scene="home"] .footer { display: none; }
   .is-wide .result-points { font-size: 140px; }
 
   .is-wide .lobby-brand { display: block; }
+  .is-wide .lobby-qr { display: flex; align-items: center; gap: 18px; padding-top: 18px; }
+  .is-wide .lobby-qr .qr-tile { flex: none; width: 164px; }
+  .is-wide .lobby-qr .label { font-size: 15px; letter-spacing: .2em; max-width: 220px; text-align: left; line-height: 1.4; }
   .is-wide .wide-only { display: inline; }
   .is-wide .narrow-only { display: none; }
   .is-wide .lobby-layout { grid-template-columns: 480px 1fr; grid-template-rows: auto 1fr auto; column-gap: 40px; grid-template-areas: "code players" "spacer players" "start players"; }
@@ -678,3 +708,4 @@ body[data-scene="home"] .footer { display: none; }
   .tile-name { font-size: 18px; }
   .board-head, .board-row { grid-template-columns: 24px 1fr 44px 62px; gap: 8px; }
 }
+.qr-missing { text-align: left; max-width: 360px; }

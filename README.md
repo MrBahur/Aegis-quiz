@@ -11,7 +11,7 @@
 - **Auto-Discovery on Android:** Nearby Android phones on the same Wi-Fi automatically see hosted rooms under **Nearby Wi-Fi Rooms** via DNS-SD/mDNS (`NsdManager`) for 1-tap joining.
 - **Complete Hero Vault:** All **126 Dota 2 heroes** and **378 authentic hero lines** across Strength, Agility, Intelligence, and Universal pools (no Dota Plus chat wheel lines).
 - **Automatic Host Hero Voice Playback:** As soon as a question appears on the Host screen, the Host phone automatically plays the hero's real Dota 2 voice clip (pre-fetched during the countdown), with **Replay** and **Mute/Unmute** controls and an offline spoken fallback.
-- **Kahoot-Style Scoring & Killstreaks:** Speed-based points (500–1,000 pts per correct answer), streak bonuses, and classic Dota killstreak callouts (*Killing Spree*, *Dominating*, *Mega Kill*, *Unstoppable*, *Wicked Sick*, *Monster Kill*, *Godlike*, *Beyond Godlike*).
+- **Kahoot-Style Scoring & Killstreaks:** Speed-based points (500–1,000 pts per correct answer), streak bonuses, and classic Dota killstreak callouts (*Triple Kill → Killing Spree*, *Ultra Kill → Dominating*, *Rampage → Mega Kill*, *Unstoppable*, *Wicked Sick*, *Monster Kill*, *Godlike*, *Beyond Godlike*).
 
 ---
 

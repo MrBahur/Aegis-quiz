@@ -112,8 +112,15 @@ async function peerOptions() {
 }
 const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;
+// Scoreboard auto-advance delay. Solo is shorter: its scoreboard has one row, and
+// the reveal screen before it already waits for a click. A room can override this
+// with config.leaderboardMs (0 = wait for the host's Next round click).
+const LEADERBOARD_MS = 5000;
+const SOLO_LEADERBOARD_MS = 3000;
 const MAX_PLAYERS = 40;
 const STALE_PLAYER_MS = 12000;
+const PROBE_LIMIT = 20;         // room probes the host answers per window
+const PROBE_WINDOW_MS = 10000;
 const ATTRS = ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"];
 const ATTR_LABEL = { STRENGTH: "Strength", AGILITY: "Agility", INTELLIGENCE: "Intelligence", UNIVERSAL: "Universal" };
 const POOL_LABEL = { ALL: "All Heroes", ...ATTR_LABEL };
@@ -247,7 +254,7 @@ const Scoring = {
 // These heroes have no recorded lines in the quiz voice catalog.
 const SPOKEN_FALLBACK_HEROES = new Set(["kez", "ringmaster"]);
 const KILLSTREAK_CLIPS = [
-  "double_kill", "triple_kill_killing_spree", "dominating", "mega_kill",
+  "double_kill", "triple_kill_killing_spree", "ultra_kill_dominating", "rampage_mega_kill",
   "unstoppable", "wicked_sick", "monster_kill", "godlike", "beyond_godlike"
 ];
 let voiceManifest;
@@ -526,9 +533,32 @@ class HostSession {
       case "leave":
         this.onDrop(conn, true);
         break;
+      case "probe":
+        this.handleProbe(conn);
+        break;
       default:
         break; // "ping" and unknown messages only refresh lastSeen
     }
+  }
+
+  // Join-screen lookup: reports whether the room is open, without joining. The
+  // reply carries lobby facts only (never question or answer data), and each
+  // connection gets one answer before the host closes it.
+  handleProbe(conn) {
+    if (conn.__uid || conn.__probed) return;
+    conn.__probed = true;
+    const now = Date.now();
+    if (!this.probeWindow || now - this.probeWindow.start > PROBE_WINDOW_MS) this.probeWindow = { start: now, count: 0 };
+    if (++this.probeWindow.count <= PROBE_LIMIT) {
+      this.send(conn, {
+        type: "probeInfo",
+        status: this.room.status === "LOBBY" ? "LOBBY" : "IN_PROGRESS",
+        playerCount: this.players.length,
+        maxPlayers: MAX_PLAYERS,
+        hostName: this.room.hostName
+      });
+    }
+    setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
   }
 
   handleJoin(conn, msg) {
@@ -566,6 +596,21 @@ class HostSession {
     this.changed();
   }
 
+  kick(uid) {
+    if (this.closed || this.room.status !== "LOBBY" || uid === this.myId) return;
+    if (!this.players.some((p) => p.uid === uid)) return;
+    this.players = this.players.filter((p) => p.uid !== uid);
+    for (const [token, tokenUid] of this.tokens) if (tokenUid === uid) this.tokens.delete(token);
+    const conn = this.conns.get(uid);
+    this.conns.delete(uid);
+    if (conn) {
+      conn.__uid = null;
+      this.send(conn, { type: "error", error: "The host removed you from the room." });
+      setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
+    }
+    this.changed();
+  }
+
   onDrop(conn, explicitLeave = false) {
     const uid = conn.__uid;
     if (!uid || this.conns.get(uid) !== conn) return;
@@ -597,12 +642,17 @@ class HostSession {
     }
     if (dirty) this.checkAllAnswered();
     // Periodic broadcast keeps everyone's countdown in sync even if a message was missed.
-    if (dirty || this.room.status === "GET_READY" || this.room.status === "QUESTION") this.broadcast();
+    if (dirty || ["GET_READY", "QUESTION", "LEADERBOARD"].includes(this.room.status)) this.broadcast();
     if (dirty) this.emit();
   }
 
   currentQuestion() {
     return this.room.questions[this.room.currentQuestionIndex] || null;
+  }
+
+  leaderboardMs() {
+    const ms = this.config.leaderboardMs;
+    return ms != null ? Math.max(0, Number(ms) || 0) : this.solo ? SOLO_LEADERBOARD_MS : LEADERBOARD_MS;
   }
 
   remainingMs() {
@@ -628,6 +678,13 @@ class HostSession {
     } else if (status === "REVEAL") {
       this.phaseEndsAt = 0;
       this.voice.playKillstreak(this.applyRoundResults());
+    } else if (status === "LEADERBOARD" && this.leaderboardMs() > 0) {
+      const ms = this.leaderboardMs();
+      this.phaseEndsAt = Date.now() + ms;
+      this.voice.stop();
+      // No user gesture here: the next clip relies on the media element unlocked by an
+      // earlier click. If the browser still refuses, play() reports BLOCKED (tap to play).
+      this.timer = setTimeout(() => this.next({ auto: true }), ms);
     } else {
       this.phaseEndsAt = 0;
       this.voice.stop();
@@ -643,7 +700,10 @@ class HostSession {
     let highestMilestone = 0;
     for (const p of this.players) {
       const r = p.pending;
+      // Computed before the streak is reset: a wrong or missing answer ends a streak of 2+.
+      p.lastStreakBroken = p.streak >= 2 && !(r && r.round === cur && r.correct);
       if (r && r.round === cur) {
+        p.lastAnswerMs = r.answerMs;
         p.score += r.points;
         p.streak = r.newStreak;
         p.bestStreak = Math.max(p.bestStreak, r.newStreak);
@@ -655,6 +715,7 @@ class HostSession {
         }
       } else {
         p.streak = 0;
+        p.lastAnswerMs = -1;
         p.lastAnswerCorrect = false;
         p.lastRoundPoints = 0;
         p.lastAnswerIndex = -1;
@@ -677,7 +738,8 @@ class HostSession {
     const correct = answerIndex === q.correctIndex;
     const newStreak = correct ? p.streak + 1 : 0;
     const points = Scoring.computeRoundPoints(correct, this.remainingMs(), room.timeLimitSec * 1000, newStreak);
-    p.pending = { round: roundIndex, correct, points, newStreak };
+    const answerMs = Math.max(0, room.timeLimitSec * 1000 - this.remainingMs());
+    p.pending = { round: roundIndex, correct, points, newStreak, answerMs };
     p.lastRoundIndex = roundIndex;
     p.lastAnswerIndex = answerIndex;
     this.checkAllAnswered();
@@ -715,9 +777,9 @@ class HostSession {
     this.setPhase(isLast ? "FINISHED" : "LEADERBOARD");
   }
 
-  next() {
+  next({ auto = false } = {}) {
     if (this.room.status !== "LEADERBOARD") return;
-    this.voice.unlock();
+    if (!auto) this.voice.unlock();
     this.setPhase("GET_READY", this.room.currentQuestionIndex + 1);
   }
 
@@ -761,7 +823,9 @@ class HostSession {
           lastAnswerIndex,
           lastAnswerCorrect: p.lastAnswerCorrect,
           lastRoundPoints: p.lastRoundPoints,
-          connected: p.connected
+          connected: p.connected,
+          // Only once answers are shown: nothing here may hint at the answer during QUESTION.
+          ...(showAnswer ? { lastAnswerMs: p.lastAnswerMs ?? -1, lastStreakBroken: !!p.lastStreakBroken } : {})
         };
       });
 
@@ -1030,6 +1094,52 @@ class ClientSession {
 }
 
 // ---------------------------------------------------------------------------
+// Room probe — asks a host whether a code is live before the player joins
+// ---------------------------------------------------------------------------
+
+const PROBE_SLOW_MS = 5000;  // after this, say "couldn't reach the room yet"
+const PROBE_GIVE_UP_MS = JOIN_TIMEOUT_MS;
+
+// Opens a throwaway peer, sends { type: "probe" } and reports through onResult:
+// { kind: "found", info }, { kind: "missing" }, { kind: "slow" } (still trying)
+// or { kind: "unreachable" }. Returns a cancel function. Never joins the room.
+function probeRoom(code, onResult) {
+  let done = false;
+  let peer = null;
+  let slowTimer = null;
+  let giveUpTimer = null;
+  const finish = (result) => {
+    if (done) return;
+    done = true;
+    clearTimeout(slowTimer);
+    clearTimeout(giveUpTimer);
+    if (peer) { try { peer.destroy(); } catch (_) { /* ignore */ } }
+    if (result) onResult(result);
+  };
+  (async () => {
+    if (typeof Peer === "undefined") return finish(null);
+    const options = await peerOptions();
+    if (done) return;
+    slowTimer = setTimeout(() => { if (!done) onResult({ kind: "slow" }); }, PROBE_SLOW_MS);
+    giveUpTimer = setTimeout(() => finish({ kind: "unreachable" }), PROBE_GIVE_UP_MS);
+    peer = new Peer(options);
+    peer.on("open", () => {
+      if (done) return;
+      const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+      conn.on("open", () => { if (!done) conn.send({ type: "probe" }); });
+      conn.on("data", (msg) => {
+        if (msg && typeof msg === "object" && msg.type === "probeInfo") finish({ kind: "found", info: msg });
+      });
+      conn.on("iceStateChanged", (state) => { if (state === "failed") finish({ kind: "unreachable" }); });
+      // A close before any reply means the host declined to answer (rate limit).
+      conn.on("close", () => finish({ kind: "unreachable" }));
+    });
+    peer.on("error", (err) => finish({ kind: err.type === "peer-unavailable" ? "missing" : "unreachable" }));
+  })();
+  return () => finish(null);
+}
+
+// ---------------------------------------------------------------------------
 // UI — "Battle HUD" theme (see styles.css). Rendering only: every game action
 // below calls the same HostSession / ClientSession methods as before.
 // ---------------------------------------------------------------------------
@@ -1075,6 +1185,122 @@ function toast(text) {
 function joinLink(code) {
   return `${location.origin}${location.pathname}?code=${encodeURIComponent(code)}`;
 }
+
+// ---- Join-link QR ----------------------------------------------------------
+// Encoder: assets/qr/qr-encoder.js (qrcode-generator, MIT). Dark modules on a light
+// tile with a 4-module quiet zone, which every phone camera reads reliably.
+const QR_QUIET = 4;
+const qrCache = new Map();
+let qrWarned = false;
+const QR_UNAVAILABLE = "Couldn't draw the QR code (is assets/qr/qr-encoder.js blocked?). Use the code or the join link instead.";
+
+function qrSvg(text, label) {
+  let svg = qrCache.get(text);
+  if (!svg) {
+    try {
+      const qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      const n = qr.getModuleCount();
+      let d = "";
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) d += `M${c + QR_QUIET} ${r + QR_QUIET}h1v1h-1z`;
+        }
+      }
+      const size = n + QR_QUIET * 2;
+      svg = `<svg class="qr-svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="__LABEL__"><rect class="qr-bg" width="${size}" height="${size}"/><path class="qr-fg" d="${d}"/></svg>`;
+    } catch (err) {
+      // Encoder blocked/not loaded (e.g. a content blocker) or text too long. The UI says so
+      // instead of silently dropping the QR; the code and link stay usable.
+      svg = "";
+      if (!qrWarned) {
+        qrWarned = true;
+        console.warn("Join QR unavailable:", err && err.message ? err.message : err);
+      }
+    }
+    if (qrCache.size > 8) qrCache.clear();
+    qrCache.set(text, svg);
+  }
+  return svg.replace("__LABEL__", escapeHtml(label));
+}
+
+function qrTile(code) {
+  return qrSvg(joinLink(code), `QR code to join room ${code}`);
+}
+
+let qrOverlay = null;
+let qrReturnFocus = null;
+
+function qrOverlayCode() {
+  const s = ui.session;
+  const st = s && s.isHost && ui.screen === "room" ? s.snapshot() : null;
+  return st && st.status === "LOBBY" ? st.code : null;
+}
+
+function qrOverlayHtml(code) {
+  return `
+    <div class="qr-card cut-border" role="dialog" aria-modal="true" aria-labelledby="qr_title">
+      <div class="qr-card-inner">
+        <div class="label" id="qr_title">Scan to join</div>
+        ${qrTile(code) ? `<div class="qr-tile">${qrTile(code)}</div>` : `<p class="body-copy qr-missing">${QR_UNAVAILABLE}</p>`}
+        <div class="big-code" id="qr_overlay_code">${escapeHtml(code)}</div>
+        <button type="button" class="btn btn-secondary cut-border" id="close_qr_button">Close</button>
+      </div>
+    </div>`;
+}
+
+function openQrOverlay() {
+  const code = qrOverlayCode();
+  if (!code || qrOverlay) return;
+  qrReturnFocus = document.activeElement;
+  qrOverlay = document.createElement("div");
+  qrOverlay.className = "qr-overlay";
+  qrOverlay.id = "qr_overlay";
+  qrOverlay.dataset.code = code;
+  qrOverlay.innerHTML = qrOverlayHtml(code);
+  document.body.appendChild(qrOverlay);
+  document.body.classList.add("qr-open");
+  document.getElementById("close_qr_button").focus();
+}
+
+function closeQrOverlay() {
+  if (!qrOverlay) return;
+  qrOverlay.remove();
+  qrOverlay = null;
+  document.body.classList.remove("qr-open");
+  const back = document.getElementById("show_qr_button") || qrReturnFocus;
+  qrReturnFocus = null;
+  if (back && back.focus) back.focus({ preventScroll: true });
+}
+
+// Called after every render: follows a changed room code, closes when the lobby is gone.
+function syncQrOverlay() {
+  if (!qrOverlay) return;
+  const code = qrOverlayCode();
+  if (!code) closeQrOverlay();
+  else if (code !== qrOverlay.dataset.code) {
+    qrOverlay.dataset.code = code;
+    qrOverlay.innerHTML = qrOverlayHtml(code);
+    document.getElementById("close_qr_button").focus();
+  }
+}
+
+// Escape closes; Tab cycles inside the dialog (its only control is Close).
+document.addEventListener("keydown", (e) => {
+  if (!qrOverlay) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeQrOverlay();
+  } else if (e.key === "Tab") {
+    e.preventDefault();
+    document.getElementById("close_qr_button")?.focus();
+  }
+}, true);
+// The overlay lives outside #view, so it handles its own clicks (backdrop or Close).
+document.addEventListener("click", (e) => {
+  if (qrOverlay && (e.target === qrOverlay || e.target.closest("#close_qr_button"))) closeQrOverlay();
+});
 
 function setUrlCode(code) {
   const url = code ? `${location.pathname}?code=${encodeURIComponent(code)}` : location.pathname;
@@ -1212,7 +1438,7 @@ function renderJoin() {
           <input type="text" id="codeInput" data-field="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escapeHtml(code)}" aria-describedby="codeStatus" />
           <div class="code-boxes" id="codeBoxes" aria-hidden="true">${codeBoxes(code)}</div>
         </div>
-        ${ui.error ? statusLine("codeStatus", ui.error, "bad") : statusLine("codeStatus", CODE_HINT)}
+        <div aria-live="polite">${codeStatusLine()}</div>
       </div>
       ${nameField("e.g. Kotl_main")}
       <div class="spacer"></div>
@@ -1316,13 +1542,16 @@ function freshPlayers(players) {
   return fresh;
 }
 
-function playerChip(p, session, fresh) {
+function playerChip(p, session, fresh, n) {
   const cls = [
     p.uid === session.myId ? "me" : "",
     p.connected === false ? "off" : "",
     fresh.has(p.uid) ? "is-new" : ""
   ].join(" ");
-  return `<div class="player-chip ${cls}"><span class="dot"></span><span class="name">${escapeHtml(p.displayName)}</span>${hostTag(p)}</div>`;
+  const kick = session.isHost && !session.solo && p.uid !== session.myId
+    ? `<button type="button" class="chip-kick" data-action="kick" data-uid="${escapeHtml(p.uid)}" id="kick_player_${n}" aria-label="Remove ${escapeHtml(p.displayName)}">✕</button>`
+    : "";
+  return `<div class="player-chip ${cls}"><span class="dot"></span><span class="name">${escapeHtml(p.displayName)}</span>${hostTag(p)}${kick}</div>`;
 }
 
 function footRow(text, session) {
@@ -1332,7 +1561,7 @@ function footRow(text, session) {
 function renderLobby(st, session) {
   const players = st.players || [];
   const fresh = freshPlayers(players);
-  const chips = players.map((p) => playerChip(p, session, fresh)).join("");
+  const chips = players.map((p, i) => playerChip(p, session, fresh, i)).join("");
 
   if (!session.isHost) {
     const me = myPlayer(st, session);
@@ -1356,6 +1585,7 @@ function renderLobby(st, session) {
     reconnecting: ["Reconnecting…", ""]
   }[session.netStatus] || ["", ""];
   const link = joinLink(st.code);
+  const qr = qrTile(st.code);
   return `
     <section class="screen is-wide">
       ${topbar(`<span class="tag">Host</span>`, leaveButton(session), `<span class="net ${netCls}"><span class="status-dot"></span>${netLabel}</span>`)}
@@ -1368,8 +1598,10 @@ function renderLobby(st, session) {
             <div class="code-actions">
               <button type="button" class="link-btn go" data-action="copy-link" id="copy_link_button">Copy link</button>
               ${navigator.share ? `<span class="sep" aria-hidden="true">|</span><button type="button" class="link-btn go" data-action="share-link" id="share_link_button">Share</button>` : ""}
+              <span class="sep narrow-only" aria-hidden="true">|</span><button type="button" class="link-btn go narrow-only" data-action="show-qr" id="show_qr_button" aria-haspopup="dialog">Show QR</button>
             </div>
             <div class="join-url meta">${escapeHtml(link)}</div>
+            <div class="lobby-qr" id="lobby_qr">${qr ? `<div class="qr-tile">${qr}</div><span class="label">Scan to join on your phone</span>` : `<span class="meta qr-missing">${QR_UNAVAILABLE}</span>`}</div>
           </div></div>
         </div>
         <div class="lobby-players">
@@ -1534,7 +1766,7 @@ function renderReveal(st, session) {
           <div class="result-points" data-countup="${points}">+${points.toLocaleString()}</div>
           <div class="breakdown">
             <div style="--i:0"><span>Base</span><span>+500</span></div>
-            <div style="--i:1"><span>Speed bonus</span><span>+${speed}</span></div>
+            <div style="--i:1"><span>${me.lastAnswerMs >= 0 ? `Speed · ${(me.lastAnswerMs / 1000).toFixed(1)}s` : "Speed bonus"}</span><span>+${speed}</span></div>
             ${streakBonus ? `<div class="streak-line" style="--i:2"><span>${escapeHtml(titleCase(label) || "Streak")} ×${me.streak}</span><span>+${streakBonus}</span></div>` : ""}
           </div>
           ${label ? `<span class="chip aegis streak-badge">${escapeHtml(label)}</span>` : ""}
@@ -1543,11 +1775,12 @@ function renderReveal(st, session) {
     } else {
       const answered = me.answered && me.lastAnswerIndex >= 0;
       const picked = answered ? q.choices[me.lastAnswerIndex] : null;
+      const broken = me.lastStreakBroken ? " Streak broken." : "";
       result = `
         <div class="result bad">
           <div class="result-kicker bad">${answered ? "Wrong hero" : "Too slow"}</div>
           <div class="result-points zero">+0</div>
-          <p class="result-note">${picked ? `You picked <span class="pick">${escapeHtml(picked)}</span>.` : "No answer locked in before the timer ran out."}</p>
+          <p class="result-note">${picked ? `You picked <span class="pick">${escapeHtml(picked)}</span>.` : "No answer locked in before the timer ran out."}${broken}</p>
         </div>
         ${voiceOfCard(st, q, session, false)}`;
     }
@@ -1609,7 +1842,8 @@ function boardRows(st, session, withMoves) {
 function renderLeaderboard(st, session) {
   return `
     <section class="screen">
-      <div class="label">After round ${st.currentQuestionIndex + 1}/${st.roundCount}</div>
+      <div class="label">After round ${st.currentQuestionIndex + 1}/${st.roundCount}${st.remainingMs > 0
+        ? ` · Next in <span id="nextIn">${Math.ceil(st.remainingMs / 1000)}</span>s` : ""}</div>
       <h1 class="title">Scoreboard</h1>
       <div class="board-head"><span>#</span><span>Player</span><span class="r">Round</span><span class="r">Total</span></div>
       <div class="board">${boardRows(st, session, true)}</div>
@@ -1773,6 +2007,7 @@ function render(force = false) {
     ui.enterTimer = setTimeout(() => viewEl.classList.remove("enter"), 1600);
     window.scrollTo({ top: 0 });
   }
+  syncQrOverlay();
   tick();
 }
 
@@ -1845,6 +2080,9 @@ function tick() {
   } else if (st.status === "GET_READY") {
     const num = document.getElementById("countdownNum");
     if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
+  } else if (st.status === "LEADERBOARD") {
+    const num = document.getElementById("nextIn");
+    if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
   }
 }
 setInterval(tick, 100);
@@ -1852,11 +2090,14 @@ setInterval(tick, 100);
 function go(screen) {
   ui.screen = screen;
   ui.error = "";
+  if (screen === "join") refreshCodeProbe();
+  else cancelCodeProbe();
   render(true);
   window.scrollTo({ top: 0 });
 }
 
 function enterRoom(session) {
+  cancelCodeProbe();
   ui.session = session;
   ui.seenUids = null;
   ui.lockSeen = null;
@@ -1893,6 +2134,64 @@ function startJoin(code, name, avatar) {
   enterRoom(new ClientSession({ code, name, avatar }));
 }
 
+// ---- Join-screen room probe --------------------------------------------------
+
+const PROBE_DEBOUNCE_MS = 350;
+const codeProbe = { code: "", timer: null, cancel: null, status: null };
+
+function codeStatusLine() {
+  if (ui.error) return statusLine("codeStatus", ui.error, "bad");
+  const st = codeProbe.code === ui.form.code ? codeProbe.status : null;
+  return st ? statusLine("codeStatus", st.text, st.tone) : statusLine("codeStatus", CODE_HINT);
+}
+
+function probeStatus(code, result) {
+  if (result.kind === "missing") return { text: "Room not found", tone: "bad" };
+  if (result.kind !== "found") return { text: "Couldn't reach the room yet", tone: "" };
+  const info = result.info;
+  const count = Math.max(0, Math.floor(Number(info.playerCount)) || 0);
+  const max = Math.floor(Number(info.maxPlayers)) || MAX_PLAYERS;
+  if (info.status !== "LOBBY") {
+    // A player who dropped mid-match keeps a rejoin token for this code.
+    return store.sessionGet(`aegis-token-${code}`)
+      ? { text: "Room found · match in progress, you can rejoin", tone: "ok" }
+      : { text: "Room found · match in progress", tone: "bad" };
+  }
+  if (count >= max) return { text: "Room found · it's full", tone: "bad" };
+  if (count === 0) return { text: "Room found · no players yet", tone: "ok" };
+  return { text: `Room found · ${count} ${count === 1 ? "player" : "players"} waiting`, tone: "ok" };
+}
+
+function showCodeStatus() {
+  document.getElementById("codeStatus")?.replaceWith(
+    document.createRange().createContextualFragment(codeStatusLine()));
+}
+
+function cancelCodeProbe() {
+  clearTimeout(codeProbe.timer);
+  if (codeProbe.cancel) codeProbe.cancel();
+  codeProbe.timer = null;
+  codeProbe.cancel = null;
+}
+
+// Restarts the lookup for the current code: debounced, and the previous probe
+// is cancelled so a stale answer never lands on a new code.
+function refreshCodeProbe() {
+  cancelCodeProbe();
+  const code = ui.form.code;
+  codeProbe.code = code;
+  codeProbe.status = null;
+  showCodeStatus();
+  if (!/^[A-Z0-9]{6}$/.test(code)) return;
+  codeProbe.timer = setTimeout(() => {
+    codeProbe.cancel = probeRoom(code, (result) => {
+      if (codeProbe.code !== code || ui.screen !== "join") return;
+      codeProbe.status = probeStatus(code, result);
+      showCodeStatus();
+    });
+  }, PROBE_DEBOUNCE_MS);
+}
+
 // ---- Event handling ----------------------------------------------------------
 
 // Field edits update their own widgets in place, so typing never re-renders the screen.
@@ -1903,13 +2202,13 @@ viewEl.addEventListener("input", (e) => {
   if (field === "code") {
     const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     if (cleaned !== el.value) el.value = cleaned;
+    const changed = cleaned !== ui.form.code;
     ui.form.code = cleaned;
     const boxes = document.getElementById("codeBoxes");
     if (boxes) boxes.innerHTML = codeBoxes(cleaned);
-    if (ui.error) {
+    if (changed || ui.error) {
       ui.error = "";
-      document.getElementById("codeStatus")?.replaceWith(
-        document.createRange().createContextualFragment(statusLine("codeStatus", CODE_HINT)));
+      refreshCodeProbe();
     }
   } else if (field === "timeLimitSec") {
     const v = Number(el.value);
@@ -2042,6 +2341,7 @@ viewEl.addEventListener("click", (e) => {
       else toast(link);
       break;
     }
+    case "show-qr": openQrOverlay(); break;
     case "share-link": {
       const code = s.snapshot().code;
       navigator.share({ title: "Join my Aegis Quiz room", text: `Room code ${code}`, url: joinLink(code) }).catch(() => {});
@@ -2051,6 +2351,7 @@ viewEl.addEventListener("click", (e) => {
       ui.showBoard = !ui.showBoard;
       render();
       break;
+    case "kick": if (s?.isHost) s.kick(el.dataset.uid); break;
     case "rejoin": s?.rejoin(); break;
     case "leave": leaveRoom(); break;
     case "leave-confirm": if (confirmLeave()) leaveRoom(); break;
