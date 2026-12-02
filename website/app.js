@@ -107,6 +107,11 @@ async function peerOptions() {
 }
 const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;
+// Scoreboard auto-advance delay. Solo is shorter: its scoreboard has one row, and
+// the reveal screen before it already waits for a click. A room can override this
+// with config.leaderboardMs (0 = wait for the host's Next round click).
+const LEADERBOARD_MS = 5000;
+const SOLO_LEADERBOARD_MS = 3000;
 const MAX_PLAYERS = 40;
 const STALE_PLAYER_MS = 12000;
 const PROBE_LIMIT = 20;         // room probes the host answers per window
@@ -617,12 +622,17 @@ class HostSession {
     }
     if (dirty) this.checkAllAnswered();
     // Periodic broadcast keeps everyone's countdown in sync even if a message was missed.
-    if (dirty || this.room.status === "GET_READY" || this.room.status === "QUESTION") this.broadcast();
+    if (dirty || ["GET_READY", "QUESTION", "LEADERBOARD"].includes(this.room.status)) this.broadcast();
     if (dirty) this.emit();
   }
 
   currentQuestion() {
     return this.room.questions[this.room.currentQuestionIndex] || null;
+  }
+
+  leaderboardMs() {
+    const ms = this.config.leaderboardMs;
+    return ms != null ? Math.max(0, Number(ms) || 0) : this.solo ? SOLO_LEADERBOARD_MS : LEADERBOARD_MS;
   }
 
   remainingMs() {
@@ -648,6 +658,13 @@ class HostSession {
     } else if (status === "REVEAL") {
       this.phaseEndsAt = 0;
       this.voice.playKillstreak(this.applyRoundResults());
+    } else if (status === "LEADERBOARD" && this.leaderboardMs() > 0) {
+      const ms = this.leaderboardMs();
+      this.phaseEndsAt = Date.now() + ms;
+      this.voice.stop();
+      // No user gesture here: the next clip relies on the media element unlocked by an
+      // earlier click. If the browser still refuses, play() reports BLOCKED (tap to play).
+      this.timer = setTimeout(() => this.next({ auto: true }), ms);
     } else {
       this.phaseEndsAt = 0;
       this.voice.stop();
@@ -740,9 +757,9 @@ class HostSession {
     this.setPhase(isLast ? "FINISHED" : "LEADERBOARD");
   }
 
-  next() {
+  next({ auto = false } = {}) {
     if (this.room.status !== "LEADERBOARD") return;
-    this.voice.unlock();
+    if (!auto) this.voice.unlock();
     this.setPhase("GET_READY", this.room.currentQuestionIndex + 1);
   }
 
@@ -1794,7 +1811,8 @@ function boardRows(st, session, withMoves) {
 function renderLeaderboard(st, session) {
   return `
     <section class="screen">
-      <div class="label">After round ${st.currentQuestionIndex + 1}/${st.roundCount}</div>
+      <div class="label">After round ${st.currentQuestionIndex + 1}/${st.roundCount}${st.remainingMs > 0
+        ? ` · Next in <span id="nextIn">${Math.ceil(st.remainingMs / 1000)}</span>s` : ""}</div>
       <h1 class="title">Scoreboard</h1>
       <div class="board-head"><span>#</span><span>Player</span><span class="r">Round</span><span class="r">Total</span></div>
       <div class="board">${boardRows(st, session, true)}</div>
@@ -2030,6 +2048,9 @@ function tick() {
     updateWave(s);
   } else if (st.status === "GET_READY") {
     const num = document.getElementById("countdownNum");
+    if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
+  } else if (st.status === "LEADERBOARD") {
+    const num = document.getElementById("nextIn");
     if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
   }
 }
