@@ -9,13 +9,23 @@ name: Deploy Website (staging)
 # Run it from Actions → "Deploy Website (staging)" → Run workflow, and enter the
 # branch to deploy. Tick "teardown" to delete that branch's staging deployments.
 #
-# Required repository secrets (shared with deploy-turn-proxy.yml):
-#   CLOUDFLARE_API_TOKEN   needs Account → Cloudflare Pages → Edit
-#   CLOUDFLARE_ACCOUNT_ID  Cloudflare account id
+# Trust boundary: the selected ref is untrusted input. Its code only ever runs
+# in jobs with a read-only token and no Cloudflare credentials:
+#   build   checks out the ref, runs its checks, uploads /website as an artifact
+#   deploy  (credentialed) checks out only trusted files from the workflow ref,
+#           installs wrangler from the trusted lockfile with install scripts
+#           off, validates the artifact as static data, and uploads it
+#   verify  checks the deployed site with the ref's scripts, no credentials
+#   teardown (credentialed) uses only the workflow ref, never the selected ref
+#
+# Required setup (see "Staging deploys" in website/README.md):
+#   Environment `website-staging`, deployment branches limited to `main`.
+#   Environment secret CLOUDFLARE_STAGING_PAGES_TOKEN: a dedicated token with
+#     only Account → Cloudflare Pages → Edit.
+#   Repository or environment secret CLOUDFLARE_ACCOUNT_ID.
 # Optional repository variables:
 #   STAGING_PAGES_PROJECT  Cloudflare Pages project name (default aegis-quiz-staging)
 #   TURN_CREDENTIALS_URL   same turn-proxy URL as production
-# One-time setup (create the Pages project): see "Staging deploys" in website/README.md.
 on:
   workflow_dispatch:
     inputs:
@@ -41,17 +51,21 @@ env:
   # Staging rooms use their own PeerJS ids on the shared public broker, so a
   # test room can never collide with a live one. Production keeps the default.
   STAGING_PEER_PREFIX: aegisquiz-staging-v1-
+  ARTIFACT_NAME: staging-site
+  WRANGLER_SEND_METRICS: "false"
 
 jobs:
-  deploy:
+  # Untrusted: runs code from the selected ref. No secrets, no environment,
+  # read-only token, and checkout does not persist it.
+  build:
     if: ${{ !inputs.teardown }}
     runs-on: ubuntu-latest
-    environment:
-      name: website-staging
-      url: ${{ steps.deploy.outputs.alias_url || steps.deploy.outputs.url }}
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
     steps:
       - name: Validate inputs
-        id: ref
         env:
           REF: ${{ inputs.ref }}
         run: |
@@ -59,16 +73,19 @@ jobs:
             echo "::error::'$REF' is not a valid branch, tag or commit SHA."
             exit 1
           fi
-          branch="${REF#refs/heads/}"
-          branch="${branch#refs/tags/}"
-          echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
       - name: Checkout ${{ inputs.ref }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.ref }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      # Recorded before any code from the ref runs.
+      - name: Record commit
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
@@ -88,6 +105,80 @@ jobs:
       - name: Verify every hero has a valid local minimap icon
         run: node website/scripts/verify-hero-icons.mjs
 
+      # config.js is rewritten by the deploy job, so the ref can't choose it.
+      - name: Upload site artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: website
+          if-no-files-found: error
+          retention-days: 1
+
+  # Credentialed: runs only the workflow ref's own files and pinned tooling.
+  # Nothing from the selected ref executes here; its site is data.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment:
+      name: website-staging
+      url: ${{ steps.deploy.outputs.alias_url || steps.deploy.outputs.url }}
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Validate inputs
+        id: ref
+        env:
+          REF: ${{ inputs.ref }}
+          SHA: ${{ needs.build.outputs.sha }}
+        run: |
+          if ! printf '%s' "$REF" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$' || printf '%s' "$REF" | grep -q '\.\.'; then
+            echo "::error::'$REF' is not a valid branch, tag or commit SHA."
+            exit 1
+          fi
+          if ! printf '%s' "$SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::The build job reported an invalid commit SHA."
+            exit 1
+          fi
+          branch="${REF#refs/heads/}"
+          branch="${branch#refs/tags/}"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      # The workflow ref (main, enforced by the environment's branch policy),
+      # and only the files this job needs.
+      - name: Checkout trusted tooling
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: trusted
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts/validate-staging-site.mjs
+            turn-proxy/package.json
+            turn-proxy/package-lock.json
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install wrangler (pinned by the trusted turn-proxy/package-lock.json)
+        run: |
+          tools="$RUNNER_TEMP/staging-tools"
+          mkdir -p "$tools" "$RUNNER_TEMP/wrangler-cwd"
+          cp trusted/turn-proxy/package.json trusted/turn-proxy/package-lock.json "$tools/"
+          npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund
+          echo "WRANGLER=$tools/node_modules/.bin/wrangler" >> "$GITHUB_ENV"
+
+      - name: Download site artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ runner.temp }}/site
+
+      - name: Validate site artifact (static files only)
+        run: node trusted/.github/scripts/validate-staging-site.mjs "$RUNNER_TEMP/site"
+
       - name: Write deploy-time config
         # Same TURN proxy URL as production. The proxy allows the staging origin
         # through ALLOWED_ORIGIN_PATTERNS in turn-proxy/wrangler.toml.
@@ -100,61 +191,54 @@ jobs:
             echo "::error::TURN_CREDENTIALS_URL must be the turn-proxy Worker URL (https, no query string), never a URL with an API key."
             exit 1
           fi
-          node -e 'require("fs").writeFileSync("website/config.js", "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "", peerPrefix: process.env.STAGING_PEER_PREFIX }) + ";\n")'
-          cat website/config.js
-
-      - name: Install wrangler (version pinned by turn-proxy/package-lock.json)
-        working-directory: turn-proxy
-        run: npm ci
+          node -e 'require("fs").writeFileSync(process.argv[1], "window.AEGIS_CONFIG = " + JSON.stringify({ turnCredentialsUrl: process.env.TURN_CREDENTIALS_URL || "", peerPrefix: process.env.STAGING_PEER_PREFIX }) + ";\n")' "$RUNNER_TEMP/site/config.js"
+          cat "$RUNNER_TEMP/site/config.js"
 
       - name: Deploy to Cloudflare Pages (preview)
         id: deploy
+        # An empty working directory, so wrangler finds no config file, .env or
+        # functions/ directory. --no-bundle: never build a Worker from the site.
+        working-directory: ${{ runner.temp }}/wrangler-cwd
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BRANCH: ${{ steps.ref.outputs.branch }}
+          SHA: ${{ needs.build.outputs.sha }}
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
+            echo "::error::Set the CLOUDFLARE_STAGING_PAGES_TOKEN secret on the website-staging environment and the CLOUDFLARE_ACCOUNT_ID secret. See \"Staging deploys\" in website/README.md."
             exit 1
           fi
-          turn-proxy/node_modules/.bin/wrangler pages deploy website \
+          "$WRANGLER" pages deploy "$RUNNER_TEMP/site" \
             --project-name "$PAGES_PROJECT" \
             --branch "$BRANCH" \
-            --commit-hash "$(git rev-parse HEAD)" \
-            --commit-dirty=true
+            --commit-hash "$SHA" \
+            --commit-dirty=true \
+            --no-bundle
           # shellcheck disable=SC2016 # the single-quoted script is JavaScript
           node -e '
             const lines = require("fs").readFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH, "utf8").split("\n").filter(Boolean);
             const out = lines.map((l) => JSON.parse(l)).reverse().find((e) => e.type === "pages-deploy-detailed" || e.type === "pages-deploy");
-            if (!out || !out.url) { console.error("::error::wrangler did not report a deployment URL"); process.exit(1); }
+            const ok = (u) => /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev\/?$/.test(u);
+            if (!out || !ok(out.url)) { console.error("::error::wrangler did not report a pages.dev deployment URL"); process.exit(1); }
             if (out.environment === "production") {
               // Still Cloudflare, never GitHub Pages, but the TURN proxy only allows preview subdomains.
               console.log(`::warning::"${process.env.BRANCH}" is the production branch of the ${process.env.PAGES_PROJECT} Cloudflare Pages project, so it has no branch URL and the TURN proxy will not allow it. See "Staging deploys" in website/README.md.`);
             }
-            const lines2 = [`url=${out.url}`, `alias_url=${out.alias || ""}`];
-            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, lines2.join("\n") + "\n");
+            const alias = out.alias && ok(out.alias) ? out.alias : "";
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `url=${out.url}\nalias_url=${alias}\n`);
           '
-
-      - name: Verify deployed voice clips (HTTP 200, audio/mpeg, same bytes)
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-        run: node website/scripts/verify-voice-audio.mjs --base-url "$URL"
-
-      - name: Verify deployed hero minimap icons (HTTP 200, image/png, same bytes)
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
-        run: node website/scripts/verify-hero-icons.mjs --base-url "$URL"
 
       - name: Summary
         env:
           REF: ${{ inputs.ref }}
+          SHA: ${{ needs.build.outputs.sha }}
           URL: ${{ steps.deploy.outputs.url }}
           ALIAS_URL: ${{ steps.deploy.outputs.alias_url }}
         run: |
           {
-            echo "### Staging deploy of \`$REF\` ($(git rev-parse --short HEAD))"
+            echo "### Staging deploy of \`$REF\` (${SHA:0:7})"
             echo ""
             if [ -n "$ALIAS_URL" ]; then
               echo "- **Branch URL (stays the same for this branch):** $ALIAS_URL"
@@ -165,9 +249,42 @@ jobs:
             echo "Production (GitHub Pages) was not touched. Tear down with this workflow and **teardown** ticked."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # Untrusted again: checks the live deployment with the ref's own scripts.
+  verify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout ${{ inputs.ref }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.build.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Verify deployed voice clips (HTTP 200, audio/mpeg, same bytes)
+        env:
+          URL: ${{ needs.deploy.outputs.url }}
+        run: node website/scripts/verify-voice-audio.mjs --base-url "$URL"
+
+      - name: Verify deployed hero minimap icons (HTTP 200, image/png, same bytes)
+        env:
+          URL: ${{ needs.deploy.outputs.url }}
+        run: node website/scripts/verify-hero-icons.mjs --base-url "$URL"
+
+  # Credentialed: only the workflow ref and pinned tooling; the selected ref is
+  # just a branch name here and is never checked out.
   teardown:
     if: ${{ inputs.teardown }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    environment:
+      name: website-staging
     steps:
       - name: Validate inputs
         id: ref
@@ -182,41 +299,52 @@ jobs:
           branch="${branch#refs/tags/}"
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
 
-      # Checks out the branch the workflow runs from, only to get the pinned wrangler.
-      - uses: actions/checkout@v4
+      - name: Checkout trusted tooling
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          path: trusted
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            turn-proxy/package.json
+            turn-proxy/package-lock.json
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
 
-      - name: Install wrangler (version pinned by turn-proxy/package-lock.json)
-        working-directory: turn-proxy
-        run: npm ci
+      - name: Install wrangler (pinned by the trusted turn-proxy/package-lock.json)
+        run: |
+          tools="$RUNNER_TEMP/staging-tools"
+          mkdir -p "$tools" "$RUNNER_TEMP/wrangler-cwd"
+          cp trusted/turn-proxy/package.json trusted/turn-proxy/package-lock.json "$tools/"
+          npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund
+          echo "WRANGLER=$tools/node_modules/.bin/wrangler" >> "$GITHUB_ENV"
 
       - name: Delete this branch's preview deployments
+        working-directory: ${{ runner.temp }}/wrangler-cwd
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STAGING_PAGES_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           BRANCH: ${{ steps.ref.outputs.branch }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Set the CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets."
+            echo "::error::Set the CLOUDFLARE_STAGING_PAGES_TOKEN secret on the website-staging environment and the CLOUDFLARE_ACCOUNT_ID secret. See \"Staging deploys\" in website/README.md."
             exit 1
           fi
-          wrangler=turn-proxy/node_modules/.bin/wrangler
           deleted=0
           # The list API returns one page of recent deployments, so repeat until
           # no preview deployment of this branch is left (bounded, just in case).
           for _ in $(seq 1 20); do
-            ids=$("$wrangler" pages deployment list --project-name "$PAGES_PROJECT" --environment preview --json \
+            ids=$("$WRANGLER" pages deployment list --project-name "$PAGES_PROJECT" --environment preview --json \
               | node -e '
                   let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
                     const rows = JSON.parse(s.slice(s.indexOf("[")));
-                    for (const r of rows) if (r.Branch === process.env.BRANCH) console.log(r.Id);
+                    for (const r of rows) if (r.Branch === process.env.BRANCH && /^[0-9a-f-]{36}$/.test(r.Id)) console.log(r.Id);
                   });')
             [ -z "$ids" ] && break
             for id in $ids; do
-              "$wrangler" pages deployment delete "$id" --project-name "$PAGES_PROJECT" --force
+              "$WRANGLER" pages deployment delete "$id" --project-name "$PAGES_PROJECT" --force
               deleted=$((deleted + 1))
             done
           done
