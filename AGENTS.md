@@ -65,6 +65,7 @@ Sub-module guides with domain-specific details:
   - Build debug APK: `gradle :app:assembleDebug`
   - Run unit/Robolectric tests: `gradle :app:testDebugUnitTest`
 - **APK Size:** Keep unused dependencies in `app/build.gradle.kts` commented out (Firebase/Auth/Room/Retrofit are intentionally commented out).
+- **Website deploys:** `.github/workflows/deploy-website.yml` publishes production (GitHub Pages) **only from `main`**; the Android app streams voice clips from it. Test other branches with `.github/workflows/deploy-website-staging.yml` (manual, Cloudflare Pages previews, staging PeerJS prefix). Never make a non-`main` ref publish to GitHub Pages. See `website/README.md` → "Staging deploys".
 - **CI Workflow:** `.github/workflows/build-apk.yml` uses `ubuntu-latest` pre-installed Android SDK (`sdkmanager` directly, **not** deprecated `android-actions/setup-android@v3`). Keep it secret-free.
 
 ---

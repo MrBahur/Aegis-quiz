@@ -2,12 +2,17 @@ name: Deploy Website
 
 # Publishes the static web edition in /website to GitHub Pages.
 # One-time setup: repo Settings → Pages → Build and deployment → Source: "GitHub Actions".
+#
+# Production only ever deploys main: the Android app streams voice clips from
+# this site. A manual run from any other branch fails before building. To test
+# another branch, use deploy-website-staging.yml ("Deploy Website (staging)").
 on:
   push:
     branches: [main]
     paths:
       - "website/**"
       - ".github/workflows/deploy-website.yml"
+  # Manual runs are allowed only from main (enforced below).
   workflow_dispatch:
 
 permissions:
@@ -28,6 +33,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Refuse to deploy anything but main to production
+        if: github.ref != 'refs/heads/main'
+        env:
+          RUN_REF: ${{ github.ref }}
+        run: |
+          echo "::error::Production (GitHub Pages) deploys only from main, but this run is on $RUN_REF. Use the \"Deploy Website (staging)\" workflow to test another branch."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -71,6 +84,8 @@ jobs:
 
   deploy:
     needs: build
+    # Defense in depth: never publish to Pages from anything but main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

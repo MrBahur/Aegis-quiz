@@ -12,6 +12,8 @@
 //   TURN_KEY_API_TOKEN   secret  that key's API token
 //   RATE_LIMITER         optional rate limit binding (per client IP)
 //   ALLOWED_ORIGINS      comma-separated exact origins allowed by CORS
+//   ALLOWED_ORIGIN_PATTERNS  comma-separated "https://*.<domain>" patterns; the
+//                        "*" matches exactly one DNS label (staging previews)
 //   ALLOW_LOCALHOST      "true" also allows http://localhost:<port> and 127.0.0.1
 //   CREDENTIAL_TTL_SECONDS  lifetime of each issued credential (max 48 h)
 
@@ -20,13 +22,24 @@ const DEFAULT_TTL_SECONDS = 3 * 3600;
 const MAX_TTL_SECONDS = 48 * 3600;
 const LOCALHOST_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/;
 
+// A pattern must be "https://*." followed by at least two literal labels, so a
+// bare "https://*" or "https://*.dev" can never open the proxy to everyone.
+const ORIGIN_PATTERN = /^https:\/\/\*((?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?){2,})$/;
+const DNS_LABEL = "[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?";
+
+const csv = (value) => String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
+
+function matchesPattern(origin, pattern) {
+  const m = ORIGIN_PATTERN.exec(pattern);
+  if (!m) return false;
+  const suffix = m[1].replace(/\./g, "\\.");
+  return new RegExp(`^https://${DNS_LABEL}${suffix}$`).test(origin);
+}
+
 export function isAllowedOrigin(origin, env) {
   if (!origin) return false;
-  const allowed = String(env.ALLOWED_ORIGINS || "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (allowed.includes(origin)) return true;
+  if (csv(env.ALLOWED_ORIGINS).includes(origin)) return true;
+  if (csv(env.ALLOWED_ORIGIN_PATTERNS).some((p) => matchesPattern(origin, p))) return true;
   return env.ALLOW_LOCALHOST === "true" && LOCALHOST_ORIGIN.test(origin);
 }
 
