@@ -114,11 +114,12 @@ Answer tiles and reveal vote bars show each hero's Dota 2 minimap icon from `ass
 | Trigger | push to `main` (or a manual run from `main`) | manual only, with a `ref` input |
 | Host | GitHub Pages, `https://mrbahur.github.io/Aegis-quiz/` | Cloudflare Pages project `aegis-quiz-staging` |
 | URL | fixed | `https://<branch>.aegis-quiz-staging.pages.dev` per branch, plus `https://<hash>.aegis-quiz-staging.pages.dev` per deployment |
-| Checks | catalog sync, voice clips, hero icons (before and after deploy) | the same |
+| Checks | catalog sync, voice clips, hero icons (before and after deploy) | the same, in jobs without Cloudflare credentials |
+| Credentials | GitHub Pages token | `CLOUDFLARE_STAGING_PAGES_TOKEN` on the `website-staging` environment (Pages only) |
 | PeerJS prefix | `aegisquiz-v1-` | `aegisquiz-staging-v1-` |
 | TURN | `TURN_CREDENTIALS_URL` | the same proxy, which allows `https://*.aegis-quiz-staging.pages.dev` |
 
-**Why Cloudflare Pages:** A repo has one GitHub Pages site, so any GitHub Pages approach (a second artifact or a `/staging/` subpath) means redeploying production. A separate host keeps the two fully apart. Cloudflare already runs the TURN proxy, so staging reuses the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets, and per-branch preview URLs come for free.
+**Why Cloudflare Pages:** A repo has one GitHub Pages site, so any GitHub Pages approach (a second artifact or a `/staging/` subpath) means redeploying production. A separate host keeps the two fully apart. Cloudflare already runs the TURN proxy, and per-branch preview URLs come for free. Staging uses its own Pages-only token, not the Worker token.
 
 **Deploy a branch:**
 1. **Actions → Deploy Website (staging) → Run workflow.** Leave **Use workflow from** on `main`, and enter the branch (for example `feat/new-lobby`), a tag or a commit SHA in **ref**.
@@ -129,6 +130,17 @@ Staging URLs are public to anyone who has the link, like the production site. Cl
 
 **Tear down:** run **Deploy Website (staging)** again with the same **ref** and **teardown** ticked. It deletes every preview deployment of that branch, and the branch URL stops working. If a branch has more deployments than the API lists at once, the workflow keeps listing until none are left. You can also delete deployments, or the whole `aegis-quiz-staging` project, in the Cloudflare dashboard under **Workers & Pages**.
 
+**Trust boundary.** The **ref** is untrusted input, even when the workflow runs from `main`, so its code never runs where the Cloudflare token is:
+
+| Job | Runs code from | Cloudflare token | What it does |
+| :--- | :--- | :--- | :--- |
+| `build` | the selected ref | no | Checks out the ref (credentials not persisted), runs the catalog, voice and icon checks, and uploads `website/` as an artifact |
+| `deploy` | the workflow ref only | yes | Sparse-checks out `.github/scripts/validate-staging-site.mjs` and the `turn-proxy` lockfile, installs that pinned `wrangler` with `--ignore-scripts`, rejects anything in the artifact but plain static files (no `_worker.js`, `_routes.json`, `_headers`, `_redirects`, dotfiles or symlinks), rewrites `config.js` itself, and uploads with `--no-bundle` from an empty directory |
+| `verify` | the selected ref | no | Checks the deployed voice clips and hero icons with the ref's own scripts |
+| `teardown` | the workflow ref only | yes | Never checks out the selected ref, which is only a branch name here |
+
+All actions are pinned to commit SHAs. The `website-staging` environment only allows `main`, so a run whose workflow comes from another branch never gets the token.
+
 **One-time setup** (a maintainer does this once; no secret goes in the repo):
 1. **Create the Pages project** (Direct Upload). With `wrangler` logged in (`cd turn-proxy && npm ci && npx wrangler login`), run from the repo root:
    ```bash
@@ -136,8 +148,14 @@ Staging URLs are public to anyone who has the link, like the production site. Cl
    ```
    `staging-production` is a placeholder branch that nobody deploys, so every real branch, including `main`, becomes a preview with its own branch URL. The workflow warns if a run lands on the project's production URL, which the TURN proxy does not allow.
 2. **Check the subdomain.** If Cloudflare gave the project a subdomain other than `aegis-quiz-staging.pages.dev` (the name was taken), or you chose another project name, add the repository **variable** `STAGING_PAGES_PROJECT` with the project name, and change `ALLOWED_ORIGIN_PATTERNS` in `turn-proxy/wrangler.toml` to `https://*.<subdomain>.pages.dev`.
-3. **API token permission.** The `CLOUDFLARE_API_TOKEN` repository secret must include **Account → Cloudflare Pages → Edit**. If it doesn't, edit the token in the Cloudflare dashboard (**My Profile → API Tokens**) and add that permission. The secret's value doesn't change.
-4. **TURN.** The proxy allows staging origins once the Worker is redeployed with the updated `turn-proxy/wrangler.toml`. **Deploy TURN Proxy** does this when the change reaches `main`. Until then, staging is STUN-only, so same-Wi-Fi play works but players on mobile data may not be able to join.
+3. **Staging API token.** In the Cloudflare dashboard (**My Profile → API Tokens → Create Token → Custom token**), create a token with only **Account → Cloudflare Pages → Edit**, and under **Account Resources** include only the account that holds the project. Pages permissions can't be limited to one project, so keep everything else out of the token. Don't reuse the TURN proxy's `CLOUDFLARE_API_TOKEN`.
+4. **Protected environment.** In **Settings → Environments**, open (or create) `website-staging`:
+   - **Deployment branches and tags:** *Selected branches and tags*, add `main` only.
+   - **Environment secrets:** add `CLOUDFLARE_STAGING_PAGES_TOKEN` with the token from step 3.
+   - Optional: **Required reviewers**, if a deploy should wait for approval.
+   - `CLOUDFLARE_ACCOUNT_ID` can stay a repository secret, or be added here too.
+5. **Remove the old permission.** Staging no longer uses the repository secret `CLOUDFLARE_API_TOKEN`. If **Cloudflare Pages → Edit** was added to it for staging, remove it, so the Worker token can only deploy Workers.
+6. **TURN.** The proxy allows staging origins once the Worker is redeployed with the updated `turn-proxy/wrangler.toml`. **Deploy TURN Proxy** does this when the change reaches `main`. Until then, staging is STUN-only, so same-Wi-Fi play works but players on mobile data may not be able to join.
 
 **Alternatives** (all free, no config file needed): set the publish directory to `website` and leave the build command empty.
 - Netlify: drag and drop the `website` folder at app.netlify.com/drop, or connect the repo.
