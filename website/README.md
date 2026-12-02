@@ -11,6 +11,7 @@ A static, server-less version of Aegis Quiz that anyone can play from a URL. The
 | Player connection | `app.js` → `ClientSession` | `LiveRoomViewModel` (client mode) + `LocalLanClient` |
 | Hero voice playback (host only) | `app.js` → `VoicePlayer`, `resolveQuoteAudio` | `HostVoicePlayer`, `DotaVoiceResolver` |
 | Hero catalog | `heroes.js` (generated) | `DotaHeroCatalogPart1.kt` / `Part2.kt` |
+| Hero minimap icons | `hero-icons.js`, `assets/images/hero-minimap-icons/` (generated) | `HeroMinimapIcon`, `assets/hero-minimap-icons/` |
 | TURN credentials | `../turn-proxy` (Cloudflare Worker) | not needed on a LAN |
 
 - **Multiplayer:** The host's browser tab runs the game. Players connect to it directly over WebRTC data channels through [PeerJS](https://peerjs.com). PeerJS's free public broker only introduces the browsers to each other, and the STUN servers in `ICE_SERVERS` (`app.js`) help them find a direct path. That works when both devices are on the same home Wi-Fi.
@@ -88,6 +89,10 @@ The deploy workflow fails if `heroes.js` is stale.
 ## Refresh voice assets
 
 Follow the [sound import guide](../scripts/README.md) to download new Wiki audio and refresh the manifests used by the web and Android hosts. Then run `node website/scripts/verify-voice-audio.mjs` to confirm every quote has a valid clip.
+
+## Refresh hero minimap icons
+
+Answer tiles and reveal vote bars show each hero's Dota 2 minimap icon from `assets/images/hero-minimap-icons/`, using the hero id → path map in `hero-icons.js`. Every catalog hero has an icon. Ringmaster's comes from Liquipedia because the Dota 2 Wiki has none. An unknown hero, or an icon that fails to load, shows the hero's initials. To refresh the icons after a catalog change, follow the [icon import guide](../scripts/README.md#refresh-hero-minimap-icons), then run `node website/scripts/verify-hero-icons.mjs`.
 
 ## Deploy (free)
 

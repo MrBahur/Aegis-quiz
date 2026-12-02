@@ -151,18 +151,23 @@ object LocalLanClient {
             val resolvedQuestion = if (qObj != null) {
                 val quote = qObj.optString("quote", "")
                 val choicesArr = qObj.optJSONArray("choices")
+                // Hosts on older builds only send names, so fall back to a name match.
+                val choiceIdsArr = qObj.optJSONArray("choiceIds")
                 val choices = buildList {
                     if (choicesArr != null) {
                         for (i in 0 until choicesArr.length()) {
                             val heroName = choicesArr.optString(i, "")
-                            val matchedHero = DotaQuizEngine.allHeroes.firstOrNull {
-                                it.name.equals(heroName, ignoreCase = true)
-                            } ?: DotaHero(
-                                id = "h_$i",
-                                name = heroName,
-                                title = "",
-                                attribute = HeroAttribute.UNIVERSAL
-                            )
+                            val heroId = choiceIdsArr?.optString(i, "").orEmpty()
+                            val matchedHero = DotaQuizEngine.heroesById[heroId]
+                                ?: DotaQuizEngine.allHeroes.firstOrNull {
+                                    it.name.equals(heroName, ignoreCase = true)
+                                }
+                                ?: DotaHero(
+                                    id = "h_$i",
+                                    name = heroName,
+                                    title = "",
+                                    attribute = HeroAttribute.UNIVERSAL
+                                )
                             add(matchedHero)
                         }
                     }

@@ -186,16 +186,23 @@
     .tile.dim { opacity: 0.35; }
     .tile.selected { border: 3px solid #FFFFFF; box-shadow: 0 0 0 3px rgba(255,255,255,0.28); }
     .tile.correct { border: 3px solid #6EE7B7; box-shadow: 0 0 22px rgba(16,185,129,0.55); opacity: 1 !important; }
-    .shape {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: rgba(0, 0, 0, 0.26);
+    .hero-icon {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: rgba(0, 0, 0, 0.3);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #FFFFFF;
     }
+    .hero-icon img { width: 32px; height: 32px; display: block; object-fit: contain; }
+    .hero-icon.sm { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; }
+    .hero-icon.sm img { width: 20px; height: 20px; }
     .roster { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
     .row {
       display: flex;
@@ -217,7 +224,8 @@
       margin-left: 8px;
     }
     .vote-bar-row { margin-top: 10px; }
-    .vote-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .vote-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+    .vote-name { display: inline-flex; align-items: center; gap: 8px; }
     .vote-track { width: 100%; height: 10px; background: #1F2937; border-radius: 999px; overflow: hidden; }
     .vote-fill { height: 100%; border-radius: 999px; }
     .podium {
@@ -285,7 +293,6 @@
   </div>
 
   <script>
-    const SHAPES = ["▲", "◆", "●", "■"];
     const TILE_COLORS = ["#D92D20", "#1570EF", "#D97706", "#0E9F6E"];
     let selectedAttr = "STRENGTH";
     let session = { playerId: null, roomCode: null, displayName: null };
@@ -330,6 +337,29 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
+
+    function heroInitials(name) {
+      const words = String(name || "").split(/[\s-]+/).filter(Boolean);
+      return words.slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
+    }
+
+    // Minimap icon served by the Host (question.choiceIcons), or initials when there is none.
+    function heroIcon(q, idx, name, size) {
+      const src = q && q.choiceIcons ? q.choiceIcons[idx] : null;
+      const initials = escapeHtml(heroInitials(name));
+      const cls = `hero-icon ${size || ""}`;
+      return typeof src === "string" && src.startsWith("/hero-minimap-icons/")
+        ? `<span class="${cls}" aria-hidden="true"><img src="${escapeHtml(src)}" alt="" data-initials="${initials}"></span>`
+        : `<span class="${cls} fallback" aria-hidden="true">${initials}</span>`;
+    }
+
+    // If an icon fails to load, show the hero's initials instead of a broken image.
+    document.addEventListener("error", (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement) || !img.parentElement || !img.parentElement.classList.contains("hero-icon")) return;
+      img.parentElement.classList.add("fallback");
+      img.replaceWith(document.createTextNode(img.dataset.initials || "?"));
+    }, true);
 
     joinBtn.addEventListener("click", async () => {
       joinError.classList.add("hidden");
@@ -455,7 +485,7 @@
           const cls = `tile t${idx} ${locked ? (isPicked ? "selected" : "dim") : ""}`;
           return `
             <button class="${cls}" ${locked ? "disabled" : ""} onclick="submitAnswer(${state.currentQuestionIndex}, ${idx})">
-              <span class="shape">${SHAPES[idx]}</span>
+              ${heroIcon(q, idx, heroName)}
               <span>${escapeHtml(heroName)}</span>
             </button>
           `;
@@ -493,7 +523,7 @@
           return `
             <div class="vote-bar-row">
               <div class="vote-head">
-                <span>${SHAPES[idx]} ${escapeHtml(name)} ${isRight ? "✓" : ""}</span>
+                <span class="vote-name">${heroIcon(q, idx, name, "sm")}${escapeHtml(name)} ${isRight ? "✓" : ""}</span>
                 <span>${count}</span>
               </div>
               <div class="vote-track">

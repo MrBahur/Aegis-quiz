@@ -1,0 +1,1448 @@
+{
+  "sources": {
+    "custom": "https://dota2.fandom.com/wiki/Category:Custom_hero_minimap_icons",
+    "standard": "https://dota2.fandom.com/wiki/Category:Hero_minimap_icons",
+    "liquipedia": {
+      "ringmaster": "https://liquipedia.net/commons/File:Ringmaster_mapicon_dota2_gameasset.png"
+    }
+  },
+  "missing": [],
+  "icons": {
+    "abaddon": {
+      "hero": "Abaddon",
+      "kind": "standard",
+      "wikiFile": "Abaddon minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/abaddon.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/cc/Abaddon_minimap_icon.png/revision/latest?cb=20130710224841",
+      "sha256": "0273840ac02d8860e5210056b4229afe20c16a16b4abcc6f9f4b94165adf6989",
+      "width": 32,
+      "height": 32
+    },
+    "alchemist": {
+      "hero": "Alchemist",
+      "kind": "standard",
+      "wikiFile": "Alchemist minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/alchemist.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1e/Alchemist_minimap_icon.png/revision/latest?cb=20120717000914",
+      "sha256": "cbf6f32308cccaf197a7f1d7c1e772d33d8cedf85d03a3bc6e651a1facd29439",
+      "width": 32,
+      "height": 32
+    },
+    "ancient_apparition": {
+      "hero": "Ancient Apparition",
+      "kind": "standard",
+      "wikiFile": "Ancient Apparition minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/ancient_apparition.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/25/Ancient_Apparition_minimap_icon.png/revision/latest?cb=20120717000915",
+      "sha256": "a117dfa84720326d6c216adf6fbad14b050c030e8958dec9d627e2809c66ef3b",
+      "width": 32,
+      "height": 32
+    },
+    "antimage": {
+      "hero": "Anti-Mage",
+      "kind": "custom",
+      "wikiFile": "The Disciple's Path Anti-Mage minimap icon.png",
+      "customCandidates": [
+        "The Disciple's Path Anti-Mage minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/antimage.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ee/The_Disciple%27s_Path_Anti-Mage_minimap_icon.png/revision/latest?cb=20200711041815",
+      "sha256": "0f95f5595196f2510c8a29f01fc128a639d370215d528e11649554a4fc1204fc",
+      "width": 32,
+      "height": 32
+    },
+    "arc_warden": {
+      "hero": "Arc Warden",
+      "kind": "standard",
+      "wikiFile": "Arc Warden minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/arc_warden.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/e9/Arc_Warden_minimap_icon.png/revision/latest?cb=20151216031843",
+      "sha256": "34f33c7f9612362cc4ba0126ce972afd70a0485c4df68eb4a4fc1e630cebcf4d",
+      "width": 32,
+      "height": 32
+    },
+    "axe": {
+      "hero": "Axe",
+      "kind": "standard",
+      "wikiFile": "Axe minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/axe.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f7/Axe_minimap_icon.png/revision/latest?cb=20131205032052",
+      "sha256": "e232bb625698860beb488c5f71ffdf3fdc27cadfafc5939b30231c6aef167d50",
+      "width": 30,
+      "height": 30
+    },
+    "bane": {
+      "hero": "Bane",
+      "kind": "standard",
+      "wikiFile": "Bane minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/bane.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0d/Bane_minimap_icon.png/revision/latest?cb=20120717000917",
+      "sha256": "bd686776dffc7536661306f76734bcb02718b98ccd4c3599a4ff2c2ce5ecf253",
+      "width": 32,
+      "height": 32
+    },
+    "batrider": {
+      "hero": "Batrider",
+      "kind": "standard",
+      "wikiFile": "Batrider minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/batrider.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0d/Batrider_minimap_icon.png/revision/latest?cb=20120717000918",
+      "sha256": "0349947c97b596d1a43a26988a7aa761ff6a97edffd424f771f487450e113ff3",
+      "width": 32,
+      "height": 32
+    },
+    "beastmaster": {
+      "hero": "Beastmaster",
+      "kind": "standard",
+      "wikiFile": "Beastmaster minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/beastmaster.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/5c/Beastmaster_minimap_icon.png/revision/latest?cb=20120717000918",
+      "sha256": "2976419cc18521676181de3d5ebc85b8340794edcd8969531138e091f27eb65a",
+      "width": 32,
+      "height": 32
+    },
+    "bloodseeker": {
+      "hero": "Bloodseeker",
+      "kind": "standard",
+      "wikiFile": "Bloodseeker minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/bloodseeker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/57/Bloodseeker_minimap_icon.png/revision/latest?cb=20120717000919",
+      "sha256": "91faf12d3925827de23de5b194f29786a50d1cd657fee771def4d11fbd478f53",
+      "width": 32,
+      "height": 32
+    },
+    "bounty_hunter": {
+      "hero": "Bounty Hunter",
+      "kind": "standard",
+      "wikiFile": "Bounty Hunter minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/bounty_hunter.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9c/Bounty_Hunter_minimap_icon.png/revision/latest?cb=20120725223337",
+      "sha256": "32a0dc3b6c765bd2717e2477c7f116b302ae77ed3bc8bd05a20cedf72000a5ae",
+      "width": 32,
+      "height": 32
+    },
+    "brewmaster": {
+      "hero": "Brewmaster",
+      "kind": "standard",
+      "wikiFile": "Brewmaster minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/brewmaster.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9b/Brewmaster_minimap_icon.png/revision/latest?cb=20120717000923",
+      "sha256": "8753d1fa4a672da4bf1efc18eef308968cfc7b821bfa77844f74822e4385c7ee",
+      "width": 32,
+      "height": 32
+    },
+    "bristleback": {
+      "hero": "Bristleback",
+      "kind": "standard",
+      "wikiFile": "Bristleback minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/bristleback.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a8/Bristleback_minimap_icon.png/revision/latest?cb=20130329040753",
+      "sha256": "55dee49f98c412ce02634bf7a9230a32783e8797546636717ded6fcf63dd6460",
+      "width": 32,
+      "height": 32
+    },
+    "broodmother": {
+      "hero": "Broodmother",
+      "kind": "standard",
+      "wikiFile": "Broodmother minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/broodmother.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/19/Broodmother_minimap_icon.png/revision/latest?cb=20160623015150",
+      "sha256": "958c4d29c8a06e912300814347864786618c8acf714b4c3b762d702883fe5d31",
+      "width": 32,
+      "height": 32
+    },
+    "centaur": {
+      "hero": "Centaur Warrunner",
+      "kind": "standard",
+      "wikiFile": "Centaur Warrunner minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/centaur.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/5e/Centaur_Warrunner_minimap_icon.png/revision/latest?cb=20121025073313",
+      "sha256": "b29d8b0d559c1e4ea34366290ffc6ff9fe2aba3ca9ae592add1a640e42466c2c",
+      "width": 32,
+      "height": 32
+    },
+    "chaos_knight": {
+      "hero": "Chaos Knight",
+      "kind": "standard",
+      "wikiFile": "Chaos Knight minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/chaos_knight.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9f/Chaos_Knight_minimap_icon.png/revision/latest?cb=20120717000925",
+      "sha256": "1061f9311fd42ab5780076dda403bcf64b7a8c0cb6e059228fe281d60af1454b",
+      "width": 32,
+      "height": 32
+    },
+    "chen": {
+      "hero": "Chen",
+      "kind": "standard",
+      "wikiFile": "Chen minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/chen.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fc/Chen_minimap_icon.png/revision/latest?cb=20120717000925",
+      "sha256": "0544b0ce7afba2dbb86df396a780a3459df1e7a3dedacc6c612fdaab8487c5cf",
+      "width": 32,
+      "height": 32
+    },
+    "clinkz": {
+      "hero": "Clinkz",
+      "kind": "standard",
+      "wikiFile": "Clinkz minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/clinkz.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/16/Clinkz_minimap_icon.png/revision/latest?cb=20120717000926",
+      "sha256": "10f5f7aa0f27ef99abfb2e4de31d53133a02e820b70a5c245f43bf86a4486d4d",
+      "width": 32,
+      "height": 32
+    },
+    "clockwerk": {
+      "hero": "Clockwerk",
+      "kind": "standard",
+      "wikiFile": "Clockwerk minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/clockwerk.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/12/Clockwerk_minimap_icon.png/revision/latest?cb=20120717000927",
+      "sha256": "70b8ca52628016ee13b06e606c691cc983c37f8fedecd6b3bde0c5b54f3de6fc",
+      "width": 32,
+      "height": 32
+    },
+    "crystal_maiden": {
+      "hero": "Crystal Maiden",
+      "kind": "custom",
+      "wikiFile": "Frost Avalanche Crystal Maiden minimap icon.png",
+      "customCandidates": [
+        "Frost Avalanche Crystal Maiden minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/crystal_maiden.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/28/Frost_Avalanche_Crystal_Maiden_minimap_icon.png/revision/latest?cb=20150211205250",
+      "sha256": "c88ba6c6ffe502f891572d908a1dd023440eb2b67f420ae4c1ee3fca0d01a0fe",
+      "width": 32,
+      "height": 32
+    },
+    "dark_seer": {
+      "hero": "Dark Seer",
+      "kind": "standard",
+      "wikiFile": "Dark Seer minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/dark_seer.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/5a/Dark_Seer_minimap_icon.png/revision/latest?cb=20120717000928",
+      "sha256": "b19a6b59eb8bcdce9966047aee17fa5d438c5da83e2c895eebd0588332a0ec46",
+      "width": 32,
+      "height": 32
+    },
+    "dark_willow": {
+      "hero": "Dark Willow",
+      "kind": "standard",
+      "wikiFile": "Dark Willow minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/dark_willow.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/47/Dark_Willow_minimap_icon.png/revision/latest?cb=20171030204551",
+      "sha256": "3239c365807eaa65f2e0db3a25bb4b99218a47f629e031b53f6b886c6c7f07dc",
+      "width": 32,
+      "height": 32
+    },
+    "dawnbreaker": {
+      "hero": "Dawnbreaker",
+      "kind": "standard",
+      "wikiFile": "Dawnbreaker minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/dawnbreaker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/3b/Dawnbreaker_minimap_icon.png/revision/latest?cb=20210410124514",
+      "sha256": "524377570cf33bbd29ea5a22c8843da262d74583f03f66e44cd22803360454b8",
+      "width": 32,
+      "height": 32
+    },
+    "dazzle": {
+      "hero": "Dazzle",
+      "kind": "standard",
+      "wikiFile": "Dazzle minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/dazzle.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/3b/Dazzle_minimap_icon.png/revision/latest?cb=20131205032222",
+      "sha256": "f199204db14399ef0843775a8370a63334e279fbf1cdf4ab66fe45d29cec492b",
+      "width": 32,
+      "height": 32
+    },
+    "death_prophet": {
+      "hero": "Death Prophet",
+      "kind": "standard",
+      "wikiFile": "Death Prophet minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/death_prophet.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/5d/Death_Prophet_minimap_icon.png/revision/latest?cb=20121207012909",
+      "sha256": "a569596dcdf72d20396962bda2343b16afb20be40f9decd3125da9a63374c384",
+      "width": 30,
+      "height": 32
+    },
+    "disruptor": {
+      "hero": "Disruptor",
+      "kind": "standard",
+      "wikiFile": "Disruptor minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/disruptor.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b9/Disruptor_minimap_icon.png/revision/latest?cb=20120717000931",
+      "sha256": "5ef4649fe72ffc8d6be1db0df1a7f03991e601e5771a0f4b663e65cc062bf49a",
+      "width": 32,
+      "height": 32
+    },
+    "doom": {
+      "hero": "Doom",
+      "kind": "standard",
+      "wikiFile": "Doom minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/doom.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/96/Doom_minimap_icon.png/revision/latest?cb=20130110213730",
+      "sha256": "3589c5b16d4ba393d0430004e9b6a40554c142097f5743f295b0ee8e08f206ff",
+      "width": 32,
+      "height": 32
+    },
+    "dragon_knight": {
+      "hero": "Dragon Knight",
+      "kind": "custom",
+      "wikiFile": "Davion of Dragon Hold Dragon Knight minimap icon.png",
+      "customCandidates": [
+        "Davion of Dragon Hold Dragon Knight minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/dragon_knight.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/09/Davion_of_Dragon_Hold_Dragon_Knight_minimap_icon.png/revision/latest?cb=20210625232924",
+      "sha256": "47e7e19d9123efe6cd06e09505f919470c4d817752b5334af7c2d08101be2c48",
+      "width": 32,
+      "height": 32
+    },
+    "drow_ranger": {
+      "hero": "Drow Ranger",
+      "kind": "standard",
+      "wikiFile": "Drow Ranger minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/drow_ranger.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/63/Drow_Ranger_minimap_icon.png/revision/latest?cb=20120717000933",
+      "sha256": "846bec55eff9bfdf998b5358fe399d01aed3262bf4ca71ca4bc301c0ca283f97",
+      "width": 32,
+      "height": 32
+    },
+    "earth_spirit": {
+      "hero": "Earth Spirit",
+      "kind": "standard",
+      "wikiFile": "Earth Spirit minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/earth_spirit.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1f/Earth_Spirit_minimap_icon.png/revision/latest?cb=20131115075911",
+      "sha256": "f93b475e196f62163a5c5dfc620244f84aa6abff1b3a633841922e9eadb02b62",
+      "width": 32,
+      "height": 32
+    },
+    "earthshaker": {
+      "hero": "Earthshaker",
+      "kind": "custom",
+      "wikiFile": "Planetfall Earthshaker minimap icon.png",
+      "customCandidates": [
+        "Planetfall Earthshaker minimap icon.png",
+        "Planetfall Alt Earthshaker minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/earthshaker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/85/Planetfall_Earthshaker_minimap_icon.png/revision/latest?cb=20190516215407",
+      "sha256": "73ab671363d38e43f88f0e39147cf1d1648107e837e6f2afb705f64cd5317b9c",
+      "width": 32,
+      "height": 32
+    },
+    "elder_titan": {
+      "hero": "Elder Titan",
+      "kind": "standard",
+      "wikiFile": "Elder Titan minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/elder_titan.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9f/Elder_Titan_minimap_icon.png/revision/latest?cb=20130501215254",
+      "sha256": "cac7fda35d54c3a44f3f5c612a5937923e529293ea3ca65e1c9bae96d2c49150",
+      "width": 32,
+      "height": 32
+    },
+    "ember_spirit": {
+      "hero": "Ember Spirit",
+      "kind": "standard",
+      "wikiFile": "Ember Spirit minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/ember_spirit.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fc/Ember_Spirit_minimap_icon.png/revision/latest?cb=20131114151731",
+      "sha256": "ff043b3410d6413a309597dbdc21fbbeb1d620276a1f707dee3f4887636e85af",
+      "width": 32,
+      "height": 32
+    },
+    "enchantress": {
+      "hero": "Enchantress",
+      "kind": "standard",
+      "wikiFile": "Enchantress minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/enchantress.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ef/Enchantress_minimap_icon.png/revision/latest?cb=20120717000935",
+      "sha256": "3e099111d78eb123156a726b8e6a57c4a6ee58b938b0ca40e26be631bd1b911f",
+      "width": 32,
+      "height": 32
+    },
+    "enigma": {
+      "hero": "Enigma",
+      "kind": "standard",
+      "wikiFile": "Enigma minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/enigma.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/03/Enigma_minimap_icon.png/revision/latest?cb=20120717000935",
+      "sha256": "954b6c0e2ce88999659447bb058c6c678248de1ea7f5003d7f449aae3b18abad",
+      "width": 32,
+      "height": 32
+    },
+    "faceless_void": {
+      "hero": "Faceless Void",
+      "kind": "standard",
+      "wikiFile": "Faceless Void minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/faceless_void.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8e/Faceless_Void_minimap_icon.png/revision/latest?cb=20150321000709",
+      "sha256": "163f44596ccd17ec8bc957d6269bdff2a74b8a2bcd3674ba240ed0ff067aee0e",
+      "width": 32,
+      "height": 32
+    },
+    "grimstroke": {
+      "hero": "Grimstroke",
+      "kind": "standard",
+      "wikiFile": "Grimstroke minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/grimstroke.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/bd/Grimstroke_minimap_icon.png/revision/latest?cb=20180825050619",
+      "sha256": "444158c46ea5e0a4c842f1e0d22c89c4ee5245aa69ad27d6b92bd87e99d897f1",
+      "width": 32,
+      "height": 32
+    },
+    "gyrocopter": {
+      "hero": "Gyrocopter",
+      "kind": "standard",
+      "wikiFile": "Gyrocopter minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/gyrocopter.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f8/Gyrocopter_minimap_icon.png/revision/latest?cb=20120717000937",
+      "sha256": "b0f4470b7d5cc939b368faf80c2aa0c45d8863fc6a5f39ce3b323c4a174f1580",
+      "width": 32,
+      "height": 32
+    },
+    "hoodwink": {
+      "hero": "Hoodwink",
+      "kind": "standard",
+      "wikiFile": "Hoodwink minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/hoodwink.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d0/Hoodwink_minimap_icon.png/revision/latest?cb=20201217233800",
+      "sha256": "4124ca852fa3ade2056a130ef4c0386aa49c858924e88b308fc525f9eeca15de",
+      "width": 32,
+      "height": 32
+    },
+    "huskar": {
+      "hero": "Huskar",
+      "kind": "standard",
+      "wikiFile": "Huskar minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/huskar.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/5b/Huskar_minimap_icon.png/revision/latest?cb=20120717000938",
+      "sha256": "1eea0ee9f7546d7d1a6ae1ff084a7d042d1f5df01e08e8314d49ef53ed91b506",
+      "width": 32,
+      "height": 32
+    },
+    "invoker": {
+      "hero": "Invoker",
+      "kind": "custom",
+      "wikiFile": "Acolyte of the Lost Arts Invoker minimap icon.png",
+      "customCandidates": [
+        "Acolyte of the Lost Arts Invoker minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/invoker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/fa/Acolyte_of_the_Lost_Arts_Invoker_minimap_icon.png/revision/latest?cb=20190720022737",
+      "sha256": "9ae12877040a5226b8a610eb8c4e50c90b060f847392715074994f9d29daf468",
+      "width": 32,
+      "height": 32
+    },
+    "io": {
+      "hero": "Io",
+      "kind": "custom",
+      "wikiFile": "Benevolent Companion Io minimap icon.png",
+      "customCandidates": [
+        "Benevolent Companion Io minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/io.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f7/Benevolent_Companion_Io_minimap_icon.png/revision/latest?cb=20170524013813",
+      "sha256": "9499fa622df1ec2742f040b048dbca44d037d5c2dae3b6d49b11c24b15295f82",
+      "width": 32,
+      "height": 32
+    },
+    "jakiro": {
+      "hero": "Jakiro",
+      "kind": "standard",
+      "wikiFile": "Jakiro minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/jakiro.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b6/Jakiro_minimap_icon.png/revision/latest?cb=20120717000940",
+      "sha256": "f6deaae6f2fb2010c4d9d1dd93201300d3af7df1015afa4688eef114f8a7c5ab",
+      "width": 32,
+      "height": 32
+    },
+    "juggernaut": {
+      "hero": "Juggernaut",
+      "kind": "custom",
+      "wikiFile": "Bladeform Legacy Juggernaut minimap icon.png",
+      "customCandidates": [
+        "Bladeform Legacy Juggernaut minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/juggernaut.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/94/Bladeform_Legacy_Juggernaut_minimap_icon.png/revision/latest?cb=20170316003249",
+      "sha256": "ccbc3ab150f11ae0ed3c4dcd2559956771ac7cb9f2cbc848d7ddf8ab91b4cda8",
+      "width": 32,
+      "height": 32
+    },
+    "keeper_of_the_light": {
+      "hero": "Keeper of the Light",
+      "kind": "standard",
+      "wikiFile": "Keeper of the Light minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/keeper_of_the_light.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/76/Keeper_of_the_Light_minimap_icon.png/revision/latest?cb=20120725222408",
+      "sha256": "b96c70453b8d5360c1ba852b0ba776f9494e782350b91b4d0e3d41613fd1c1cb",
+      "width": 32,
+      "height": 32
+    },
+    "kez": {
+      "hero": "Kez",
+      "kind": "file",
+      "wikiFile": "Kez minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/kez.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a6/Kez_minimap_icon.png/revision/latest?cb=20251014041502",
+      "sha256": "c9a2d043bc3818b72fbef953330d3c959283b7c04d329471f46468e4a7914994",
+      "width": 32,
+      "height": 32
+    },
+    "kunkka": {
+      "hero": "Kunkka",
+      "kind": "standard",
+      "wikiFile": "Kunkka minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/kunkka.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/5b/Kunkka_minimap_icon.png/revision/latest?cb=20120717000941",
+      "sha256": "706e2b301ad870cab4944b9a7bc5888f20310c93dc658a2d7c8290c9fed0e2ec",
+      "width": 32,
+      "height": 32
+    },
+    "legion_commander": {
+      "hero": "Legion Commander",
+      "kind": "custom",
+      "wikiFile": "Blades of Voth Domosh Legion Commander minimap icon.png",
+      "customCandidates": [
+        "Blades of Voth Domosh Legion Commander minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/legion_commander.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/eb/Blades_of_Voth_Domosh_Legion_Commander_minimap_icon.png/revision/latest?cb=20140130201029",
+      "sha256": "8403047929311a1f1815c4baab3960523f8d1f4b0e90728bdf2e700a2d939acb",
+      "width": 32,
+      "height": 32
+    },
+    "leshrac": {
+      "hero": "Leshrac",
+      "kind": "standard",
+      "wikiFile": "Leshrac minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/leshrac.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c8/Leshrac_minimap_icon.png/revision/latest?cb=20120717000941",
+      "sha256": "0b6372face4125699d250d0b16bf651707cb62892188faf10eddf8ca46688cc4",
+      "width": 32,
+      "height": 32
+    },
+    "lich": {
+      "hero": "Lich",
+      "kind": "standard",
+      "wikiFile": "Lich minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/lich.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/08/Lich_minimap_icon.png/revision/latest?cb=20120717000942",
+      "sha256": "04149bc9e443d42b86a20e55a3449610b01ebdbdfa8ff0cdbd0bf7b68217c559",
+      "width": 32,
+      "height": 32
+    },
+    "lifestealer": {
+      "hero": "Lifestealer",
+      "kind": "standard",
+      "wikiFile": "Lifestealer minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/lifestealer.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/74/Lifestealer_minimap_icon.png/revision/latest?cb=20120717000943",
+      "sha256": "ee1c4e6a02d3556f9f6dde51d189aa531d61fe77ac75a614e530a68c32d3db32",
+      "width": 32,
+      "height": 32
+    },
+    "lina": {
+      "hero": "Lina",
+      "kind": "custom",
+      "wikiFile": "Fiery Soul of the Slayer Lina minimap icon.png",
+      "customCandidates": [
+        "Fiery Soul of the Slayer Lina minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/lina.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4d/Fiery_Soul_of_the_Slayer_Lina_minimap_icon.png/revision/latest?cb=20130308085639",
+      "sha256": "fb98deb9a253b0ca069ff97002b6ccfd6bdf9b330581a8f286e55a4afbda1343",
+      "width": 32,
+      "height": 32
+    },
+    "lion": {
+      "hero": "Lion",
+      "kind": "standard",
+      "wikiFile": "Lion minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/lion.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/13/Lion_minimap_icon.png/revision/latest?cb=20130705234838",
+      "sha256": "721edccb3701f35953578376ab5247a9293b7154b3d0ee3d65a4108ac640f10d",
+      "width": 32,
+      "height": 32
+    },
+    "lone_druid": {
+      "hero": "Lone Druid",
+      "kind": "standard",
+      "wikiFile": "Lone Druid minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/lone_druid.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/08/Lone_Druid_minimap_icon.png/revision/latest?cb=20120717000946",
+      "sha256": "07c7b16b242467c6b4515695d49533e4304c492419244df58068685f24f3947b",
+      "width": 32,
+      "height": 32
+    },
+    "luna": {
+      "hero": "Luna",
+      "kind": "standard",
+      "wikiFile": "Luna minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/luna.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8c/Luna_minimap_icon.png/revision/latest?cb=20120717000947",
+      "sha256": "0e2cab686f5b08b05627e921543a8e73bda232ae2e5291b6efd43ea32568fe36",
+      "width": 32,
+      "height": 32
+    },
+    "lycan": {
+      "hero": "Lycan",
+      "kind": "standard",
+      "wikiFile": "Lycan minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/lycan.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4f/Lycan_minimap_icon.png/revision/latest?cb=20120717000948",
+      "sha256": "0df1f3dd1ec6ce9f676e72b3e350885ab3a483430f82cdca90c528d89d49a2a4",
+      "width": 32,
+      "height": 32
+    },
+    "magnus": {
+      "hero": "Magnus",
+      "kind": "standard",
+      "wikiFile": "Magnus minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/magnus.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7f/Magnus_minimap_icon.png/revision/latest?cb=20121001145556",
+      "sha256": "f9525ff18bd8ccef8c1c0c2b427995ca9616651587df9dbe0239a05d780c3dd3",
+      "width": 32,
+      "height": 32
+    },
+    "marci": {
+      "hero": "Marci",
+      "kind": "standard",
+      "wikiFile": "Marci minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/marci.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/ff/Marci_minimap_icon.png/revision/latest?cb=20211029112022",
+      "sha256": "0b6d3ef4bec64594c2e2eb276c1153fb5ea1fb7b0a6109f5cb77b328253fbafe",
+      "width": 32,
+      "height": 32
+    },
+    "mars": {
+      "hero": "Mars",
+      "kind": "standard",
+      "wikiFile": "Mars minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/mars.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/6c/Mars_minimap_icon.png/revision/latest?cb=20190305185537",
+      "sha256": "9f0eb2ac59a46b190872417311b639357bff22d8ff1328545db23d4a6c00b97f",
+      "width": 32,
+      "height": 32
+    },
+    "medusa": {
+      "hero": "Medusa",
+      "kind": "standard",
+      "wikiFile": "Medusa minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/medusa.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/64/Medusa_minimap_icon.png/revision/latest?cb=20130110072344",
+      "sha256": "8f0bee6e3045b2a277887d0457dbab371bbf30b0d3e52fd13499bf3f040e97b5",
+      "width": 32,
+      "height": 32
+    },
+    "meepo": {
+      "hero": "Meepo",
+      "kind": "standard",
+      "wikiFile": "Meepo minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/meepo.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/17/Meepo_minimap_icon.png/revision/latest?cb=20120725222447",
+      "sha256": "3e47101cd1e8d7b2cde2aaa090a1dd0b78ff64cf00a06da69fe08ce9fec915ac",
+      "width": 32,
+      "height": 32
+    },
+    "mirana": {
+      "hero": "Mirana",
+      "kind": "standard",
+      "wikiFile": "Mirana minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/mirana.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b3/Mirana_minimap_icon.png/revision/latest?cb=20120717000949",
+      "sha256": "fae20526b502e4b832f6cceba033cf891ee6886d7e9d01ee1de28dff78efffcf",
+      "width": 32,
+      "height": 32
+    },
+    "monkey_king": {
+      "hero": "Monkey King",
+      "kind": "custom",
+      "wikiFile": "Great Sage's Reckoning Monkey King minimap icon.png",
+      "customCandidates": [
+        "Great Sage's Reckoning Monkey King minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/monkey_king.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/4e/Great_Sage%27s_Reckoning_Monkey_King_minimap_icon.png/revision/latest?cb=20161211230930",
+      "sha256": "bb4a0fbbff2c4a15820975ed0c511d4cb98931fcbae42a6e9cc924fed36f37fa",
+      "width": 32,
+      "height": 32
+    },
+    "morphling": {
+      "hero": "Morphling",
+      "kind": "standard",
+      "wikiFile": "Morphling minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/morphling.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/13/Morphling_minimap_icon.png/revision/latest?cb=20120717000949",
+      "sha256": "a7dc9ccd10fcc75285c1361ee74f77f9eb6ab4d3066465bd4ecdf75fcaf396bf",
+      "width": 32,
+      "height": 32
+    },
+    "muerta": {
+      "hero": "Muerta",
+      "kind": "file",
+      "wikiFile": "Muerta minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/muerta.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/85/Muerta_minimap_icon.png/revision/latest?cb=20230308002006",
+      "sha256": "5e92c7c786705c1403b9401fe22f73c2378d9c55bbd42bfa91d48ff5bbaf2a32",
+      "width": 32,
+      "height": 32
+    },
+    "naga_siren": {
+      "hero": "Naga Siren",
+      "kind": "standard",
+      "wikiFile": "Naga Siren minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/naga_siren.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/6c/Naga_Siren_minimap_icon.png/revision/latest?cb=20120717000950",
+      "sha256": "bc3590b59a7760147fa3734ec53c74efddc391460673debf0859d0d28328b193",
+      "width": 32,
+      "height": 32
+    },
+    "natures_prophet": {
+      "hero": "Nature's Prophet",
+      "kind": "standard",
+      "wikiFile": "Nature's Prophet minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/natures_prophet.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a4/Nature%27s_Prophet_minimap_icon.png/revision/latest?cb=20120717000951",
+      "sha256": "b02445a8b5207647afb848aef385793b75e0b5d5b9ad5a8b4ac3ce8dff4eac2b",
+      "width": 32,
+      "height": 32
+    },
+    "necrophos": {
+      "hero": "Necrophos",
+      "kind": "standard",
+      "wikiFile": "Necrophos minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/necrophos.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/af/Necrophos_minimap_icon.png/revision/latest?cb=20120717000952",
+      "sha256": "2d3e3a2f887e41bcaea5c842878523ae3b51a95c1de843f8ab8fa7b646df5354",
+      "width": 32,
+      "height": 32
+    },
+    "night_stalker": {
+      "hero": "Night Stalker",
+      "kind": "standard",
+      "wikiFile": "Night Stalker minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/night_stalker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7f/Night_Stalker_minimap_icon.png/revision/latest?cb=20120717000952",
+      "sha256": "e55ed34a7979fb923b8c33c770361813cb7ddcb6e1fe32f69ace34c888f60a8c",
+      "width": 32,
+      "height": 32
+    },
+    "nyx_assassin": {
+      "hero": "Nyx Assassin",
+      "kind": "standard",
+      "wikiFile": "Nyx Assassin minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/nyx_assassin.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/aa/Nyx_Assassin_minimap_icon.png/revision/latest?cb=20120725222421",
+      "sha256": "ca2350921c7a3f5485f82b5e796084bc316c21c16de44028190a05d40982b65d",
+      "width": 32,
+      "height": 32
+    },
+    "ogre_magi": {
+      "hero": "Ogre Magi",
+      "kind": "custom",
+      "wikiFile": "Flockheart's Gamble Ogre Magi minimap icon.png",
+      "customCandidates": [
+        "Flockheart's Gamble Ogre Magi minimap icon.png",
+        "Flockheart's Gamble Alt Ogre Magi minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/ogre_magi.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8b/Flockheart%27s_Gamble_Ogre_Magi_minimap_icon.png/revision/latest?cb=20191219044519",
+      "sha256": "e61cf61a2ec4dcdf9c02bb871f974b171b7e1e003e66305014b1abe1a3e3a561",
+      "width": 32,
+      "height": 32
+    },
+    "omniknight": {
+      "hero": "Omniknight",
+      "kind": "standard",
+      "wikiFile": "Omniknight minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/omniknight.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/05/Omniknight_minimap_icon.png/revision/latest?cb=20120717000954",
+      "sha256": "c9acf8946e2e92ad25827bf3584eeac13cb958e7ace469b85c174b267a872356",
+      "width": 32,
+      "height": 32
+    },
+    "oracle": {
+      "hero": "Oracle",
+      "kind": "standard",
+      "wikiFile": "Oracle minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/oracle.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/61/Oracle_minimap_icon.png/revision/latest?cb=20141115023105",
+      "sha256": "b3f2a409ebc6184f0b62edd0172e6143a8391c3f82faf8fa1d737d0d8766009c",
+      "width": 32,
+      "height": 32
+    },
+    "outworld_destroyer": {
+      "hero": "Outworld Destroyer",
+      "kind": "standard",
+      "wikiFile": "Outworld Destroyer minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/outworld_destroyer.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d0/Outworld_Destroyer_minimap_icon.png/revision/latest?cb=20120717000955",
+      "sha256": "30c4d624e2e976cdee8355fd327f7f6201af9960dd1ba5d47eb7efe8b7e54507",
+      "width": 32,
+      "height": 32
+    },
+    "pangolier": {
+      "hero": "Pangolier",
+      "kind": "standard",
+      "wikiFile": "Pangolier minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/pangolier.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/80/Pangolier_minimap_icon.png/revision/latest?cb=20171030210811",
+      "sha256": "ea96528b41ad89c6bf6fc83890e7ec92cb47f122401f791079c479094003b2d3",
+      "width": 32,
+      "height": 32
+    },
+    "phantom_assassin": {
+      "hero": "Phantom Assassin",
+      "kind": "custom",
+      "wikiFile": "Manifold Paradox Phantom Assassin minimap icon.png",
+      "customCandidates": [
+        "Manifold Paradox Phantom Assassin minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/phantom_assassin.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f2/Manifold_Paradox_Phantom_Assassin_minimap_icon.png/revision/latest?cb=20141119055256",
+      "sha256": "b5de83ff9d93ccd7f24edf01fc9bcd330cc9396afd66aec90320ef83b0b4b568",
+      "width": 32,
+      "height": 32
+    },
+    "phantom_lancer": {
+      "hero": "Phantom Lancer",
+      "kind": "standard",
+      "wikiFile": "Phantom Lancer minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/phantom_lancer.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f9/Phantom_Lancer_minimap_icon.png/revision/latest?cb=20120717000956",
+      "sha256": "11639e7ac0a3fd2408d00d3b8e79434dfaec86fcabc95fd10d777a5af513876f",
+      "width": 32,
+      "height": 32
+    },
+    "phoenix": {
+      "hero": "Phoenix",
+      "kind": "standard",
+      "wikiFile": "Phoenix minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/phoenix.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/21/Phoenix_minimap_icon.png/revision/latest?cb=20140130195654",
+      "sha256": "ebd9cad8b60afdc702c63f4c817ad1f145d01dfda6295d756d204ab7c5de0e76",
+      "width": 32,
+      "height": 32
+    },
+    "primal_beast": {
+      "hero": "Primal Beast",
+      "kind": "standard",
+      "wikiFile": "Primal Beast minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/primal_beast.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/17/Primal_Beast_minimap_icon.png/revision/latest?cb=20220223235249",
+      "sha256": "1af0469ee9837fef9ce6d4ffa596f7dc797b4f57d9d30bbe3fb8ca0c039358b1",
+      "width": 32,
+      "height": 32
+    },
+    "puck": {
+      "hero": "Puck",
+      "kind": "standard",
+      "wikiFile": "Puck minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/puck.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/cf/Puck_minimap_icon.png/revision/latest?cb=20130613050809",
+      "sha256": "f6f470ce1de55053dc0f2af2ddfc27e7e2e1d135eb63174c163390fdc73369b0",
+      "width": 32,
+      "height": 32
+    },
+    "pudge": {
+      "hero": "Pudge",
+      "kind": "custom",
+      "wikiFile": "Feast of Abscession Pudge minimap icon.png",
+      "customCandidates": [
+        "Feast of Abscession Pudge minimap icon.png",
+        "The Toy Butcher Pudge minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/pudge.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/eb/Feast_of_Abscession_Pudge_minimap_icon.png/revision/latest?cb=20180403223958",
+      "sha256": "a28ea87bd2cca25bb1478389bcc14527b84a5be68974b4c406ac53a2098bf280",
+      "width": 32,
+      "height": 32
+    },
+    "pugna": {
+      "hero": "Pugna",
+      "kind": "standard",
+      "wikiFile": "Pugna minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/pugna.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/ab/Pugna_minimap_icon.png/revision/latest?cb=20120717000958",
+      "sha256": "70d42d8d875716b126ec7071bc8b8dbe397a830a050e12256d25c82537795400",
+      "width": 32,
+      "height": 32
+    },
+    "queen_of_pain": {
+      "hero": "Queen of Pain",
+      "kind": "custom",
+      "wikiFile": "Eminence of Ristul Queen of Pain minimap icon.png",
+      "customCandidates": [
+        "Eminence of Ristul Queen of Pain minimap icon.png",
+        "Eminence of Ristul Alt Queen of Pain minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/queen_of_pain.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/70/Eminence_of_Ristul_Queen_of_Pain_minimap_icon.png/revision/latest?cb=20200612065901",
+      "sha256": "9c36b684c68fddc0ba4567085830408be125909ded0ebdb6cc8cf27d2691bde0",
+      "width": 32,
+      "height": 32
+    },
+    "razor": {
+      "hero": "Razor",
+      "kind": "standard",
+      "wikiFile": "Razor minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/razor.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2b/Razor_minimap_icon.png/revision/latest?cb=20120717000959",
+      "sha256": "8fabc7422b3182552f3e31d3c82b241c1568493d3edf96c0c8575ac3ad723251",
+      "width": 32,
+      "height": 32
+    },
+    "riki": {
+      "hero": "Riki",
+      "kind": "standard",
+      "wikiFile": "Riki minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/riki.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a4/Riki_minimap_icon.png/revision/latest?cb=20120717001000",
+      "sha256": "84fbe0ab3a2bf97abad0e0e75c89333b552367e76a3b4d5abeb6d7ced4c5b8ba",
+      "width": 32,
+      "height": 32
+    },
+    "ringmaster": {
+      "hero": "Ringmaster",
+      "kind": "liquipedia",
+      "wikiFile": "Ringmaster mapicon dota2 gameasset.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/ringmaster.png",
+      "source": "https://liquipedia.net/commons/images/a/a8/Ringmaster_mapicon_dota2_gameasset.png",
+      "sha256": "a09e76d98de3a8ee62cd26455e2dc179b6b8b4dc314625ce590fa9d348237e7d",
+      "width": 32,
+      "height": 32
+    },
+    "rubick": {
+      "hero": "Rubick",
+      "kind": "custom",
+      "wikiFile": "The Magus Cypher Rubick minimap icon.png",
+      "customCandidates": [
+        "The Magus Cypher Rubick minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/rubick.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8c/The_Magus_Cypher_Rubick_minimap_icon.png/revision/latest?cb=20181220002232",
+      "sha256": "d117e86895721fe27b09c69c3429e45b0a2c3bb9b845031d1c588f2a60e9e767",
+      "width": 32,
+      "height": 32
+    },
+    "sand_king": {
+      "hero": "Sand King",
+      "kind": "standard",
+      "wikiFile": "Sand King minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/sand_king.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/9f/Sand_King_minimap_icon.png/revision/latest?cb=20120717001002",
+      "sha256": "14f8e927d6dfcc24d9e6ade325cbe5a66a01ba62ae313b7600dbaafb8d1d402f",
+      "width": 32,
+      "height": 32
+    },
+    "shadow_demon": {
+      "hero": "Shadow Demon",
+      "kind": "standard",
+      "wikiFile": "Shadow Demon minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/shadow_demon.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/3/35/Shadow_Demon_minimap_icon.png/revision/latest?cb=20120717001002",
+      "sha256": "117c3b8bc9080cd2498f32448c7629db1a949e5b20e4922e308c801eb4a49df9",
+      "width": 32,
+      "height": 32
+    },
+    "shadow_fiend": {
+      "hero": "Shadow Fiend",
+      "kind": "custom",
+      "wikiFile": "Demon Eater Shadow Fiend minimap icon.png",
+      "customCandidates": [
+        "Demon Eater Shadow Fiend minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/shadow_fiend.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b7/Demon_Eater_Shadow_Fiend_minimap_icon.png/revision/latest?cb=20140925012001",
+      "sha256": "90eac36c17e79cb135e7619d7665247a1a6afa48d3973fb7957410902a79f463",
+      "width": 32,
+      "height": 32
+    },
+    "shadow_shaman": {
+      "hero": "Shadow Shaman",
+      "kind": "standard",
+      "wikiFile": "Shadow Shaman minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/shadow_shaman.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/7/7e/Shadow_Shaman_minimap_icon.png/revision/latest?cb=20120717001004",
+      "sha256": "48b742090b7248c7e7f2d8a6f57e804565037b928d5753506469ab0e9777c622",
+      "width": 32,
+      "height": 32
+    },
+    "silencer": {
+      "hero": "Silencer",
+      "kind": "standard",
+      "wikiFile": "Silencer minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/silencer.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/0f/Silencer_minimap_icon.png/revision/latest?cb=20130603155204",
+      "sha256": "ff25188ebd62d4e28efd45b0145eb320d902ee1fbadee46167ddc672034caf0a",
+      "width": 32,
+      "height": 32
+    },
+    "skywrath_mage": {
+      "hero": "Skywrath Mage",
+      "kind": "standard",
+      "wikiFile": "Skywrath Mage minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/skywrath_mage.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/84/Skywrath_Mage_minimap_icon.png/revision/latest?cb=20130417223157",
+      "sha256": "ce245f95401c7d7ce09085b6af6277c8320f1cd675def208b89956f32ac74b47",
+      "width": 32,
+      "height": 32
+    },
+    "slardar": {
+      "hero": "Slardar",
+      "kind": "standard",
+      "wikiFile": "Slardar minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/slardar.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ef/Slardar_minimap_icon.png/revision/latest?cb=20161213013138",
+      "sha256": "8e0d9525ba3b83feaa2f97a5ac7b77d49f901886d289c1aa27422d102960c623",
+      "width": 32,
+      "height": 32
+    },
+    "slark": {
+      "hero": "Slark",
+      "kind": "standard",
+      "wikiFile": "Slark minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/slark.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1c/Slark_minimap_icon.png/revision/latest?cb=20121108022931",
+      "sha256": "e134649bab294d038720a5996d2236135be3b3809edda6fafb9eaafd924b1c02",
+      "width": 32,
+      "height": 32
+    },
+    "snapfire": {
+      "hero": "Snapfire",
+      "kind": "standard",
+      "wikiFile": "Snapfire minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/snapfire.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/e1/Snapfire_minimap_icon.png/revision/latest?cb=20191126183140",
+      "sha256": "9df526ddce7518453b59c9b239775296748319d7e3d420fd757dcbb971fe9ea0",
+      "width": 32,
+      "height": 32
+    },
+    "sniper": {
+      "hero": "Sniper",
+      "kind": "standard",
+      "wikiFile": "Sniper minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/sniper.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/f/f1/Sniper_minimap_icon.png/revision/latest?cb=20120717001007",
+      "sha256": "23565073a32926a09002e5f50a294ce74202c618139ff05274bd478ec4dd104b",
+      "width": 32,
+      "height": 32
+    },
+    "spectre": {
+      "hero": "Spectre",
+      "kind": "custom",
+      "wikiFile": "Phantom Advent Spectre minimap icon.png",
+      "customCandidates": [
+        "Phantom Advent Spectre minimap icon.png",
+        "Phantom Advent Alt Spectre minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/spectre.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b0/Phantom_Advent_Spectre_minimap_icon.png/revision/latest?cb=20210626171643",
+      "sha256": "9c0b521d7833868498568a85d89e0567d3c98b4e19f35b9ec9cecac56874d3ae",
+      "width": 32,
+      "height": 32
+    },
+    "spirit_breaker": {
+      "hero": "Spirit Breaker",
+      "kind": "standard",
+      "wikiFile": "Spirit Breaker minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/spirit_breaker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/90/Spirit_Breaker_minimap_icon.png/revision/latest?cb=20120717001009",
+      "sha256": "aaf1ee076b75b2f6211d8899ac7eee3130bf6c50d3801d68ddca5c40affd50f7",
+      "width": 32,
+      "height": 32
+    },
+    "storm_spirit": {
+      "hero": "Storm Spirit",
+      "kind": "standard",
+      "wikiFile": "Storm Spirit minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/storm_spirit.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d6/Storm_Spirit_minimap_icon.png/revision/latest?cb=20131114151729",
+      "sha256": "a0e93b32de2aeeb441fc290bdc7de04433bfa8c61683d0345d47858c1a422fc3",
+      "width": 32,
+      "height": 32
+    },
+    "sven": {
+      "hero": "Sven",
+      "kind": "standard",
+      "wikiFile": "Sven minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/sven.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1c/Sven_minimap_icon.png/revision/latest?cb=20120717001011",
+      "sha256": "32567911bcba6ca7af6a6baf7eb65dc7adb643f7964dcdea663fe2d4657ac0d0",
+      "width": 32,
+      "height": 32
+    },
+    "techies": {
+      "hero": "Techies",
+      "kind": "custom",
+      "wikiFile": "Swine of the Sunken Galley Techies minimap icon.png",
+      "customCandidates": [
+        "Swine of the Sunken Galley Techies minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/techies.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/18/Swine_of_the_Sunken_Galley_Techies_minimap_icon.png/revision/latest?cb=20140831132309",
+      "sha256": "58a578a5dd6fe25a214b8d2bcfaff6ac6bfa8bab94bd6ae3e0f0cdba4b480416",
+      "width": 32,
+      "height": 32
+    },
+    "templar_assassin": {
+      "hero": "Templar Assassin",
+      "kind": "standard",
+      "wikiFile": "Templar Assassin minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/templar_assassin.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/6/6b/Templar_Assassin_minimap_icon.png/revision/latest?cb=20120717001012",
+      "sha256": "28fd00a6497b2bc4f89ffd259ced05e87500838666f7db894170c0ec02731af2",
+      "width": 32,
+      "height": 32
+    },
+    "terrorblade": {
+      "hero": "Terrorblade",
+      "kind": "custom",
+      "wikiFile": "Fractal Horns of Inner Abysm Terrorblade minimap icon.png",
+      "customCandidates": [
+        "Fractal Horns of Inner Abysm Terrorblade minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/terrorblade.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/09/Fractal_Horns_of_Inner_Abysm_Terrorblade_minimap_icon.png/revision/latest?cb=20170524185712",
+      "sha256": "55a33ebef67cf391b605a6eb470db916d2d5caddc65353de63d640b032a85d70",
+      "width": 32,
+      "height": 32
+    },
+    "tidehunter": {
+      "hero": "Tidehunter",
+      "kind": "standard",
+      "wikiFile": "Tidehunter minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/tidehunter.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d4/Tidehunter_minimap_icon.png/revision/latest?cb=20120717001013",
+      "sha256": "5719c1e0648c23ce2aee81a69ed26ee29065cd366be473e73295b1165f163c50",
+      "width": 32,
+      "height": 32
+    },
+    "timbersaw": {
+      "hero": "Timbersaw",
+      "kind": "standard",
+      "wikiFile": "Timbersaw minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/timbersaw.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/4/49/Timbersaw_minimap_icon.png/revision/latest?cb=20121213000506",
+      "sha256": "d453bd3198bfaa29e24d2dd731c3678b8c22346d37a9d5076dd9f36ce1883b55",
+      "width": 32,
+      "height": 32
+    },
+    "tinker": {
+      "hero": "Tinker",
+      "kind": "standard",
+      "wikiFile": "Tinker minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/tinker.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/1/1b/Tinker_minimap_icon.png/revision/latest?cb=20120717001014",
+      "sha256": "7e3e7b11a044b063ec3900a2475f5040cd1674886ce61f4a2af0b927e170f872",
+      "width": 32,
+      "height": 32
+    },
+    "tiny": {
+      "hero": "Tiny",
+      "kind": "standard",
+      "wikiFile": "Tiny minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/tiny.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b2/Tiny_minimap_icon.png/revision/latest?cb=20120717001015",
+      "sha256": "fca144a835d8d82c8723cb364a3249e89b83f74898f79b437f00402637e8968f",
+      "width": 32,
+      "height": 32
+    },
+    "treant_protector": {
+      "hero": "Treant Protector",
+      "kind": "standard",
+      "wikiFile": "Treant Protector minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/treant_protector.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8f/Treant_Protector_minimap_icon.png/revision/latest?cb=20120717001015",
+      "sha256": "f41102eb3edf1ac14f5630fade9e2399aad25fe718e62c37c542573d6d7b702c",
+      "width": 32,
+      "height": 32
+    },
+    "troll_warlord": {
+      "hero": "Troll Warlord",
+      "kind": "standard",
+      "wikiFile": "Troll Warlord minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/troll_warlord.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/a/a2/Troll_Warlord_minimap_icon.png/revision/latest?cb=20130117014619",
+      "sha256": "54530db05cdee1fc9509becfb220886d40bc830e8e9ce7856647c0988b020d89",
+      "width": 32,
+      "height": 32
+    },
+    "tusk": {
+      "hero": "Tusk",
+      "kind": "standard",
+      "wikiFile": "Tusk minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/tusk.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/c3/Tusk_minimap_icon.png/revision/latest?cb=20130213223219",
+      "sha256": "7b705b5020b041a106f8a561a1e37d7695356b4e2220e48705f35b856fa20b17",
+      "width": 32,
+      "height": 32
+    },
+    "underlord": {
+      "hero": "Underlord",
+      "kind": "standard",
+      "wikiFile": "Underlord minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/underlord.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/29/Underlord_minimap_icon.png/revision/latest?cb=20160823173932",
+      "sha256": "16f78ccb723bc856b8a1a267298036dc73ac19375566445ae464658a6c82602e",
+      "width": 32,
+      "height": 32
+    },
+    "undying": {
+      "hero": "Undying",
+      "kind": "standard",
+      "wikiFile": "Undying minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/undying.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8a/Undying_minimap_icon.png/revision/latest?cb=20120717001016",
+      "sha256": "ed90372bf94e2a1701f9bf7bd0b447679b64eb73d6a04d7b1af050cbce325eaf",
+      "width": 32,
+      "height": 32
+    },
+    "ursa": {
+      "hero": "Ursa",
+      "kind": "standard",
+      "wikiFile": "Ursa minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/ursa.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/e/ee/Ursa_minimap_icon.png/revision/latest?cb=20120717001017",
+      "sha256": "c28a3a61eec1d8f6a5d8f415b71f7b80d9811c8efb42603153aadb513e614770",
+      "width": 32,
+      "height": 32
+    },
+    "vengeful_spirit": {
+      "hero": "Vengeful Spirit",
+      "kind": "standard",
+      "wikiFile": "Vengeful Spirit minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/vengeful_spirit.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/09/Vengeful_Spirit_minimap_icon.png/revision/latest?cb=20130329200732",
+      "sha256": "bba1a7607f3c2a236e8833c3ff94799c36b682e3935ee7fa20584ae093bd99b1",
+      "width": 32,
+      "height": 32
+    },
+    "venomancer": {
+      "hero": "Venomancer",
+      "kind": "standard",
+      "wikiFile": "Venomancer minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/venomancer.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/9/95/Venomancer_minimap_icon.png/revision/latest?cb=20131124183639",
+      "sha256": "daa5408029213ca5e5df11506101a4782c66a887c4adc635bf347991ac10aa8a",
+      "width": 32,
+      "height": 32
+    },
+    "viper": {
+      "hero": "Viper",
+      "kind": "standard",
+      "wikiFile": "Viper minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/viper.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/c/cb/Viper_minimap_icon.png/revision/latest?cb=20161212232039",
+      "sha256": "c96582ee32b55a07299d09b15c1174ef66f06b44f80ece77068f57fc9af2ca85",
+      "width": 32,
+      "height": 32
+    },
+    "visage": {
+      "hero": "Visage",
+      "kind": "standard",
+      "wikiFile": "Visage minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/visage.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/2/2f/Visage_minimap_icon.png/revision/latest?cb=20120725222430",
+      "sha256": "9fcb4bc943c9a566d77cd2e9265ff74678b2a359763fa3729fe992934ab3a3e0",
+      "width": 32,
+      "height": 32
+    },
+    "void_spirit": {
+      "hero": "Void Spirit",
+      "kind": "standard",
+      "wikiFile": "Void Spirit minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/void_spirit.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/02/Void_Spirit_minimap_icon.png/revision/latest?cb=20191126183154",
+      "sha256": "3ef3b06bc8718b9301bff43c96d844c777c5f4063151c4d8774cb5f3ce4d2704",
+      "width": 32,
+      "height": 32
+    },
+    "warlock": {
+      "hero": "Warlock",
+      "kind": "standard",
+      "wikiFile": "Warlock minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/warlock.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d3/Warlock_minimap_icon.png/revision/latest?cb=20120717001020",
+      "sha256": "134aa87b13622811142aa98af72b4f5d2628f5d74d5e017cf1bd5ed72ece56b2",
+      "width": 32,
+      "height": 32
+    },
+    "weaver": {
+      "hero": "Weaver",
+      "kind": "standard",
+      "wikiFile": "Weaver minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/weaver.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d5/Weaver_minimap_icon.png/revision/latest?cb=20120717001021",
+      "sha256": "11bcb0438fc5bc6ef156200aa1da89a748487de69c0f205603f6ed531a3aa761",
+      "width": 32,
+      "height": 32
+    },
+    "windranger": {
+      "hero": "Windranger",
+      "kind": "custom",
+      "wikiFile": "Compass of the Rising Gale Windranger minimap icon.png",
+      "customCandidates": [
+        "Compass of the Rising Gale Windranger minimap icon.png",
+        "Compass of the Rising Gale Alt Windranger minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/windranger.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/5/57/Compass_of_the_Rising_Gale_Windranger_minimap_icon.png/revision/latest?cb=20200905123403",
+      "sha256": "963dde8b553f47176ceb6606728cf93c6cd89cc93551354d3969a662e52948f3",
+      "width": 32,
+      "height": 32
+    },
+    "winter_wyvern": {
+      "hero": "Winter Wyvern",
+      "kind": "standard",
+      "wikiFile": "Winter Wyvern minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/winter_wyvern.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/0/06/Winter_Wyvern_minimap_icon.png/revision/latest?cb=20150211184129",
+      "sha256": "9ff7babedb53857f54f85f40000c92f11dc2ebccfb76c5f9d5a6e92ba645ffe3",
+      "width": 32,
+      "height": 32
+    },
+    "witch_doctor": {
+      "hero": "Witch Doctor",
+      "kind": "standard",
+      "wikiFile": "Witch Doctor minimap icon.png",
+      "customCandidates": [],
+      "path": "assets/images/hero-minimap-icons/witch_doctor.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/b/b6/Witch_Doctor_minimap_icon.png/revision/latest?cb=20120717001022",
+      "sha256": "737197fadabab7dbf005027d68687283b4c5152e228539b7329336a16e2fc59b",
+      "width": 32,
+      "height": 32
+    },
+    "wraith_king": {
+      "hero": "Wraith King",
+      "kind": "custom",
+      "wikiFile": "Crown of the One True King Wraith King minimap icon.png",
+      "customCandidates": [
+        "Crown of the One True King Wraith King minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/wraith_king.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/d/d3/Crown_of_the_One_True_King_Wraith_King_minimap_icon.png/revision/latest?cb=20200528123844",
+      "sha256": "ab29bffd8cfecd972ca6cb9d5afc7b0a031f322d1c7ec401d86dedec975e48b4",
+      "width": 32,
+      "height": 32
+    },
+    "zeus": {
+      "hero": "Zeus",
+      "kind": "custom",
+      "wikiFile": "Tempest Helm of the Thundergod Zeus minimap icon.png",
+      "customCandidates": [
+        "Tempest Helm of the Thundergod Zeus minimap icon.png"
+      ],
+      "path": "assets/images/hero-minimap-icons/zeus.png",
+      "source": "https://static.wikia.nocookie.net/dota2_gamepedia/images/8/8c/Tempest_Helm_of_the_Thundergod_Zeus_minimap_icon.png/revision/latest?cb=20151217003334",
+      "sha256": "f2b8f2ee2f7af2b5ed53a3704253a16a2e263b976494ccfe63c0c3934836166b",
+      "width": 32,
+      "height": 32
+    }
+  }
+}
