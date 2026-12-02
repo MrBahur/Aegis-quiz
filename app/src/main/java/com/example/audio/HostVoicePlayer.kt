@@ -33,9 +33,8 @@ data class HostVoiceUiState(
 )
 
 /**
- * Plays authentic Dota 2 hero voice MP3 audio on the Host's screen when a question appears,
- * with automatic pre-fetching during GET_READY and clean on-device TextToSpeech fallback
- * when offline or if a specific line's audio clip is unavailable.
+ * Plays hero voices during questions and classic Dota 2 announcer cues at reveal.
+ * Hero voices are prefetched during GET_READY and fall back to on-device TextToSpeech.
  */
 class HostVoicePlayer(
     private val appContext: Context,
@@ -124,6 +123,33 @@ class HostVoicePlayer(
             } else {
                 triggerTtsFallback(quoteText)
             }
+        }
+    }
+
+    fun playKillstreak(streak: Int) {
+        val clip = when (streak) {
+            2 -> R.raw.double_kill
+            3 -> R.raw.triple_kill_killing_spree
+            4 -> R.raw.dominating
+            5 -> R.raw.mega_kill
+            6 -> R.raw.unstoppable
+            7 -> R.raw.wicked_sick
+            8 -> R.raw.monster_kill
+            9 -> R.raw.godlike
+            10 -> R.raw.beyond_godlike
+            else -> return
+        }
+        if (_state.value.isMuted) return
+
+        stop()
+        try {
+            val player = MediaPlayer.create(appContext, clip) ?: return
+            mediaPlayer = player
+            player.setOnCompletionListener { if (mediaPlayer === it) releaseMediaPlayerOnly() }
+            player.start()
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to play announcer cue for streak $streak", e)
+            releaseMediaPlayerOnly()
         }
     }
 

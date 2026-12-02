@@ -390,6 +390,12 @@ class LiveRoomViewModel(
 
             RoomStatus.REVEAL -> {
                 _remainingMs.value = 0L
+                if (current.status == RoomStatus.QUESTION) {
+                    val highestMilestone = _players.value.asSequence()
+                        .filter { it.lastRoundIndex == nextIndex && it.lastAnswerCorrect && it.streak in 2..10 }
+                        .maxOfOrNull { it.streak }
+                    highestMilestone?.let(voicePlayer::playKillstreak)
+                }
             }
 
             else -> {
