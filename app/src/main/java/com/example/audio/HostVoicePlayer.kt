@@ -33,7 +33,9 @@ enum class VoicePlaybackStatus {
 data class HostVoiceUiState(
     val status: VoicePlaybackStatus = VoicePlaybackStatus.IDLE,
     val isMuted: Boolean = false,
-    val sourceLabel: String? = null
+    val sourceLabel: String? = null,
+    /** Silent match chosen at setup: stays muted for the whole match and hides the voice controls. */
+    val soundOff: Boolean = false
 )
 
 /**
@@ -48,9 +50,16 @@ data class HostVoiceUiState(
  */
 class HostVoicePlayer(
     private val appContext: Context,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val soundOff: Boolean = false
 ) {
-    private val _state = MutableStateFlow(HostVoiceUiState())
+    private val _state = MutableStateFlow(
+        if (soundOff) {
+            HostVoiceUiState(status = VoicePlaybackStatus.MUTED, isMuted = true, soundOff = true)
+        } else {
+            HostVoiceUiState()
+        }
+    )
     val state: StateFlow<HostVoiceUiState> = _state.asStateFlow()
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -206,6 +215,7 @@ class HostVoicePlayer(
     }
 
     fun replay() = onMain {
+        if (soundOff) return@onMain
         val qId = lastQuoteId ?: return@onMain
         val quote = lastQuoteText ?: return@onMain
         if (_state.value.isMuted) {
@@ -215,6 +225,7 @@ class HostVoicePlayer(
     }
 
     fun toggleMute() = onMain {
+        if (soundOff) return@onMain
         val nowMuted = !_state.value.isMuted
         if (nowMuted) {
             generation++

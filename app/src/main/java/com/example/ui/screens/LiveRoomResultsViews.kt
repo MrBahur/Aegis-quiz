@@ -159,7 +159,7 @@ internal fun RevealPhaseView(
                             totalVotes = totalVotes,
                             voteDenom = voteDenom
                         )
-                        if (data.isHost) {
+                        if (data.isHost && !data.hostVoiceState.soundOff) {
                             HostVoiceControlBar(
                                 voiceState = data.hostVoiceState,
                                 onReplay = onReplayVoice,
@@ -199,7 +199,7 @@ internal fun RevealPhaseView(
                         voteDenom = voteDenom
                     )
                 }
-                if (data.isHost) {
+                if (data.isHost && !data.hostVoiceState.soundOff) {
                     HostVoiceControlBar(
                         voiceState = data.hostVoiceState,
                         onReplay = onReplayVoice,

@@ -165,7 +165,9 @@ sealed class RoomSessionConfig {
         val roundCount: Int,
         val timeLimitSec: Int,
         val attributeFilter: AttributeFilter,
-        val hostParticipating: Boolean
+        val hostParticipating: Boolean,
+        /** False starts the match with hero voices and announcer cues muted. */
+        val soundEnabled: Boolean = true
     ) : RoomSessionConfig()
 
     data class JoinSession(
@@ -180,7 +182,9 @@ sealed class RoomSessionConfig {
         val playerAvatar: HeroAttribute,
         val roundCount: Int,
         val timeLimitSec: Int,
-        val attributeFilter: AttributeFilter
+        val attributeFilter: AttributeFilter,
+        /** False starts the practice with hero voices and announcer cues muted. */
+        val soundEnabled: Boolean = true
     ) : RoomSessionConfig()
 }
 

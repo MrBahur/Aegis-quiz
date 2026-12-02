@@ -23,6 +23,8 @@
     <string name="host_attribute_label">Hero Attribute Pool</string>
     <string name="host_plays_label">Host Plays Too</string>
     <string name="host_plays_desc">Turn off for Host Screen Only mode</string>
+    <string name="sound_enabled_label">Hero Voices</string>
+    <string name="sound_enabled_desc">Turn off for a silent match. Everyone reads the line, and sound can\'t be turned on mid-game.</string>
     <string name="host_open_lobby">Open Local Lobby</string>
 
     <string name="join_sheet_title">Join Wi-Fi Room</string>
