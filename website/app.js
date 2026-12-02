@@ -110,10 +110,8 @@ const FAST_REVEAL_MS = 650;
 const MAX_PLAYERS = 40;
 const STALE_PLAYER_MS = 12000;
 const ATTRS = ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"];
-const ATTR_SHORT = { STRENGTH: "STR", AGILITY: "AGI", INTELLIGENCE: "INT", UNIVERSAL: "UNI" };
 const ATTR_LABEL = { STRENGTH: "Strength", AGILITY: "Agility", INTELLIGENCE: "Intelligence", UNIVERSAL: "Universal" };
 const POOL_LABEL = { ALL: "All Heroes", ...ATTR_LABEL };
-const TILE_COLORS = ["#D92D20", "#1570EF", "#D97706", "#0E9F6E"];
 const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
 function heroInitials(name) {
@@ -1027,18 +1025,24 @@ class ClientSession {
 }
 
 // ---------------------------------------------------------------------------
-// UI
+// UI — "Battle HUD" theme (see styles.css). Rendering only: every game action
+// below calls the same HostSession / ClientSession methods as before.
 // ---------------------------------------------------------------------------
 
 const viewEl = document.getElementById("view");
-const headerPill = document.getElementById("headerPill");
-const leaveBtn = document.getElementById("leaveBtn");
 const toastEl = document.getElementById("toast");
+const HOTKEYS = ["Q", "W", "E", "R"];
+const NAME_MAX = 24;
+const TIME_MIN = 10;
+const TIME_MAX = 20;
+const reducedMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
 const ui = {
   screen: "hub",
   session: null,
   lastKey: "",
+  phaseKey: "",
+  enterTimer: null,
   form: {
     name: store.get("aegis-name", ""),
     avatar: store.get("aegis-avatar", "STRENGTH"),
@@ -1048,7 +1052,11 @@ const ui = {
     hostPlays: true,
     code: ""
   },
-  error: ""
+  error: "",
+  showBoard: false,
+  seenUids: null,
+  lockSeen: null,
+  waveProgress: 0
 };
 
 let toastTimer = null;
@@ -1068,124 +1076,154 @@ function setUrlCode(code) {
   history.replaceState(null, "", url);
 }
 
-function crest(attr) {
-  return `<span class="crest ${escapeHtml(attr)}" aria-label="${escapeHtml(ATTR_LABEL[attr] || attr)} crest">${escapeHtml(ATTR_SHORT[attr] || "?")}</span>`;
-}
+const ROUND_OPTIONS = [[5, "5"], [10, "10"], [15, "15"], [20, "20"]];
+const POOL_OPTIONS = [["ALL", "All heroes"], ["STRENGTH", "Strength"], ["AGILITY", "Agility"], ["INTELLIGENCE", "Intelligence"], ["UNIVERSAL", "Universal"]];
 
-function segGroup(group, options, current) {
-  return `<div class="seg" role="group">${options.map(([value, label]) => `
-    <button type="button" data-seg="${group}" data-value="${escapeHtml(value)}" aria-pressed="${String(value) === String(current)}">${escapeHtml(label)}</button>
+function segGroup(group, options, current, cls = "seg") {
+  return `<div class="${cls}" role="group">${options.map(([value, label]) => `
+    <button type="button" class="choice" data-seg="${group}" data-value="${escapeHtml(value)}" id="${group}_option_${escapeHtml(String(value).toLowerCase())}" aria-pressed="${String(value) === String(current)}">${escapeHtml(label)}</button>
   `).join("")}</div>`;
 }
 
-const AVATAR_OPTIONS = ATTRS.map((a) => [a, ATTR_SHORT[a]]);
-const ROUND_OPTIONS = [[5, "5"], [10, "10"], [15, "15"], [20, "20"]];
-const TIMER_OPTIONS = [[10, "10s Blitz"], [15, "15s Classic"], [20, "20s Relaxed"]];
-const POOL_OPTIONS = [["ALL", "All"], ["STRENGTH", "STR"], ["AGILITY", "AGI"], ["INTELLIGENCE", "INT"], ["UNIVERSAL", "UNI"]];
-
-function errorBox() {
-  return ui.error ? `<div class="error-box" role="alert">${escapeHtml(ui.error)}</div>` : "";
+function topbar(left, right = "", mid = "") {
+  return `<div class="topbar"><div>${left}</div>${mid ? `<div class="mid">${mid}</div>` : ""}<div>${right}</div></div>`;
 }
+
+function backButton() {
+  return `<button type="button" class="link-btn" data-action="nav" data-to="hub" id="back_button">‹ Back</button>`;
+}
+
+function leaveButton(session) {
+  const label = session.solo ? "Exit" : session.isHost ? "Close room" : "Leave";
+  return `<button type="button" class="link-btn danger" data-action="leave-confirm" id="leave_room_button">${label}</button>`;
+}
+
+function rulesSummary(st) {
+  return `${st.roundCount} rounds · ${st.timeLimitSec}s · ${POOL_LABEL[st.attributeFilter] || "All Heroes"}`;
+}
+
+function statusLine(id, text, tone = "") {
+  return `<div class="status-line ${tone}" id="${id}" ${tone === "bad" ? `role="alert"` : ""}><span class="dot"></span>${escapeHtml(text)}</div>`;
+}
+
+const CODE_HINT = "6 characters, shown on the host's screen";
 
 // ---- Static screens --------------------------------------------------------
 
 function renderHub() {
+  const lineCount = HEROES.reduce((n, h) => n + h.lines.length, 0);
   return `
-    <section class="hero-banner">
-      <div class="copy">
-        <h1>Aegis Quiz</h1>
-        <p>Hear a Dota 2 hero line, name the hero first. Live Kahoot-style trivia for your whole party. No accounts, no installs.</p>
+    <section class="screen home">
+      <div class="home-grid" aria-hidden="true"></div>
+      <div class="meta-row meta"><span>WEB EDITION</span><span>${HEROES.length} HEROES · ${lineCount} LINES</span></div>
+      <div class="home-hero">
+        <div class="home-icon cut"><img class="cut" src="assets/icon.jpg" alt="" /></div>
+        <h1 class="home-title">Aegis<br /><span>Quiz</span></h1>
+        <p class="home-tagline">Hear the voice line. Name the hero. The top score claims the Aegis.</p>
       </div>
-    </section>
-    <div class="mode-grid">
-      <button type="button" class="mode-card" data-action="nav" data-to="host" id="host_room_button">
-        <span class="icon" aria-hidden="true">🛡️</span>
-        <strong>Host a Room</strong>
-        <span class="sub">Put this screen on a TV or laptop. It plays the hero voices and runs the match.</span>
-      </button>
-      <button type="button" class="mode-card" data-action="nav" data-to="join" id="join_room_button">
-        <span class="icon" aria-hidden="true">⚔️</span>
-        <strong>Join a Room</strong>
-        <span class="sub">Enter the 6-character code from the host's screen and play from your phone.</span>
-      </button>
-      <button type="button" class="mode-card" data-action="nav" data-to="solo" id="solo_practice_button">
-        <span class="icon" aria-hidden="true">🎧</span>
-        <strong>Solo Practice</strong>
-        <span class="sub">Play alone against the clock with real hero voices.</span>
-      </button>
-    </div>
-    <section class="card">
-      <h2>How it works</h2>
-      <ol class="how">
-        <li><span class="n">1</span><span>One person hosts a room. Their screen shows the room code and plays each hero's real voice line.</span></li>
-        <li><span class="n">2</span><span>Everyone else opens this site on their phone and joins with the code. They can be on any network.</span></li>
-        <li><span class="n">3</span><span>Pick the hero who said the line. Faster correct answers score more, and streaks earn killstreak bonuses.</span></li>
-      </ol>
-      <p class="sub" style="margin-top:14px;">${HEROES.length} heroes · ${HEROES.reduce((n, h) => n + h.lines.length, 0)} authentic hero lines</p>
-    </section>
-  `;
+      <div class="home-actions">
+        <button type="button" class="btn btn-primary split" data-action="nav" data-to="join" id="join_room_button">
+          <span>Join match</span><span class="aside">Enter code ›</span>
+        </button>
+        <button type="button" class="btn btn-secondary split cut-border" data-action="nav" data-to="host" id="host_room_button">
+          <span>Host a match</span><span class="aside">Create room ›</span>
+        </button>
+        <button type="button" class="solo-link" data-action="nav" data-to="solo" id="solo_practice_button">
+          <span>Solo practice</span><span>Play alone ›</span>
+        </button>
+        <p class="attribution">
+          Fan-made trivia. Dota 2 and hero voice lines are property of Valve. Voice clips and hero minimap icons sourced from the
+          <a href="https://dota2.fandom.com/wiki/Chat_Wheel/Dota_Plus" target="_blank" rel="noopener">Dota 2 Wiki</a>
+          and <a href="https://liquipedia.net/commons/File:Ringmaster_mapicon_dota2_gameasset.png" target="_blank" rel="noopener">Liquipedia</a> (CC BY-SA 3.0).
+        </p>
+      </div>
+    </section>`;
 }
 
-function nameField() {
+function nameField(placeholder) {
   return `
     <div class="field">
-      <label for="nameInput">Arena nickname</label>
-      <input type="text" id="nameInput" data-field="name" maxlength="24" placeholder="e.g. InvokerMain" autocomplete="nickname" value="${escapeHtml(ui.form.name)}" />
-    </div>
+      <label class="label" for="nameInput">Call sign</label>
+      <div class="input-wrap">
+        <input type="text" id="nameInput" data-field="name" maxlength="${NAME_MAX}" placeholder="${escapeHtml(placeholder)}" autocomplete="nickname" value="${escapeHtml(ui.form.name)}" />
+        <span class="meta" id="nameCount">${ui.form.name.length}/${NAME_MAX}</span>
+      </div>
+    </div>`;
+}
+
+function timeSlider() {
+  const v = ui.form.timeLimitSec;
+  const pct = ((v - TIME_MIN) / (TIME_MAX - TIME_MIN)) * 100;
+  return `
     <div class="field">
-      <span class="label">Hero attribute crest</span>
-      ${segGroup("avatar", AVATAR_OPTIONS, ui.form.avatar)}
+      <div class="slider-head"><label class="label" for="timeInput">Answer time</label><span class="val" id="timeVal">${v}s</span></div>
+      <input type="range" class="slider" id="timeInput" data-field="timeLimitSec" min="${TIME_MIN}" max="${TIME_MAX}" step="5" value="${v}" style="--pct:${pct}%" aria-valuetext="${v} seconds" />
+      <div class="slider-scale meta"><span>${TIME_MIN}s</span><span>15s</span><span>${TIME_MAX}s</span></div>
     </div>`;
 }
 
 function matchFields() {
   return `
     <div class="field"><span class="label">Rounds</span>${segGroup("roundCount", ROUND_OPTIONS, ui.form.roundCount)}</div>
-    <div class="field"><span class="label">Answer timer</span>${segGroup("timeLimitSec", TIMER_OPTIONS, ui.form.timeLimitSec)}</div>
-    <div class="field"><span class="label">Hero pool</span>${segGroup("pool", POOL_OPTIONS, ui.form.pool)}</div>`;
+    ${timeSlider()}
+    <div class="field"><span class="label">Hero pool</span>${segGroup("pool", POOL_OPTIONS, ui.form.pool, "chips")}</div>`;
 }
 
 function renderHostSetup() {
   return `
-    <button type="button" class="back-link" data-action="nav" data-to="hub">← Back</button>
-    <section class="card">
-      <h1>Host a Room</h1>
-      <p class="sub">Your browser runs the match. Keep this tab open and in front until the game ends, and turn your volume up.</p>
-      ${nameField()}
+    <section class="screen">
+      ${topbar(backButton(), `<span class="meta">HOST A MATCH</span>`)}
+      <h1 class="title">Match rules</h1>
+      ${nameField("e.g. InvokerMain")}
       ${matchFields()}
-      <button type="button" class="toggle-row" role="switch" data-action="toggle-hostplays" id="host_plays_toggle" aria-checked="${ui.form.hostPlays}">
-        <span><strong>I'm playing too</strong><br /><span class="sub">Turn off if this screen is a shared TV.</span></span>
-        <span class="switch" aria-hidden="true"></span>
-      </button>
-      <button type="button" class="primary-btn" data-action="create-room" id="create_room_button">Create Room</button>
-      ${errorBox()}
+      <div class="toggles">
+        <button type="button" class="toggle-row" role="switch" data-action="toggle-hostplays" id="host_plays_toggle" aria-checked="${ui.form.hostPlays}">
+          <span class="copy"><strong>I'm playing too</strong><span>Turn off if this screen is a shared TV.</span></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+      </div>
+      <p class="body-copy" style="font-size:14px;">Your browser runs the match. Keep this tab open and in front, with the volume up.</p>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" data-action="create-room" id="create_room_button">Create room</button>
+      ${ui.error ? statusLine("hostError", ui.error, "bad") : ""}
     </section>`;
 }
 
+function codeBoxes(code) {
+  const active = Math.min(code.length, 5);
+  return Array.from({ length: 6 }, (_, i) =>
+    `<div class="code-box cut-border ${i === active ? "active" : ""}">${escapeHtml(code[i] || "")}</div>`).join("");
+}
+
 function renderJoin() {
+  const code = ui.form.code;
   return `
-    <button type="button" class="back-link" data-action="nav" data-to="hub">← Back</button>
-    <section class="card">
-      <h1>Enter the Live Arena</h1>
-      <p class="sub">Type the room code shown on the host's screen.</p>
+    <section class="screen">
+      ${topbar(backButton(), `<span class="meta">JOIN MATCH</span>`)}
+      <h1 class="title">Enter<br />the lane</h1>
       <div class="field">
-        <label for="codeInput">6-character room code</label>
-        <input type="text" id="codeInput" data-field="code" class="code-input" maxlength="6" placeholder="K7M9P2" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escapeHtml(ui.form.code)}" />
+        <label class="label" for="codeInput">Room code</label>
+        <div class="code-field">
+          <input type="text" id="codeInput" data-field="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${escapeHtml(code)}" aria-describedby="codeStatus" />
+          <div class="code-boxes" id="codeBoxes" aria-hidden="true">${codeBoxes(code)}</div>
+        </div>
+        ${ui.error ? statusLine("codeStatus", ui.error, "bad") : statusLine("codeStatus", CODE_HINT)}
       </div>
-      ${nameField()}
-      <button type="button" class="primary-btn" data-action="join-room" id="join_submit_button">Enter Arena</button>
-      ${errorBox()}
+      ${nameField("e.g. Kotl_main")}
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" data-action="join-room" id="join_submit_button">Ready up</button>
     </section>`;
 }
 
 function renderSoloSetup() {
   return `
-    <button type="button" class="back-link" data-action="nav" data-to="hub">← Back</button>
-    <section class="card">
-      <h1>Solo Practice</h1>
-      <p class="sub">Just you and the heroes. The voice line plays on this device.</p>
+    <section class="screen">
+      ${topbar(backButton(), `<span class="meta">SOLO PRACTICE</span>`)}
+      <h1 class="title">Solo practice</h1>
+      <p class="body-copy">Just you and the heroes. The voice line plays on this device.</p>
       ${matchFields()}
-      <button type="button" class="primary-btn" data-action="start-solo" id="start_solo_button">Start Practice</button>
+      <div class="spacer"></div>
+      <button type="button" class="btn btn-primary" data-action="start-solo" id="start_solo_button">Start practice</button>
     </section>`;
 }
 
@@ -1194,95 +1232,166 @@ function renderSoloSetup() {
 const VOICE_LABEL = {
   IDLE: "Hero voice ready",
   LOADING: "Summoning hero voice…",
-  PLAYING: "🔊 Playing hero voice",
-  SPOKEN: "🗣️ Clip unavailable, reading the line aloud",
-  READY: "Hero voice ready to replay",
-  MUTED: "🔇 Hero voice muted",
-  BLOCKED: "Browser blocked autoplay. Tap Replay.",
-  NO_CLIP: "Hero voice unavailable. Tap Replay to retry."
+  PLAYING: "Playing hero voice",
+  SPOKEN: "No clip. Reading the line aloud",
+  READY: "Tap play to replay",
+  MUTED: "Hero voice muted",
+  BLOCKED: "Browser blocked autoplay. Tap play",
+  NO_CLIP: "Voice unavailable. Tap play to retry"
 };
-
-function voiceBar(session) {
-  if (!session.isHost) return "";
-  const v = session.voice;
-  return `
-    <div class="voice-bar">
-      <span class="status">${escapeHtml(VOICE_LABEL[v.status] || "")}</span>
-      <span class="btns">
-        <button type="button" class="ghost-btn" data-action="voice-replay" id="voice_replay_button">Replay</button>
-        <button type="button" class="ghost-btn" data-action="voice-mute" id="voice_mute_button">${v.muted ? "Unmute" : "Mute"}</button>
-      </span>
-    </div>`;
-}
 
 function myPlayer(st, session) {
   return (st.players || []).find((p) => p.uid === session.myId) || null;
 }
 
-function rosterRow(p, idx, session, extra) {
+// Deterministic bar heights so each line gets its own waveform shape.
+function waveHeights(seed, count) {
+  let h = 2166136261;
+  for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return Array.from({ length: count }, (_, i) => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) ^ i;
+    const r = ((h >>> 0) % 1000) / 1000;
+    const envelope = 0.45 + 0.55 * Math.sin(Math.PI * (i + 0.5) / count);
+    return Math.round(18 + 82 * envelope * (0.35 + 0.65 * r));
+  });
+}
+
+function voicePanel(session, q) {
+  if (!session.isHost) {
+    return `
+      <div class="voice cut-border"><div class="voice-inner">
+        <div class="listen-hint meta"><span class="status-dot"></span>LISTEN TO THE HOST'S SCREEN</div>
+        <div class="quote">${escapeHtml(q.quote)}</div>
+      </div></div>`;
+  }
+  const v = session.voice;
+  const bars = waveHeights(q.quote, 40).map((h) => `<i style="height:${h}%"></i>`).join("");
   return `
-    <div class="row ${p.uid === session.myId ? "me" : ""} ${p.connected === false ? "off" : ""}">
-      <div class="who">
-        ${idx != null ? `<strong class="gold">#${idx + 1}</strong>` : ""}
-        ${crest(p.avatarKey)}
-        <strong>${escapeHtml(p.displayName)}</strong>
-        ${p.clientType === "HOST" ? `<span class="badge gold">HOST</span>` : ""}
-        ${p.connected === false ? `<span class="badge">offline</span>` : ""}
+    <div class="voice cut-border"><div class="voice-inner">
+      <div class="voice-row">
+        <button type="button" class="play-btn cut" data-action="voice-replay" id="voice_replay_button" aria-label="Replay hero voice"></button>
+        <div class="wave" id="wave" aria-hidden="true">${bars}</div>
+        <span class="voice-time" id="voiceTime">0:00</span>
       </div>
-      <div>${extra || ""}</div>
-    </div>`;
+      <div class="quote">${escapeHtml(q.quote)}</div>
+      <div class="voice-status">
+        <span class="meta" id="voiceStatus">${escapeHtml(VOICE_LABEL[v.status] || "")}</span>
+        <button type="button" class="link-btn" data-action="voice-mute" id="voice_mute_button">${v.muted ? "Unmute" : "Mute"}</button>
+      </div>
+    </div></div>`;
+}
+
+// Ranks before the last round, from each score minus the points it just earned.
+function previousRanks(players) {
+  const order = players
+    .map((p, i) => ({ uid: p.uid, before: p.score - (p.lastRoundPoints || 0), i }))
+    .sort((a, b) => b.before - a.before || a.i - b.i);
+  return new Map(order.map((x, i) => [x.uid, i + 1]));
+}
+
+function moveMark(move) {
+  if (move > 0) return `<span class="move up" aria-label="up ${move}">▲${move}</span>`;
+  if (move < 0) return `<span class="move down" aria-label="down ${-move}">▼${-move}</span>`;
+  return "";
+}
+
+function hostTag(p) {
+  return p.clientType === "HOST" && !ui.session?.solo ? `<span class="tag">Host</span>` : "";
+}
+
+// Chips for players who weren't on screen last render get a short join animation.
+function freshPlayers(players) {
+  const uids = players.map((p) => p.uid);
+  if (!ui.seenUids) {
+    ui.seenUids = new Set(uids);
+    return new Set();
+  }
+  const fresh = new Set(uids.filter((uid) => !ui.seenUids.has(uid)));
+  uids.forEach((uid) => ui.seenUids.add(uid));
+  return fresh;
+}
+
+function playerChip(p, session, fresh) {
+  const cls = [
+    p.uid === session.myId ? "me" : "",
+    p.connected === false ? "off" : "",
+    fresh.has(p.uid) ? "is-new" : ""
+  ].join(" ");
+  return `<div class="player-chip ${cls}"><span class="dot"></span><span class="name">${escapeHtml(p.displayName)}</span>${hostTag(p)}</div>`;
+}
+
+function footRow(text, session) {
+  return `<div class="topbar foot-row"><span class="meta">${escapeHtml(text)}</span>${leaveButton(session)}</div>`;
 }
 
 function renderLobby(st, session) {
   const players = st.players || [];
-  const roster = players.map((p) => rosterRow(p, null, session, "")).join("")
-    || `<p class="sub">No one has joined yet. Share the code!</p>`;
-  const meta = `LOBBY · ${st.roundCount} ROUNDS · ${st.timeLimitSec}s · ${escapeHtml(POOL_LABEL[st.attributeFilter] || "All").toUpperCase()}`;
+  const fresh = freshPlayers(players);
+  const chips = players.map((p) => playerChip(p, session, fresh)).join("");
 
   if (!session.isHost) {
     const me = myPlayer(st, session);
     return `
-      <section class="card">
-        <span class="pill">${meta}</span>
-        <h1 style="margin-top:12px;">You're in, ${escapeHtml(me ? me.displayName : session.name)}!</h1>
-        <p class="sub">Waiting for ${escapeHtml(st.hostName)} to start the match. Watch the host's screen and listen for the voice line.</p>
-        <div class="roster">${roster}</div>
+      <section class="screen">
+        ${topbar(`Room <b>${escapeHtml(st.code)}</b>`, leaveButton(session))}
+        <div class="waiting-center">
+          <div class="emblem" aria-hidden="true"><div><div></div></div></div>
+          <h1 class="title">You're in</h1>
+          <p class="body-copy">${escapeHtml(me ? me.displayName : session.name)} · waiting for ${escapeHtml(st.hostName)}<br />to start the match</p>
+          <p class="meta">${escapeHtml(rulesSummary(st).toUpperCase())}</p>
+        </div>
+        <div class="section-head"><span class="label">In lobby</span><span class="rule"></span><span class="count">${players.length}</span></div>
+        <div class="player-flow">${chips}</div>
       </section>`;
   }
 
-  const net = {
-    connecting: `<span class="pill">Opening room…</span>`,
-    online: `<span class="pill teal">● Room open</span>`,
-    reconnecting: `<span class="pill">Reconnecting…</span>`
-  }[session.netStatus] || "";
+  const [netLabel, netCls] = {
+    connecting: ["Opening room…", ""],
+    online: ["Room open", "online"],
+    reconnecting: ["Reconnecting…", ""]
+  }[session.netStatus] || ["", ""];
   const link = joinLink(st.code);
   return `
-    <section class="card center">
-      <div class="stage-top"><span class="pill">${meta}</span>${net}</div>
-      <p class="label" style="margin-top:16px;">Room code</p>
-      <div class="room-code" id="roomCode">${escapeHtml(st.code)}</div>
-      <p class="sub">Players open this link, or go to this site and enter the code.</p>
-      <div class="link-box">
-        <code>${escapeHtml(link)}</code>
-        <button type="button" class="secondary-btn" data-action="copy-link" id="copy_link_button">Copy</button>
-        ${navigator.share ? `<button type="button" class="secondary-btn" data-action="share-link" id="share_link_button">Share</button>` : ""}
+    <section class="screen is-wide">
+      ${topbar(`<span class="tag">Host</span>`, leaveButton(session), `<span class="net ${netCls}"><span class="status-dot"></span>${netLabel}</span>`)}
+      <div class="lobby-layout">
+        <div class="lobby-code">
+          <div class="lobby-brand">Aegis <span>Quiz</span></div>
+          <div class="code-panel cut-border"><div class="code-panel-inner">
+            <div class="label"><span class="narrow-only">Room code</span><span class="wide-only">Join at ${escapeHtml(location.host || "this site")} · enter code</span></div>
+            <div class="big-code" id="roomCode">${escapeHtml(st.code)}</div>
+            <div class="code-actions">
+              <button type="button" class="link-btn go" data-action="copy-link" id="copy_link_button">Copy link</button>
+              ${navigator.share ? `<span class="sep" aria-hidden="true">|</span><button type="button" class="link-btn go" data-action="share-link" id="share_link_button">Share</button>` : ""}
+            </div>
+            <div class="join-url meta">${escapeHtml(link)}</div>
+          </div></div>
+        </div>
+        <div class="lobby-players">
+          <div class="section-head"><span class="label">Players</span><span class="rule"></span><span class="count">${players.length}<span> / ${MAX_PLAYERS}</span></span></div>
+          ${st.hostParticipating ? "" : `<p class="empty-note">You're spectating. This screen plays the voices and shows the results.</p>`}
+          ${chips ? `<div class="player-grid">${chips}</div>` : `<p class="empty-note">No one has joined yet. Share the code.</p>`}
+          <p class="meta rules-meta">${escapeHtml(rulesSummary(st).toUpperCase())}</p>
+        </div>
+        <div class="lobby-rules">
+          <div class="rules-row"><div class="copy"><span class="label">Match rules</span><span class="val">${escapeHtml(rulesSummary(st))}</span></div></div>
+        </div>
+        <div class="lobby-start">
+          <button type="button" class="btn btn-primary" data-action="start" id="start_match_button" ${players.length ? "" : "disabled"}>Start match</button>
+        </div>
       </div>
-    </section>
-    <section class="card">
-      <h2>Players (${players.length})</h2>
-      ${st.hostParticipating ? "" : `<p class="sub">You're spectating. This screen plays the voices and shows the results.</p>`}
-      <div class="roster">${roster}</div>
-      <button type="button" class="primary-btn" data-action="start" id="start_match_button" ${players.length ? "" : "disabled"}>Start Match</button>
     </section>`;
 }
 
-function renderGetReady(st) {
+function renderGetReady(st, session) {
   return `
-    <section class="quote-stage">
-      <span class="pill">ROUND ${st.currentQuestionIndex + 1} OF ${st.roundCount}</span>
-      <h1 class="display gold" style="margin-top:18px;">Incoming Hero Line</h1>
-      <div class="countdown-num" id="countdownNum">3</div>
-      <p class="sub">Listen closely. Faster correct answers earn more points.</p>
+    <section class="screen">
+      ${topbar(`Round <b>${st.currentQuestionIndex + 1}</b>/${st.roundCount}`, leaveButton(session))}
+      <div class="countdown">
+        <div class="label">Incoming hero line</div>
+        <div class="countdown-num" id="countdownNum">3</div>
+        <p class="body-copy">Listen closely. Faster correct answers earn more points.</p>
+      </div>
     </section>`;
 }
 
@@ -1293,147 +1402,300 @@ function renderQuestion(st, session) {
   const localPick = session.pending && session.pending.round === st.currentQuestionIndex ? session.pending.answerIndex : null;
   const lockedIdx = localPick != null ? localPick : (me && me.answered ? me.lastAnswerIndex : null);
   const locked = canPlay && (localPick != null || (me && me.answered));
+  const flash = locked && ui.lockSeen !== st.currentQuestionIndex;
+  if (locked) ui.lockSeen = st.currentQuestionIndex;
+  const wide = session.isHost && !session.solo;
 
   const tiles = q.choices.map((name, idx) => {
-    let cls = `tile t${idx}`;
-    if (locked) cls += lockedIdx === idx ? " selected" : " dim";
+    let state = "";
+    let tag = "";
+    if (locked) {
+      if (lockedIdx === idx) { state = `is-locked${flash ? " flash" : ""}`; tag = "Locked in"; }
+      else state = "is-dim";
+    }
     const disabled = !canPlay || locked;
     return `
-      <button type="button" class="${cls}" data-action="answer" data-i="${idx}" id="answer_tile_${idx}" ${disabled ? "disabled" : ""}>
-        ${heroIcon(q.choiceIds?.[idx], name)}
-        <span>${escapeHtml(name)}</span>
+      <button type="button" class="tile cut-border ${state}" data-action="answer" data-i="${idx}" id="answer_tile_${idx}" aria-keyshortcuts="${HOTKEYS[idx]}" ${disabled ? "disabled" : ""}>
+        <span class="tile-top"><span class="key" aria-hidden="true">${HOTKEYS[idx]}</span><span class="tile-tag">${tag}</span></span>
+        <span class="tile-art">${heroIcon(q.choiceIds?.[idx], name)}</span>
+        <span class="tile-name">${escapeHtml(name)}</span>
       </button>`;
   }).join("");
+
+  const lockedCount = `${st.answeredCount} / ${st.activeCount ?? st.players.length} locked in`;
+  let mid = "";
+  if (me && me.streak >= 2) mid = `<span class="chip aegis">×${me.streak} streak</span>`;
+  else if (wide) mid = `<span class="meta">ROOM ${escapeHtml(st.code)}</span>`;
+  const lockedHud = `<b class="num">${st.answeredCount}</b> / ${st.activeCount ?? st.players.length} locked in`;
+  // The host's big screen shows how many players have locked in; phones show the player's score.
+  const right = me
+    ? (wide ? `<span class="narrow-only"><b class="num">${me.score.toLocaleString()}</b> pts</span><span class="wide-only">${lockedHud}</span>` : `<b class="num">${me.score.toLocaleString()}</b> pts`)
+    : lockedHud;
 
   let status;
   if (!canPlay) status = "Players are choosing…";
   else if (locked) status = "Answer locked in. Waiting for the reveal…";
-  else status = "Which Dota 2 hero says this line?";
+  else status = "Tap the hero who says this line";
+  if (!session.solo && canPlay) status += ` · ${lockedCount}`;
 
   return `
-    <section class="quote-stage">
-      <div class="stage-top">
-        <span class="pill">ROUND ${st.currentQuestionIndex + 1} / ${st.roundCount}</span>
-        <span class="pill" id="timerNum">${Math.ceil(st.remainingMs / 1000)}s</span>
+    <section class="screen ${wide ? "is-wide" : ""}">
+      <div class="hud">
+        <div>Round <b>${st.currentQuestionIndex + 1}</b>/${st.roundCount}</div>
+        <div>${mid}</div>
+        <div>${right}</div>
       </div>
-      <div class="quote-text">“${escapeHtml(q.quote)}”</div>
-      <div class="timer-wrap"><div class="timer-bar" id="timerBar"></div></div>
-    </section>
-    ${voiceBar(session)}
-    <div class="tiles">${tiles}</div>
-    <section class="card center" style="padding:14px 18px;">
-      <strong>${status}</strong>
-      ${session.solo ? "" : `<p class="sub" style="margin-top:4px;">${st.answeredCount} / ${st.activeCount ?? st.players.length} locked in</p>`}
-      ${session.isHost ? `<button type="button" class="secondary-btn" style="margin-top:12px;width:100%;" data-action="reveal" id="reveal_now_button">Reveal Now</button>` : ""}
+      <div class="q-stage">
+        <h1 class="q-title">Who says this?</h1>
+        <div class="q-timer" aria-live="off"><span class="secs" id="timerNum">${Math.ceil(st.remainingMs / 1000)}</span><span class="label">Seconds</span></div>
+        <div class="timer-segs" id="timerSegs" aria-hidden="true">${"<i></i>".repeat(20)}</div>
+        ${voicePanel(session, q)}
+      </div>
+      <div class="tiles">${tiles}</div>
+      <div class="q-foot">
+        <p class="meta">${escapeHtml(status)}</p>
+        ${session.isHost ? `<div class="q-actions">
+          ${wide ? `<span class="wide-only"><button type="button" class="link-btn danger" data-action="leave-confirm" id="close_room_wide_button">Close room</button></span>` : ""}
+          <button type="button" class="btn btn-secondary sm cut-border" data-action="reveal" id="reveal_now_button">Reveal now</button>
+        </div>` : ""}
+      </div>
+      ${footRow(session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`, session)}
     </section>`;
+}
+
+function voiceOfCard(st, q, session, correct) {
+  const got = (st.voteCounts || [])[q.correctIndex] || 0;
+  return `
+    <div class="voice-of">
+      ${heroIcon(q.choiceIds?.[q.correctIndex], q.correctHeroName, "md")}
+      <div class="copy">
+        <span class="label">Voice of</span>
+        <span class="name">${escapeHtml(q.correctHeroName)}</span>
+        <span class="sub">${escapeHtml(q.correctHeroTitle)} · ${escapeHtml(q.correctHeroAttribute)}</span>
+      </div>
+      ${session.solo ? "" : `<span class="meta ${correct ? "" : "dim"}">${got}/${(st.players || []).length} GOT IT</span>`}
+    </div>
+    <p class="quote-small">“${escapeHtml(q.quote)}”</p>`;
+}
+
+function roomPicks(st, q) {
+  const counts = st.voteCounts || [];
+  const sum = counts.reduce((a, b) => a + b, 0);
+  const total = Math.max(1, sum);
+  const rows = q.choices.map((name, idx) => {
+    const count = counts[idx] || 0;
+    return `
+      <div class="pick-row ${idx === q.correctIndex ? "right" : ""}">
+        <span class="key" aria-hidden="true">${HOTKEYS[idx]}</span>
+        ${heroIcon(q.choiceIds?.[idx], name, "sm")}
+        <span class="name">${escapeHtml(name)}${idx === q.correctIndex ? `<span class="sr-only"> (correct)</span>` : ""}</span>
+        <span class="count">${count}</span>
+        <div class="pick-bar"><i style="width:${Math.round((count / total) * 100)}%"></i></div>
+      </div>`;
+  }).join("");
+  return `
+    <div class="panel picks">
+      <div class="section-head"><span class="label">Room picks</span><span class="rule"></span><span class="count">${sum}</span></div>
+      ${rows}
+    </div>`;
+}
+
+function titleCase(text) {
+  return String(text || "").replace(/!+$/, "").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function renderReveal(st, session) {
   const q = st.question;
   const me = myPlayer(st, session);
-  let result = "";
-  if (session.isPlayer && me) {
-    if (me.lastAnswerCorrect) {
-      const label = Scoring.killstreakLabel(me.streak);
-      result = `<div class="result-line good">+${me.lastRoundPoints} PTS${me.streak >= 2 ? ` · ${me.streak}x streak` : ""}</div>
-        ${label ? `<div class="streak">${label}</div>` : ""}`;
-    } else {
-      result = `<div class="result-line bad">${me.answered ? "Denied! +0 PTS" : "Too slow! +0 PTS"}</div>`;
-    }
-  }
-  const total = Math.max(1, (st.voteCounts || []).reduce((a, b) => a + b, 0));
-  const votes = q.choices.map((name, idx) => {
-    const count = (st.voteCounts || [])[idx] || 0;
-    const right = idx === q.correctIndex;
-    return `
-      <div class="vote-bar-row">
-        <div class="vote-head"><span class="vote-name">${heroIcon(q.choiceIds?.[idx], name, "sm")}${escapeHtml(name)} ${right ? "✓" : ""}</span><span>${count}</span></div>
-        <div class="vote-track"><div class="vote-fill" style="width:${Math.round((count / total) * 100)}%;background:${TILE_COLORS[idx]};opacity:${right ? 1 : 0.45}"></div></div>
-      </div>`;
-  }).join("");
   const isLast = st.currentQuestionIndex + 1 >= st.roundCount;
+  const roundLabel = `Round <b>${st.currentQuestionIndex + 1}</b>/${st.roundCount}`;
+  let head;
+  let result;
+
+  if (session.isPlayer && me) {
+    const players = st.players || [];
+    const rank = players.findIndex((p) => p.uid === me.uid) + 1;
+    const move = (previousRanks(players).get(me.uid) || rank) - rank;
+    head = topbar(roundLabel, session.solo ? "" : `Rank <b>#${rank}</b> ${moveMark(move)}`);
+    const correct = me.lastAnswerCorrect;
+    const points = me.lastRoundPoints || 0;
+    if (correct) {
+      const streakBonus = me.streak >= 2 ? Math.min((me.streak - 1) * 100, 500) : 0;
+      const speed = Math.max(0, points - 500 - streakBonus);
+      const label = Scoring.killstreakLabel(me.streak);
+      result = `
+        <div class="result ok">
+          <div class="result-kicker ok">Correct</div>
+          <div class="result-points" data-countup="${points}">+${points.toLocaleString()}</div>
+          <div class="breakdown">
+            <div style="--i:0"><span>Base</span><span>+500</span></div>
+            <div style="--i:1"><span>Speed bonus</span><span>+${speed}</span></div>
+            ${streakBonus ? `<div class="streak-line" style="--i:2"><span>${escapeHtml(titleCase(label) || "Streak")} ×${me.streak}</span><span>+${streakBonus}</span></div>` : ""}
+          </div>
+          ${label ? `<span class="chip aegis streak-badge">${escapeHtml(label)}</span>` : ""}
+        </div>
+        ${voiceOfCard(st, q, session, true)}`;
+    } else {
+      const answered = me.answered && me.lastAnswerIndex >= 0;
+      const picked = answered ? q.choices[me.lastAnswerIndex] : null;
+      result = `
+        <div class="result bad">
+          <div class="result-kicker bad">${answered ? "Wrong hero" : "Too slow"}</div>
+          <div class="result-points zero">+0</div>
+          <p class="result-note">${picked ? `You picked <span class="pick">${escapeHtml(picked)}</span>.` : "No answer locked in before the timer ran out."}</p>
+        </div>
+        ${voiceOfCard(st, q, session, false)}`;
+    }
+  } else {
+    head = topbar(roundLabel, leaveButton(session));
+    result = `
+      <div class="result">
+        <div class="result-kicker neutral">The hero was</div>
+        <div class="reveal-hero">${escapeHtml(q.correctHeroName)}</div>
+        <p class="body-copy">${escapeHtml(q.correctHeroTitle)} · ${escapeHtml(q.correctHeroAttribute)}</p>
+        <p class="quote-small">“${escapeHtml(q.quote)}”</p>
+      </div>`;
+  }
+
+  const hostVoice = session.isHost ? `
+    <div class="reveal-voice">
+      <span class="meta">${escapeHtml(VOICE_LABEL[session.voice.status] || "")}</span>
+      <span>
+        <button type="button" class="link-btn go" data-action="voice-replay" id="voice_replay_button">Replay</button>
+        <button type="button" class="link-btn" data-action="voice-mute" id="voice_mute_button">${session.voice.muted ? "Unmute" : "Mute"}</button>
+      </span>
+    </div>` : "";
 
   return `
-    <section class="quote-stage">
-      <span class="pill">THE HERO WAS</span>
-      <h1 class="display gold" style="margin-top:12px;font-size:32px;">${escapeHtml(q.correctHeroName)}</h1>
-      <p class="sub">${escapeHtml(q.correctHeroTitle)} · ${escapeHtml(q.correctHeroAttribute)}</p>
-      <p class="sub" style="margin-top:10px;font-style:italic;">“${escapeHtml(q.quote)}”</p>
-      ${result}
-    </section>
-    ${voiceBar(session)}
-    ${session.solo ? "" : `<section class="card"><h2>Room picks</h2>${votes}</section>`}
-    ${session.isHost
-      ? `<button type="button" class="primary-btn" style="margin-top:0;" data-action="advance" id="show_standings_button">${isLast ? "Final Results" : "Show Standings"}</button>`
-      : `<p class="sub center">Waiting for the host…</p>`}`;
+    <section class="screen ${session.isHost && !session.solo ? "is-wide" : ""}">
+      ${head}
+      <div class="reveal-layout">
+        <div class="reveal-main">${result}</div>
+        <div class="reveal-side">
+          ${session.solo ? "" : roomPicks(st, q)}
+          ${hostVoice}
+          ${session.isHost
+            ? `<button type="button" class="btn btn-primary" data-action="advance" id="show_standings_button">${isLast ? "Final results" : "Show standings"}</button>`
+            : ""}
+        </div>
+      </div>
+      ${session.isHost && !(session.isPlayer && me) ? "" : footRow(session.isHost ? (session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`) : "Waiting for the host…", session)}
+    </section>`;
+}
+
+function boardRows(st, session, withMoves) {
+  const players = st.players || [];
+  const prev = withMoves ? previousRanks(players) : null;
+  return players.map((p, idx) => {
+    const rank = idx + 1;
+    const move = prev ? (prev.get(p.uid) || rank) - rank : 0;
+    const cls = [idx === 0 ? "first" : "", p.uid === session.myId ? "me" : "", p.connected === false ? "off" : ""].join(" ");
+    const delta = p.lastRoundPoints > 0 ? `+${p.lastRoundPoints}` : "+0";
+    return `
+      <div class="board-row ${cls}" style="--from:${move};--rank:${Math.min(rank, 10)}">
+        <span class="rank">${rank}</span>
+        <span class="who"><span class="name">${escapeHtml(p.displayName)}</span>${hostTag(p)}${moveMark(move)}</span>
+        <span class="delta r ${p.lastRoundPoints > 0 ? "plus" : ""}">${withMoves ? delta : `${p.correctCount}/${st.roundCount}`}</span>
+        <span class="total r">${p.score.toLocaleString()}</span>
+      </div>`;
+  }).join("");
 }
 
 function renderLeaderboard(st, session) {
-  const rows = (st.players || []).map((p, idx) => rosterRow(p, idx, session, `
-    <strong>${p.score.toLocaleString()} pts</strong>
-    ${p.lastRoundPoints > 0 ? `<span class="badge">+${p.lastRoundPoints}</span>` : ""}`)).join("");
   return `
-    <section class="card">
-      <span class="pill">AFTER ROUND ${st.currentQuestionIndex + 1} OF ${st.roundCount}</span>
-      <h1 class="display" style="margin-top:12px;">Arena Standings</h1>
-      <div class="roster">${rows}</div>
-      ${session.isHost
-        ? `<button type="button" class="primary-btn" data-action="next" id="next_round_button">Next Round</button>`
-        : `<p class="sub center" style="margin-top:14px;">Waiting for the host to start the next round…</p>`}
+    <section class="screen">
+      <div class="label">After round ${st.currentQuestionIndex + 1}/${st.roundCount}</div>
+      <h1 class="title">Scoreboard</h1>
+      <div class="board-head"><span>#</span><span>Player</span><span class="r">Round</span><span class="r">Total</span></div>
+      <div class="board">${boardRows(st, session, true)}</div>
+      <div class="spacer"></div>
+      ${session.isHost ? `<button type="button" class="btn btn-primary" data-action="next" id="next_round_button">Next round</button>` : ""}
+      ${footRow(session.isHost ? (session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`) : "Waiting for the host…", session)}
     </section>`;
 }
 
 function renderFinished(st, session) {
-  const top = st.players || [];
-  const [p1, p2, p3] = top;
-  const col = (p, cls, rank) => p ? `
-    <div class="podium-col ${cls}">
-      <div class="${rank === 1 ? "gold" : "sub"}" style="font-weight:800;">#${rank}</div>
-      <strong>${escapeHtml(p.displayName)}</strong>
-      <div class="gold" style="font-weight:800;">${p.score.toLocaleString()}</div>
-    </div>` : "";
-  const rows = top.map((p, idx) => rosterRow(p, idx, session, `
-    <strong>${p.score.toLocaleString()}</strong>
-    <span class="sub">${p.correctCount}/${st.roundCount}${p.bestStreak >= 2 ? ` · best ${p.bestStreak}x` : ""}</span>`)).join("");
+  const players = st.players || [];
+  const [p1, p2, p3] = players;
   const me = myPlayer(st, session);
-  const heading = session.solo && me
-    ? `You named ${me.correctCount} of ${st.roundCount} heroes`
-    : "Aegis Champions";
+
+  if (session.solo) {
+    return `
+      <section class="screen">
+        ${topbar(`<span class="tag">Solo</span>`, leaveButton(session))}
+        <div class="final-kicker">Practice complete</div>
+        <img class="trophy" src="assets/trophy.svg" alt="" />
+        <div class="winner">${me ? me.correctCount : 0} / ${st.roundCount}</div>
+        <div class="winner-sub">heroes named · ${(me ? me.score : 0).toLocaleString()} pts${me && me.bestStreak >= 2 ? ` · best streak ×${me.bestStreak}` : ""}</div>
+        <div class="spacer"></div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary sm cut-border" data-action="leave" id="back_to_hub_button">Hub</button>
+          <button type="button" class="btn btn-primary sm" data-action="again" id="play_again_button">Play again</button>
+        </div>
+      </section>`;
+  }
+
+  const col = (p, cls, rank, order) => p ? `
+    <div class="podium-col ${cls}" style="--order:${order}">
+      <div class="name">${escapeHtml(p.displayName)}</div>
+      <div class="podium-step"><span class="place">${rank}</span><span class="pts">${p.score.toLocaleString()}</span></div>
+    </div>` : `<div></div>`;
+
+  const body = ui.showBoard
+    ? `<div class="board-head"><span>#</span><span>Player</span><span class="r">Correct</span><span class="r">Total</span></div>
+       <div class="board">${boardRows(st, session, false)}</div><div class="spacer"></div>`
+    : `<div class="spacer"></div><div class="podium">${col(p2, "p2", 2, 1)}${col(p1, "p1", 1, 2)}${col(p3, "p3", 3, 0)}</div>`;
 
   return `
-    <section class="card">
-      <span class="pill">MATCH COMPLETE</span>
-      <h1 class="display gold" style="margin-top:12px;">${escapeHtml(heading)}</h1>
-      ${session.solo ? "" : `<div class="podium">${col(p2, "p2", 2)}${col(p1, "p1", 1)}${col(p3, "p3", 3)}</div>`}
-      <div class="roster">${rows}</div>
+    <section class="screen">
+      ${topbar(session.isHost ? `<span class="tag">Host</span>` : `Room <b>${escapeHtml(st.code)}</b>`, leaveButton(session))}
+      <div class="final-kicker">Match over</div>
+      <img class="trophy" src="assets/trophy.svg" alt="" />
+      <div class="winner">${p1 ? escapeHtml(p1.displayName) : "No winner"}</div>
+      ${p1 ? `<div class="winner-sub">claims the Aegis · ${p1.score.toLocaleString()} pts · ${p1.correctCount}/${st.roundCount}</div>` : ""}
+      ${body}
       ${session.isHost
-        ? `<div class="btn-row" style="margin-top:18px;">
-             <button type="button" class="secondary-btn" data-action="leave" id="back_to_hub_button">Back to Hub</button>
-             <button type="button" class="primary-btn" style="margin-top:0;" data-action="again" id="play_again_button">Play Again</button>
+        ? `<div class="btn-row">
+             <button type="button" class="btn btn-secondary sm cut-border" data-action="toggle-board" id="full_board_button">${ui.showBoard ? "Podium" : "Full board"}</button>
+             <button type="button" class="btn btn-primary sm" data-action="again" id="play_again_button">Rematch</button>
            </div>`
-        : `<p class="sub center" style="margin-top:14px;">The host can start a new match in this room. Stay here to play again.</p>`}
+        : `<button type="button" class="btn btn-secondary sm cut-border" data-action="toggle-board" id="full_board_button">${ui.showBoard ? "Podium" : "Full board"}</button>
+           <p class="meta" style="text-align:center;">Stay here. The host can start a rematch in this room.</p>`}
     </section>`;
 }
 
 function renderRoomBody() {
   const s = ui.session;
   if (s.fatal) {
+    const rejoin = !s.isHost && s.canRejoin;
     return `
-      <section class="card">
-        <h2>${s.isHost ? "Couldn't open the room" : "Disconnected"}</h2>
-        <p class="sub" style="margin-top:8px;">${escapeHtml(s.fatal)}</p>
-        <div class="btn-row" style="margin-top:16px;">
-          <button type="button" class="secondary-btn" data-action="leave" id="fatal_back_button">Back to Hub</button>
-          ${!s.isHost && s.canRejoin ? `<button type="button" class="secondary-btn" data-action="rejoin" id="rejoin_button">Rejoin</button>` : ""}
+      <section class="screen">
+        ${topbar(s.isHost ? `<span class="tag">Host</span>` : `Room <b>${escapeHtml(s.code)}</b>`)}
+        <div class="center-block">
+          <div class="result-kicker bad">${s.isHost ? "Couldn't open the room" : "Disconnected"}</div>
+          <h1 class="title">${s.isHost ? "Room offline" : "Connection lost"}</h1>
+          <p class="body-copy">${escapeHtml(s.fatal)}</p>
+        </div>
+        <div class="${rejoin ? "btn-row" : ""}">
+          <button type="button" class="btn btn-secondary sm cut-border" data-action="leave" id="fatal_back_button">Back to hub</button>
+          ${rejoin ? `<button type="button" class="btn btn-primary sm" data-action="rejoin" id="rejoin_button">Rejoin</button>` : ""}
         </div>
       </section>`;
   }
   const st = s.snapshot();
   if (!st || (!s.isHost && !s.myId)) {
-    return `<section class="card center"><h2>Connecting to room ${escapeHtml(s.code)}…</h2><p class="sub" style="margin-top:8px;">Finding the host. This usually takes a few seconds.</p></section>`;
+    return `
+      <section class="screen">
+        ${topbar(`Room <b>${escapeHtml(s.code)}</b>`, leaveButton(s))}
+        <div class="waiting-center">
+          <div class="emblem" aria-hidden="true"><div><div></div></div></div>
+          <h1 class="title">Connecting</h1>
+          <p class="body-copy">Finding room ${escapeHtml(s.code)}. This usually takes a few seconds.</p>
+        </div>
+      </section>`;
   }
   const banner = !s.isHost && s.connStatus === "reconnecting"
-    ? `<div class="error-box" role="status" style="margin-top:0;">Connection hiccup. Reconnecting to the host…</div>` : "";
+    ? `<div class="reconnect-banner" role="status">Connection hiccup. Reconnecting to the host…</div>` : "";
   const body = {
     LOBBY: renderLobby,
     GET_READY: renderGetReady,
@@ -1445,37 +1707,106 @@ function renderRoomBody() {
   return banner + body(st, s);
 }
 
+// Which background glow and entrance animation the current room view gets.
+function roomScene(s, st) {
+  if (s.fatal) return ["fatal", ""];
+  if (!st || (!s.isHost && !s.myId)) return ["connecting", "waiting"];
+  const phase = `${st.status}:${st.currentQuestionIndex}`;
+  switch (st.status) {
+    case "LOBBY": return [phase, s.isHost ? "lobby" : "waiting"];
+    case "GET_READY":
+    case "QUESTION": return [phase, "top"];
+    case "REVEAL": {
+      const me = s.isPlayer ? myPlayer(st, s) : null;
+      return [phase, me ? (me.lastAnswerCorrect ? "correct" : "wrong") : "top"];
+    }
+    case "FINISHED": return [phase, "final"];
+    default: return [phase, ""];
+  }
+}
+
 // ---- Render loop -----------------------------------------------------------
 
 function render(force = false) {
   const s = ui.session;
   let html;
   let key;
+  let phase;
+  let scene;
   if (ui.screen === "room" && s) {
     const st = s.snapshot();
+    if (!st || st.status !== "FINISHED") ui.showBoard = false;
     const stable = st ? { ...st, remainingMs: 0 } : null;
     key = JSON.stringify([
-      "room", stable, s.fatal, s.myId, s.pending, s.connStatus, s.netStatus,
+      "room", stable, s.fatal, s.myId, s.pending, s.connStatus, s.netStatus, ui.showBoard,
       s.isHost ? [s.voice.status, s.voice.muted] : null
     ]);
     if (!force && key === ui.lastKey) return;
-    // Keep keyboard focus stable across re-renders where possible.
-    const focusedId = document.activeElement && document.activeElement.id;
     html = renderRoomBody();
-    viewEl.innerHTML = html;
-    if (focusedId) document.getElementById(focusedId)?.focus({ preventScroll: true });
-    headerPill.textContent = s.solo ? "SOLO PRACTICE" : `ROOM ${st && st.code ? st.code : s.code || ""}`;
-    leaveBtn.classList.remove("hidden");
+    [phase, scene] = roomScene(s, st);
+    phase = `room:${phase}`;
   } else {
     key = `${ui.screen}`;
     if (!force && key === ui.lastKey) return;
     html = { hub: renderHub, host: renderHostSetup, join: renderJoin, solo: renderSoloSetup }[ui.screen]();
-    viewEl.innerHTML = html;
-    headerPill.textContent = "WEB ARENA";
-    leaveBtn.classList.add("hidden");
+    phase = ui.screen;
+    scene = { hub: "home", join: "top" }[ui.screen] || "";
   }
+  // Keep keyboard focus stable across re-renders where possible.
+  const focusedId = document.activeElement && document.activeElement.id;
+  const entering = phase !== ui.phaseKey;
+  ui.phaseKey = phase;
+  if (entering) ui.waveProgress = 0;
+  viewEl.classList.toggle("enter", entering);
+  viewEl.innerHTML = html;
+  document.body.dataset.scene = scene;
+  if (focusedId && !entering) document.getElementById(focusedId)?.focus({ preventScroll: true });
   ui.lastKey = key;
+  if (entering) {
+    runCountUps();
+    clearTimeout(ui.enterTimer);
+    ui.enterTimer = setTimeout(() => viewEl.classList.remove("enter"), 1600);
+    window.scrollTo({ top: 0 });
+  }
   tick();
+}
+
+function runCountUps() {
+  if (reducedMotion && reducedMotion.matches) return;
+  viewEl.querySelectorAll("[data-countup]").forEach((el) => {
+    const target = Number(el.dataset.countup) || 0;
+    if (!target) return;
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / 700);
+      el.textContent = `+${Math.round(target * (1 - Math.pow(1 - t, 3))).toLocaleString()}`;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    el.textContent = "+0";
+    requestAnimationFrame(step);
+  });
+}
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+// Played part of the waveform follows the host's audio element.
+function updateWave(s) {
+  const wave = document.getElementById("wave");
+  if (!wave || !s.isHost) return;
+  const v = s.voice;
+  const a = v.audio;
+  const duration = Number.isFinite(a.duration) ? a.duration : 0;
+  if (v.status === "PLAYING" && duration) ui.waveProgress = Math.min(1, a.currentTime / duration);
+  else if (v.status === "READY") ui.waveProgress = ui.waveProgress > 0 ? 1 : 0;
+  else if (v.status !== "PLAYING") ui.waveProgress = 0;
+  const bars = wave.children;
+  const lit = Math.round(ui.waveProgress * bars.length);
+  for (let i = 0; i < bars.length; i++) bars[i].classList.toggle("played", i < lit);
+  const time = document.getElementById("voiceTime");
+  if (time) time.textContent = formatClock(v.status === "PLAYING" ? a.currentTime : ui.waveProgress ? duration : 0);
 }
 
 function tick() {
@@ -1485,14 +1816,27 @@ function tick() {
   if (!st) return;
   const rem = s.remainingMs();
   if (st.status === "QUESTION") {
-    const bar = document.getElementById("timerBar");
-    const num = document.getElementById("timerNum");
     const total = st.timeLimitSec * 1000;
-    if (bar) {
-      bar.style.width = `${Math.max(0, Math.min(100, (rem / total) * 100))}%`;
-      bar.classList.toggle("urgent", rem <= 4000);
+    const secs = Math.ceil(rem / 1000);
+    const urgent = rem <= 5000;
+    const num = document.getElementById("timerNum");
+    if (num) {
+      const changed = num.textContent !== String(secs);
+      num.textContent = String(secs);
+      num.classList.toggle("urgent", urgent);
+      if (changed && urgent && secs > 0) {
+        num.classList.remove("pulse");
+        void num.offsetWidth; // restart the pulse animation
+        num.classList.add("pulse");
+      }
     }
-    if (num) num.textContent = `${Math.ceil(rem / 1000)}s`;
+    const segs = document.getElementById("timerSegs");
+    if (segs) {
+      const lit = Math.ceil((Math.max(0, Math.min(total, rem)) / total) * segs.children.length);
+      segs.classList.toggle("urgent", urgent);
+      for (let i = 0; i < segs.children.length; i++) segs.children[i].classList.toggle("on", i < lit);
+    }
+    updateWave(s);
   } else if (st.status === "GET_READY") {
     const num = document.getElementById("countdownNum");
     if (num) num.textContent = String(Math.max(1, Math.ceil(rem / 1000)));
@@ -1509,6 +1853,9 @@ function go(screen) {
 
 function enterRoom(session) {
   ui.session = session;
+  ui.seenUids = null;
+  ui.lockSeen = null;
+  ui.showBoard = false;
   session.onChange = () => render();
   ui.screen = "room";
   ui.error = "";
@@ -1543,22 +1890,55 @@ function startJoin(code, name, avatar) {
 
 // ---- Event handling ----------------------------------------------------------
 
+// Field edits update their own widgets in place, so typing never re-renders the screen.
 viewEl.addEventListener("input", (e) => {
-  const field = e.target.dataset && e.target.dataset.field;
+  const el = e.target;
+  const field = el.dataset && el.dataset.field;
   if (!field) return;
   if (field === "code") {
-    const cleaned = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-    if (cleaned !== e.target.value) e.target.value = cleaned;
+    const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (cleaned !== el.value) el.value = cleaned;
     ui.form.code = cleaned;
+    const boxes = document.getElementById("codeBoxes");
+    if (boxes) boxes.innerHTML = codeBoxes(cleaned);
+    if (ui.error) {
+      ui.error = "";
+      document.getElementById("codeStatus")?.replaceWith(
+        document.createRange().createContextualFragment(statusLine("codeStatus", CODE_HINT)));
+    }
+  } else if (field === "timeLimitSec") {
+    const v = Number(el.value);
+    ui.form.timeLimitSec = v;
+    el.style.setProperty("--pct", `${((v - TIME_MIN) / (TIME_MAX - TIME_MIN)) * 100}%`);
+    el.setAttribute("aria-valuetext", `${v} seconds`);
+    const val = document.getElementById("timeVal");
+    if (val) val.textContent = `${v}s`;
   } else {
-    ui.form[field] = e.target.value;
+    ui.form[field] = el.value;
+    if (field === "name") {
+      const count = document.getElementById("nameCount");
+      if (count) count.textContent = `${el.value.length}/${NAME_MAX}`;
+    }
   }
 });
 
 viewEl.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || !e.target.dataset || !e.target.dataset.field) return;
-  const primary = viewEl.querySelector(".primary-btn");
+  const primary = viewEl.querySelector(".btn-primary");
   if (primary && !primary.disabled) primary.click();
+});
+
+// Q / W / E / R pick an answer, like ability hotkeys.
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  const idx = HOTKEYS.indexOf(String(e.key).toUpperCase());
+  if (idx < 0) return;
+  const tile = document.getElementById(`answer_tile_${idx}`);
+  if (tile && !tile.disabled) {
+    e.preventDefault();
+    tile.click();
+  }
 });
 
 // If an icon file fails to load, swap in the hero's initials instead of a broken image.
@@ -1639,6 +2019,7 @@ viewEl.addEventListener("click", (e) => {
       const st = s?.snapshot();
       if (!st || st.status !== "QUESTION") return;
       const idx = Number(el.dataset.i);
+      try { navigator.vibrate?.(15); } catch (_) { /* unsupported */ }
       if (s.isHost) {
         const res = s.submitAnswer(s.myId, st.currentQuestionIndex, idx);
         if (!res.ok) toast(res.error);
@@ -1661,8 +2042,13 @@ viewEl.addEventListener("click", (e) => {
       navigator.share({ title: "Join my Aegis Quiz room", text: `Room code ${code}`, url: joinLink(code) }).catch(() => {});
       break;
     }
+    case "toggle-board":
+      ui.showBoard = !ui.showBoard;
+      render();
+      break;
     case "rejoin": s?.rejoin(); break;
     case "leave": leaveRoom(); break;
+    case "leave-confirm": if (confirmLeave()) leaveRoom(); break;
     default: break;
   }
 });
@@ -1676,12 +2062,6 @@ function confirmLeave() {
   if (midMatch) return confirm("Leave this match?");
   return true;
 }
-
-leaveBtn.addEventListener("click", () => { if (confirmLeave()) leaveRoom(); });
-document.getElementById("homeBtn").addEventListener("click", () => {
-  if (ui.screen === "room") { if (confirmLeave()) leaveRoom(); }
-  else go("hub");
-});
 
 window.addEventListener("beforeunload", (e) => {
   const s = ui.session;

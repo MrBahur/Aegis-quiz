@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Winner's shield">
+  <!-- Original Aegis Quiz trophy mark: a chamfered shield with a rising blade. Not Valve artwork. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F2D38A"/>
+      <stop offset=".55" stop-color="#E2B857"/>
+      <stop offset="1" stop-color="#8A6B2B"/>
+    </linearGradient>
+    <linearGradient id="d" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A2E12"/>
+      <stop offset="1" stop-color="#14110A"/>
+    </linearGradient>
+  </defs>
+  <path d="M40 14H120L146 40V92L80 148L14 92V40Z" fill="url(#g)"/>
+  <path d="M45 25H115L135 45V87L80 134L25 87V45Z" fill="url(#d)"/>
+  <path d="M80 34L92 58H68Z" fill="url(#g)"/>
+  <path d="M74 58H86V108L80 118L74 108Z" fill="url(#g)"/>
+  <path d="M56 70H104L98 78H62Z" fill="url(#g)"/>
+  <path d="M38 50L52 44V82L38 74Z" fill="#E2B857" opacity=".35"/>
+  <path d="M122 50L108 44V82L122 74Z" fill="#E2B857" opacity=".35"/>
+</svg>
