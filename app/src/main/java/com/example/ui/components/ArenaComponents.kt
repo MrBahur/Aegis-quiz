@@ -169,6 +169,8 @@ fun kahootTileStyle(index: Int): KahootTileStyle = when (index % 4) {
     else -> KahootTileStyle(TileEmerald, TileEmeraldDark)
 }
 
+private val ANSWER_HOTKEYS = listOf("Q", "W", "E", "R")
+
 @Composable
 fun KahootAnswerTile(
     index: Int,
@@ -182,6 +184,7 @@ fun KahootAnswerTile(
     modifier: Modifier = Modifier
 ) {
     val style = kahootTileStyle(index)
+    val hotkey = ANSWER_HOTKEYS.getOrElse(index) { "" }
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -196,7 +199,7 @@ fun KahootAnswerTile(
 
     val borderStroke = when {
         isCorrectHighlight -> BorderStroke(3.dp, Color(0xFF6EE7B7))
-        selected -> BorderStroke(3.dp, IvoryPrimary)
+        selected -> BorderStroke(3.dp, AegisGoldBright)
         else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
     }
 
@@ -204,13 +207,13 @@ fun KahootAnswerTile(
         modifier = modifier
             .scale(scale)
             .alpha(tileAlpha)
-            .heightIn(min = 104.dp)
+            .heightIn(min = 108.dp)
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.linearGradient(listOf(style.start, style.end)))
             .border(borderStroke, RoundedCornerShape(18.dp))
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = androidx.compose.material3.ripple(color = Color.White),
                 enabled = enabled,
                 onClick = onClick
             )
@@ -226,18 +229,49 @@ fun KahootAnswerTile(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HeroMinimapIcon(
-                    heroId = heroId,
-                    heroName = heroName,
-                    modifier = Modifier.testTag("answer_tile_icon_$index")
-                )
-                if (isCorrectHighlight) {
-                    Icon(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = ObsidianBg.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                    ) {
+                        Text(
+                            text = hotkey,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = IvoryPrimary,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                    HeroMinimapIcon(
+                        heroId = heroId,
+                        heroName = heroName,
+                        modifier = Modifier.testTag("answer_tile_icon_$index")
+                    )
+                }
+                when {
+                    isCorrectHighlight -> Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = "Correct hero",
                         tint = Color(0xFF6EE7B7),
                         modifier = Modifier.size(22.dp)
                     )
+                    selected -> Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = ObsidianBg.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, AegisGoldBright)
+                    ) {
+                        Text(
+                            text = "LOCKED",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AegisGoldBright,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))

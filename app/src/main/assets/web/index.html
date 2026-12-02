@@ -3,603 +3,1049 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Aegis Quiz — Dota 2 Live Arena</title>
+  <title>Aegis Quiz — Local Wi-Fi Arena</title>
   <style>
     :root {
-      --bg: #0B0E14;
-      --slate: #141923;
-      --charcoal: #1D2433;
-      --outline: #334155;
-      --gold: #E6B84C;
-      --gold-dim: rgba(230, 184, 76, 0.18);
-      --teal: #2DD4BF;
-      --ivory: #F8FAFC;
-      --mist: #94A3B8;
-      --t0: #D92D20;
-      --t1: #1570EF;
-      --t2: #D97706;
-      --t3: #0E9F6E;
+      --bg: #0b0e14;
+      --surface: #141a24;
+      --surface2: #1c2433;
+      --gold: #f0b429;
+      --gold-bright: #ffd97d;
+      --teal: #2dd4bf;
+      --ember: #ef4444;
+      --emerald: #10b981;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --outline: #2d3748;
+      --crimson1: #e53935; --crimson2: #991b1b;
+      --sapphire1: #2563eb; --sapphire2: #1e3a8a;
+      --amber1: #d97706; --amber2: #92400e;
+      --emerald1: #059669; --emerald2: #065f46;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
+      margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top center, #1c2233 0%, var(--bg) 58%);
-      color: var(--ivory);
+      background:
+        radial-gradient(circle at 50% 0%, rgba(240,180,41,0.16), transparent 55%),
+        radial-gradient(circle at 10% 85%, rgba(239,68,68,0.12), transparent 50%),
+        var(--bg);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       padding: 16px;
     }
-    .shell {
-      width: 100%;
-      max-width: 680px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 16px;
-      background: rgba(20, 25, 35, 0.9);
-      border: 1px solid var(--outline);
-      border-radius: 16px;
-    }
-    .brand-title {
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      color: var(--gold);
-      font-size: 18px;
-      text-transform: uppercase;
-    }
+    .shell { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 14px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.06em; color: var(--gold-bright); font-size: 16px; }
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 12px;
-      border-radius: 999px;
-      background: var(--gold-dim);
-      border: 1px solid rgba(230, 184, 76, 0.4);
-      color: var(--gold);
-      font-weight: 700;
-      font-size: 12px;
-      letter-spacing: 0.6px;
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(240,180,41,0.14); border: 1px solid rgba(240,180,41,0.45);
+      color: var(--gold-bright); padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
     }
+    .pill.teal { background: rgba(45,212,191,0.14); border-color: rgba(45,212,191,0.45); color: var(--teal); }
+    .pill.ok { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.5); color: #6ee7b7; }
+    .pill.bad { background: rgba(239,68,68,0.16); border-color: rgba(239,68,68,0.55); color: #fca5a5; }
     .card {
-      background: var(--slate);
-      border: 1px solid var(--outline);
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      background: var(--surface); border: 1px solid var(--outline);
+      border-radius: 20px; padding: 20px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
     }
-    h1 { font-size: 26px; font-weight: 800; margin-bottom: 6px; }
-    h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
-    .sub { color: var(--mist); font-size: 14px; line-height: 1.5; }
-    .field { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
-    label { font-size: 12px; font-weight: 700; color: var(--mist); text-transform: uppercase; letter-spacing: 0.8px; }
-    input {
-      width: 100%;
-      padding: 14px 16px;
-      border-radius: 14px;
-      border: 1px solid var(--outline);
-      background: var(--charcoal);
-      color: var(--ivory);
-      font-size: 16px;
-      font-weight: 600;
-      outline: none;
+    .card.gold { border-color: rgba(240,180,41,0.55); }
+    .card.ok { border-color: rgba(16,185,129,0.65); }
+    .card.bad { border-color: rgba(239,68,68,0.6); }
+    h1, h2, h3, p { margin: 0; }
+    .title { font-size: 24px; font-weight: 800; color: var(--gold-bright); margin-bottom: 6px; }
+    .subtitle { font-size: 14px; color: var(--muted); line-height: 1.45; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    input[type="text"] {
+      width: 100%; background: var(--surface2); border: 1px solid var(--outline);
+      color: var(--text); border-radius: 12px; padding: 13px 14px; font-size: 16px; outline: none;
     }
-    input:focus { border-color: var(--gold); }
-    .code-input { text-transform: uppercase; letter-spacing: 6px; font-size: 22px; text-align: center; }
-    .attr-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
-    .attr-btn {
-      padding: 10px 6px;
-      border-radius: 12px;
-      border: 1px solid var(--outline);
-      background: var(--charcoal);
-      color: var(--mist);
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
+    input[type="text"]:focus { border-color: var(--gold); }
+    .crest-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .crest-btn {
+      background: var(--surface2); border: 1px solid var(--outline); color: var(--muted);
+      border-radius: 12px; padding: 11px 6px; min-height: 48px;
+      font-weight: 700; font-size: 12px; cursor: pointer;
     }
-    .attr-btn.active { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
-    .primary-btn {
-      margin-top: 18px;
-      width: 100%;
-      padding: 16px;
-      border: none;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #F6D277, #D99B26);
-      color: #1A1204;
-      font-weight: 800;
-      font-size: 16px;
-      cursor: pointer;
-      letter-spacing: 0.6px;
+    .crest-btn.active { border-color: var(--gold); color: var(--gold-bright); background: rgba(240,180,41,0.16); }
+    .btn {
+      width: 100%; min-height: 50px; padding: 14px 18px; border: none; border-radius: 14px;
+      font-size: 16px; font-weight: 800; cursor: pointer;
+      background: linear-gradient(135deg, var(--gold), #d97706); color: #111827;
     }
-    .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .error-box {
-      margin-top: 12px;
-      padding: 12px;
-      border-radius: 12px;
-      background: rgba(239, 68, 68, 0.16);
-      border: 1px solid rgba(239, 68, 68, 0.5);
-      color: #FCA5A5;
-      font-size: 13px;
-      font-weight: 600;
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--outline); }
+    .btn.sm { min-height: 44px; padding: 10px 14px; font-size: 14px; }
+    .btn-row { display: flex; gap: 10px; }
+    .btn-row > * { flex: 1; }
+    .link-btn {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 13px; font-weight: 700; padding: 8px 10px; min-height: 40px; cursor: pointer;
     }
+    .link-btn.danger { color: #fca5a5; }
+    .banner {
+      border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600;
+      background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.55); color: #fecaca;
+    }
+    .probe-line {
+      margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px;
+      background: var(--surface2); border: 1px solid var(--outline); color: var(--muted);
+    }
+    .probe-line.ok { border-color: rgba(16,185,129,0.5); color: #6ee7b7; }
+    .probe-line.bad { border-color: rgba(239,68,68,0.55); color: #fca5a5; }
     .quote-stage {
-      background: linear-gradient(160deg, #1E2534 0%, #121722 100%);
-      border: 1px solid rgba(230, 184, 76, 0.35);
-      border-radius: 20px;
-      padding: 26px 20px;
-      text-align: center;
-      position: relative;
+      background: linear-gradient(180deg, #1b2230, #131823);
+      border: 1px solid rgba(240,180,41,0.45); border-radius: 20px; padding: 18px; text-align: center;
     }
-    .quote-text {
-      font-size: 22px;
-      font-weight: 700;
-      line-height: 1.4;
-      color: var(--ivory);
-      margin-top: 10px;
+    .timer-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+    .timer-badge {
+      font-size: 18px; font-weight: 800; color: var(--gold-bright);
+      background: rgba(240,180,41,0.16); padding: 4px 12px; border-radius: 10px;
     }
-    .timer-wrap {
-      width: 100%;
-      height: 10px;
-      border-radius: 999px;
-      background: #1F2937;
-      overflow: hidden;
-      margin-top: 16px;
-    }
-    .timer-bar {
-      height: 100%;
-      background: linear-gradient(90deg, var(--gold), #F59E0B);
-      transition: width 0.25s linear;
-    }
-    .timer-bar.urgent { background: linear-gradient(90deg, #EF4444, #DC2626); }
-    .tiles {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-    }
+    .timer-badge.urgent { color: #fca5a5; background: rgba(239,68,68,0.24); }
+    .quote-text { font-size: 20px; font-weight: 700; line-height: 1.4; margin: 8px 0 14px; }
+    .bar-bg { height: 8px; background: #1f2937; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--teal), var(--gold)); transition: width 0.12s linear; }
+    .bar-fill.urgent { background: var(--ember); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .tile {
-      min-height: 92px;
-      padding: 16px 14px;
-      border-radius: 18px;
-      border: 2px solid rgba(255, 255, 255, 0.15);
-      color: #FFFFFF;
-      font-weight: 800;
-      font-size: 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 10px;
-      cursor: pointer;
-      text-align: left;
-      transition: transform 0.12s ease, opacity 0.2s ease;
+      min-height: 108px; border-radius: 16px; padding: 13px; text-align: left; color: #fff;
+      font-weight: 800; font-size: 16px; border: 2px solid rgba(255,255,255,0.22); cursor: pointer;
+      display: flex; flex-direction: column; justify-content: space-between;
+      transition: transform 0.1s ease, opacity 0.18s ease;
     }
-    .tile:active { transform: scale(0.97); }
-    .tile.t0 { background: linear-gradient(150deg, #E53935, #B71C1C); }
-    .tile.t1 { background: linear-gradient(150deg, #1E88E5, #1565C0); }
-    .tile.t2 { background: linear-gradient(150deg, #F59E0B, #B45309); }
-    .tile.t3 { background: linear-gradient(150deg, #10B981, #047857); }
-    .tile.dim { opacity: 0.35; }
-    .tile.selected { border: 3px solid #FFFFFF; box-shadow: 0 0 0 3px rgba(255,255,255,0.28); }
-    .tile.correct { border: 3px solid #6EE7B7; box-shadow: 0 0 22px rgba(16,185,129,0.55); opacity: 1 !important; }
-    .hero-icon {
-      width: 42px;
-      height: 42px;
-      flex-shrink: 0;
-      border-radius: 10px;
-      background: rgba(0, 0, 0, 0.3);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-      color: #FFFFFF;
+    .tile:active:not(:disabled) { transform: scale(0.97); }
+    .tile.t0 { background: linear-gradient(135deg, var(--crimson1), var(--crimson2)); }
+    .tile.t1 { background: linear-gradient(135deg, var(--sapphire1), var(--sapphire2)); }
+    .tile.t2 { background: linear-gradient(135deg, var(--amber1), var(--amber2)); }
+    .tile.t3 { background: linear-gradient(135deg, var(--emerald1), var(--emerald2)); }
+    .tile.selected { border-color: var(--gold-bright); box-shadow: 0 0 0 2px rgba(255,217,125,0.4); }
+    .tile.dimmed { opacity: 0.36; }
+    .tile-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .tile-left { display: flex; align-items: center; gap: 6px; }
+    .hotkey {
+      font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 6px;
+      background: rgba(11,14,20,0.48); border: 1px solid rgba(255,255,255,0.28);
     }
-    .hero-icon img { width: 32px; height: 32px; display: block; object-fit: contain; }
-    .hero-icon.sm { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; }
-    .hero-icon.sm img { width: 20px; height: 20px; }
-    .roster { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .locked-tag {
+      font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+      background: rgba(11,14,20,0.72); border: 1px solid var(--gold-bright); color: var(--gold-bright);
+    }
+    .hero-icon-badge {
+      width: 30px; height: 30px; border-radius: 8px; background: rgba(11,14,20,0.38);
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+      font-size: 11px; font-weight: 800; color: var(--gold-bright);
+    }
+    .hero-icon-badge.sm { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; }
+    .hero-icon-badge.lg { width: 44px; height: 44px; border-radius: 12px; font-size: 14px; }
+    .hero-icon-img { width: 24px; height: 24px; object-fit: contain; display: block; }
+    .hero-icon-badge.sm .hero-icon-img { width: 20px; height: 20px; }
+    .hero-icon-badge.lg .hero-icon-img { width: 36px; height: 36px; }
+    .big-num { font-size: 56px; font-weight: 900; color: var(--gold-bright); text-align: center; margin: 12px 0; }
+    .points-big { font-size: 38px; font-weight: 900; text-align: center; margin: 6px 0; }
+    .points-big.ok { color: #6ee7b7; }
+    .points-big.zero { color: var(--muted); }
+    .breakdown {
+      background: var(--surface2); border-radius: 12px; padding: 10px 14px;
+      display: flex; flex-direction: column; gap: 6px; margin-top: 8px;
+    }
+    .breakdown-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+    .breakdown-row strong { color: var(--text); }
+    .breakdown-row.streak, .breakdown-row.streak strong { color: var(--gold-bright); }
+    .voice-of { display: flex; align-items: center; gap: 12px; }
+    .voice-of-name { font-size: 20px; font-weight: 800; color: var(--gold-bright); }
+    .voice-of-sub { font-size: 13px; color: var(--muted); }
+    .pick-row { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+    .pick-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; gap: 8px; }
+    .pick-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .pick-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pick-right { color: #6ee7b7; font-weight: 800; }
+    .list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      background: var(--charcoal);
-      border-radius: 14px;
-      border: 1px solid var(--outline);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface2); border: 1px solid var(--outline); border-radius: 12px; padding: 11px 14px;
     }
-    .row.me { border-color: var(--gold); background: rgba(230, 184, 76, 0.1); }
-    .badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      background: rgba(45, 212, 191, 0.16);
-      color: var(--teal);
-      margin-left: 8px;
+    .row.me { border-color: var(--gold); background: rgba(240,180,41,0.12); }
+    .row.off { opacity: 0.6; }
+    .move-up { color: #6ee7b7; font-size: 12px; font-weight: 800; margin-left: 6px; }
+    .move-down { color: #fca5a5; font-size: 12px; font-weight: 800; margin-left: 6px; }
+    .auto-wrap {
+      background: var(--surface); border: 1px solid var(--outline);
+      border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 7px;
+      text-align: center; font-size: 12px; color: var(--muted);
     }
-    .vote-bar-row { margin-top: 10px; }
-    .vote-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-    .vote-name { display: inline-flex; align-items: center; gap: 8px; }
-    .vote-track { width: 100%; height: 10px; background: #1F2937; border-radius: 999px; overflow: hidden; }
-    .vote-fill { height: 100%; border-radius: 999px; }
-    .podium {
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      gap: 12px;
-      margin: 20px 0 12px;
-      min-height: 170px;
-    }
+    .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; margin: 16px 0; }
     .podium-col {
-      flex: 1;
-      border-radius: 16px 16px 8px 8px;
-      padding: 12px 8px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      border: 1px solid var(--outline);
+      background: var(--surface2); border: 1px solid var(--outline); border-radius: 14px 14px 8px 8px;
+      padding: 12px 8px; text-align: center;
     }
-    .p1 { min-height: 165px; background: linear-gradient(180deg, rgba(245,197,66,0.28), #1A160B); border-color: var(--gold); }
-    .p2 { min-height: 130px; background: linear-gradient(180deg, rgba(203,213,225,0.22), #151A24); }
-    .p3 { min-height: 105px; background: linear-gradient(180deg, rgba(217,119,69,0.24), #1D1512); }
-    .hidden { display: none !important; }
-    @media (max-width: 460px) {
-      .quote-text { font-size: 19px; }
-      .tile { font-size: 15px; min-height: 86px; }
+    .podium-col.p1 { border-color: var(--gold); background: rgba(240,180,41,0.14); min-height: 128px; }
+    .podium-col.p2 { min-height: 102px; }
+    .podium-col.p3 { min-height: 86px; }
+    .error { color: #fca5a5; font-size: 13px; margin-top: 10px; }
+    .muted-center { color: var(--muted); text-align: center; font-size: 13px; }
+    @media (prefers-reduced-motion: reduce) {
+      .tile, .bar-fill { transition: none !important; }
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <header class="brand">
-      <div class="brand-title">AEGIS QUIZ</div>
-      <div class="pill" id="headerPill">WEB ARENA</div>
-    </header>
-
-    <!-- JOIN SCREEN -->
-    <section id="joinView" class="card">
-      <h1>Enter the Live Arena</h1>
-      <p class="sub">Join the Host's Dota 2 hero lines match directly from your browser.</p>
-      <div class="field">
-        <label for="codeInput">6-Character Room Code</label>
-        <input id="codeInput" class="code-input" maxlength="6" placeholder="K7M9P2" autocomplete="off" />
-      </div>
-      <div class="field">
-        <label for="nameInput">Arena Nickname</label>
-        <input id="nameInput" maxlength="24" placeholder="e.g. InvokerMain" autocomplete="off" />
-      </div>
-      <div class="field">
-        <label>Hero Attribute Crest</label>
-        <div class="attr-row" id="attrRow">
-          <button type="button" class="attr-btn active" data-attr="STRENGTH">STR</button>
-          <button type="button" class="attr-btn" data-attr="AGILITY">AGI</button>
-          <button type="button" class="attr-btn" data-attr="INTELLIGENCE">INT</button>
-          <button type="button" class="attr-btn" data-attr="UNIVERSAL">UNI</button>
-        </div>
-      </div>
-      <button id="joinBtn" class="primary-btn">Enter Arena</button>
-      <div id="joinError" class="error-box hidden"></div>
-    </section>
-
-    <!-- LIVE GAME STAGE -->
-    <section id="stageView" class="hidden"></section>
-  </div>
+  <div class="shell" id="app"></div>
 
   <script>
-    const TILE_COLORS = ["#D92D20", "#1570EF", "#D97706", "#0E9F6E"];
-    let selectedAttr = "STRENGTH";
-    let session = { playerId: null, roomCode: null, displayName: null };
-    let pollHandle = null;
-    let submittingRound = -1;
+    (function () {
+      const HOTKEYS = ["Q", "W", "E", "R"];
+      const VALID_STATUSES = new Set(["LOBBY", "GET_READY", "QUESTION", "REVEAL", "LEADERBOARD", "FINISHED"]);
+      const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
+      const ICON_PATH_RE = /^\/hero-minimap-icons\/[a-z0-9_]{1,48}\.png$/;
+      const HERO_ID_RE = /^[a-z0-9_]{1,48}$/;
+      const UNSAFE_RE = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
+      const MAX_PLAYERS = 40;
+      const MAX_ROUNDS = 20;
+      const MAX_RETRIES = 5;
+      const MAX_INVALID = 3;
 
-    const joinView = document.getElementById("joinView");
-    const stageView = document.getElementById("stageView");
-    const headerPill = document.getElementById("headerPill");
-    const codeInput = document.getElementById("codeInput");
-    const nameInput = document.getElementById("nameInput");
-    const joinBtn = document.getElementById("joinBtn");
-    const joinError = document.getElementById("joinError");
+      const store = {
+        get(k, fb = "") { try { return localStorage.getItem(k) || fb; } catch (_) { return fb; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+        sGet(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+        sSet(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} },
+        sDel(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
+      };
 
-    document.querySelectorAll(".attr-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".attr-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedAttr = btn.dataset.attr;
-      });
-    });
+      function stripUnsafe(s) {
+        return String(s == null ? "" : s).replace(UNSAFE_RE, "");
+      }
+      function peerText(raw, fallback = "", maxLen = 200) {
+        if (typeof raw !== "string") return fallback;
+        const clean = stripUnsafe(raw).trim().slice(0, maxLen);
+        return clean || fallback;
+      }
+      function escapeHtml(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+      function safeIconUrl(raw) {
+        if (typeof raw !== "string") return null;
+        const clean = stripUnsafe(raw).trim();
+        return ICON_PATH_RE.test(clean) ? clean : null;
+      }
+      function initialsFor(name) {
+        const parts = peerText(name, "?").split(/\s+/).filter(Boolean);
+        return (parts.length >= 2 ? parts[0][0] + parts[1][0] : (parts[0] || "?").slice(0, 2)).toUpperCase();
+      }
+      function iconHtml(iconUrl, heroName, sizeCls = "") {
+        const valid = safeIconUrl(iconUrl);
+        const init = escapeHtml(initialsFor(heroName));
+        if (!valid) return `<span class="hero-icon-badge ${sizeCls}" aria-hidden="true">${init}</span>`;
+        return `<span class="hero-icon-badge ${sizeCls}" aria-hidden="true"><img class="hero-icon-img" src="${escapeHtml(valid)}" alt="" data-init="${init}" /></span>`;
+      }
 
-    // Prefill room code from URL query or automatically from the Host's active lobby
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("code")) {
-      codeInput.value = urlParams.get("code").toUpperCase().slice(0, 6);
-    } else {
-      fetch("/api/state")
-        .then((r) => r.json())
-        .then((s) => {
-          if (s && s.ok && s.code && !codeInput.value) {
-            codeInput.value = String(s.code).toUpperCase().slice(0, 6);
+      // Bounded, phase-aware schema validation mirroring website/peer-schema.js
+      function sanitizeSnapshot(raw, myUid) {
+        if (!raw || typeof raw !== "object" || raw.ok !== true) return null;
+        if (!VALID_STATUSES.has(raw.status)) return null;
+        const code = stripUnsafe(raw.code || "").trim().toUpperCase();
+        if (!ROOM_CODE_RE.test(code)) return null;
+        const roundCount = Number(raw.roundCount);
+        const timeLimitSec = Number(raw.timeLimitSec);
+        const currentQuestionIndex = Number(raw.currentQuestionIndex);
+        if (!Number.isInteger(roundCount) || roundCount < 1 || roundCount > MAX_ROUNDS) return null;
+        if (!Number.isInteger(timeLimitSec) || timeLimitSec < 1 || timeLimitSec > 120) return null;
+        if (!Number.isInteger(currentQuestionIndex) || currentQuestionIndex < 0 || currentQuestionIndex > roundCount) return null;
+
+        if (!Array.isArray(raw.players) || raw.players.length > MAX_PLAYERS) return null;
+        const showAnswers = raw.status === "REVEAL" || raw.status === "LEADERBOARD" || raw.status === "FINISHED";
+        const seen = new Set();
+        const players = [];
+        for (const p of raw.players) {
+          if (!p || typeof p !== "object") return null;
+          const uid = stripUnsafe(p.uid || "").trim();
+          if (!uid || uid.length > 80 || seen.has(uid)) return null;
+          seen.add(uid);
+          const isMe = myUid && uid === myUid;
+          const rawLastRound = Number.isInteger(p.lastRoundIndex) ? Math.max(-1, Math.min(MAX_ROUNDS, p.lastRoundIndex)) : -1;
+          const answered = typeof p.answered === "boolean" ? p.answered : (rawLastRound === currentQuestionIndex);
+          const rawPick = Number.isInteger(p.lastAnswerIndex) && p.lastAnswerIndex >= -1 && p.lastAnswerIndex <= 3 ? p.lastAnswerIndex : -1;
+          players.push({
+            uid,
+            displayName: peerText(p.displayName, "Player", 28),
+            avatar: peerText(p.avatar, "STRENGTH", 20),
+            clientType: peerText(p.clientType, "APP", 12),
+            score: Math.max(0, Math.min(1000000, Math.trunc(Number(p.score) || 0))),
+            streak: Math.max(0, Math.min(MAX_ROUNDS, Math.trunc(Number(p.streak) || 0))),
+            bestStreak: Math.max(0, Math.min(MAX_ROUNDS, Math.trunc(Number(p.bestStreak) || 0))),
+            correctCount: Math.max(0, Math.min(MAX_ROUNDS, Math.trunc(Number(p.correctCount) || 0))),
+            connected: p.connected !== false,
+            answered,
+            lastRoundIndex: (showAnswers || isMe) ? rawLastRound : (answered ? currentQuestionIndex : -1),
+            lastAnswerIndex: (showAnswers || isMe) ? rawPick : -1,
+            lastAnswerCorrect: showAnswers ? Boolean(p.lastAnswerCorrect) : false,
+            lastRoundPoints: showAnswers ? Math.max(0, Math.min(10000, Math.trunc(Number(p.lastRoundPoints) || 0))) : 0,
+            lastAnswerMs: showAnswers && Number.isFinite(Number(p.lastAnswerMs)) ? Math.max(-1, Math.min(600000, Math.trunc(Number(p.lastAnswerMs)))) : -1,
+            lastStreakBroken: showAnswers ? Boolean(p.lastStreakBroken) : false,
+            lastBasePoints: showAnswers ? Math.max(0, Math.min(2000, Math.trunc(Number(p.lastBasePoints) || 0))) : 0,
+            lastSpeedPoints: showAnswers ? Math.max(0, Math.min(2000, Math.trunc(Number(p.lastSpeedPoints) || 0))) : 0,
+            lastStreakPoints: showAnswers ? Math.max(0, Math.min(2000, Math.trunc(Number(p.lastStreakPoints) || 0))) : 0
+          });
+        }
+
+        let voteCounts = [0, 0, 0, 0];
+        if (raw.status === "REVEAL" && Array.isArray(raw.voteCounts) && raw.voteCounts.length === 4) {
+          voteCounts = raw.voteCounts.map(v => Math.max(0, Math.min(MAX_PLAYERS, Math.trunc(Number(v) || 0))));
+        }
+
+        let question = null;
+        if (raw.status === "QUESTION" || raw.status === "REVEAL") {
+          const q = raw.question;
+          if (!q || typeof q !== "object" || !Array.isArray(q.choices) || q.choices.length !== 4) return null;
+          const quote = peerText(q.quote, "", 400);
+          if (!quote) return null;
+          const choices = q.choices.map(c => peerText(c, "", 60));
+          if (choices.some(c => !c)) return null;
+          const choiceIconUrls = choices.map((_, i) => {
+            const explicit = Array.isArray(q.choiceIconUrls) ? safeIconUrl(q.choiceIconUrls[i]) : null;
+            if (explicit) return explicit;
+            const id = Array.isArray(q.choiceIds) ? stripUnsafe(q.choiceIds[i] || "").trim() : "";
+            return HERO_ID_RE.test(id) ? `/hero-minimap-icons/${id}.png` : null;
+          });
+          let correctIndex = null;
+          if (raw.status === "REVEAL") {
+            if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) return null;
+            correctIndex = q.correctIndex;
           }
-        })
-        .catch(() => {});
-    }
-
-    function escapeHtml(text) {
-      return String(text || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function heroInitials(name) {
-      const words = String(name || "").split(/[\s-]+/).filter(Boolean);
-      return words.slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
-    }
-
-    // Minimap icon served by the Host (question.choiceIcons), or initials when there is none.
-    function heroIcon(q, idx, name, size) {
-      const src = q && q.choiceIcons ? q.choiceIcons[idx] : null;
-      const initials = escapeHtml(heroInitials(name));
-      const cls = `hero-icon ${size || ""}`;
-      return typeof src === "string" && src.startsWith("/hero-minimap-icons/")
-        ? `<span class="${cls}" aria-hidden="true"><img src="${escapeHtml(src)}" alt="" data-initials="${initials}"></span>`
-        : `<span class="${cls} fallback" aria-hidden="true">${initials}</span>`;
-    }
-
-    // If an icon fails to load, show the hero's initials instead of a broken image.
-    document.addEventListener("error", (e) => {
-      const img = e.target;
-      if (!(img instanceof HTMLImageElement) || !img.parentElement || !img.parentElement.classList.contains("hero-icon")) return;
-      img.parentElement.classList.add("fallback");
-      img.replaceWith(document.createTextNode(img.dataset.initials || "?"));
-    }, true);
-
-    joinBtn.addEventListener("click", async () => {
-      joinError.classList.add("hidden");
-      const code = codeInput.value.trim().toUpperCase();
-      const displayName = nameInput.value.trim() || "Browser Hero";
-      if (code.length > 0 && !/^[A-Z0-9]{6}$/.test(code)) {
-        joinError.textContent = "Please enter the 6-character room code shown on the Host screen (or leave blank to join the active room).";
-        joinError.classList.remove("hidden");
-        return;
-      }
-      joinBtn.disabled = true;
-      joinBtn.textContent = "Joining Arena…";
-      try {
-        const res = await fetch("/api/join", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code, displayName, avatarKey: selectedAttr })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || "Could not join room.");
+          question = {
+            quote,
+            choices,
+            choiceIconUrls,
+            correctIndex,
+            correctHeroName: correctIndex != null ? peerText(q.correctHeroName, choices[correctIndex], 60) : null,
+            correctHeroTitle: correctIndex != null ? peerText(q.correctHeroTitle, "", 80) : null,
+            correctHeroAttribute: correctIndex != null ? peerText(q.correctHeroAttribute, "", 32) : null
+          };
         }
-        session = { playerId: data.playerId, roomCode: data.roomCode, displayName };
-        joinView.classList.add("hidden");
-        stageView.classList.remove("hidden");
-        headerPill.textContent = "ROOM " + data.roomCode;
-        startPolling();
-      } catch (err) {
-        joinError.textContent = err.message || "Connection failed. Check that you are on the same Wi-Fi.";
-        joinError.classList.remove("hidden");
-      } finally {
-        joinBtn.disabled = false;
-        joinBtn.textContent = "Enter Arena";
+
+        return {
+          code,
+          hostName: peerText(raw.hostName, "Host", 28),
+          status: raw.status,
+          roundCount,
+          timeLimitSec,
+          currentQuestionIndex,
+          matchGeneration: Math.max(1, Math.trunc(Number(raw.matchGeneration) || 1)),
+          remainingMs: Math.max(0, Math.min(600000, Math.trunc(Number(raw.remainingMs) || 0))),
+          phaseMs: Math.max(0, Math.min(600000, Math.trunc(Number(raw.phaseMs) || 0))),
+          answeredCount: Number.isInteger(raw.answeredCount) ? Math.max(0, Math.min(MAX_PLAYERS, raw.answeredCount)) : players.filter(p => p.answered).length,
+          activeCount: Number.isInteger(raw.activeCount) ? Math.max(0, Math.min(MAX_PLAYERS, raw.activeCount)) : Math.max(1, players.filter(p => p.connected).length),
+          players,
+          voteCounts,
+          question
+        };
       }
-    });
 
-    function startPolling() {
-      if (pollHandle) clearInterval(pollHandle);
-      fetchState();
-      pollHandle = setInterval(fetchState, 600);
-    }
-
-    async function fetchState() {
-      if (!session.roomCode || !session.playerId) return;
-      try {
-        const res = await fetch(
-          `/api/state?code=${encodeURIComponent(session.roomCode)}&playerId=${encodeURIComponent(session.playerId)}`
+      function sortPlayers(players) {
+        return [...players].sort((a, b) =>
+          (b.score - a.score) ||
+          (b.correctCount - a.correctCount) ||
+          a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase()) ||
+          a.uid.localeCompare(b.uid)
         );
-        const state = await res.json();
-        if (!res.ok || !state.ok) {
-          stageView.innerHTML = `<div class="card"><h2>Room Closed</h2><p class="sub">${escapeHtml(state.error || "The host ended this match.")}</p></div>`;
-          return;
+      }
+
+      function previousRanks(sorted) {
+        const order = sorted
+          .map((p, i) => ({ uid: p.uid, before: Math.max(0, p.score - (p.lastRoundPoints || 0)), i }))
+          .sort((a, b) => (b.before - a.before) || (a.i - b.i));
+        return new Map(order.map((x, idx) => [x.uid, idx + 1]));
+      }
+
+      function moveHtml(move) {
+        if (move > 0) return `<span class="move-up" aria-label="up ${move}">▲${move}</span>`;
+        if (move < 0) return `<span class="move-down" aria-label="down ${-move}">▼${-move}</span>`;
+        return "";
+      }
+
+      function killstreakLabel(streak) {
+        if (streak >= 10) return "BEYOND GODLIKE!";
+        return [null, null, "DOUBLE KILL!", "KILLING SPREE!", "DOMINATING!", "MEGA KILL!", "UNSTOPPABLE!", "WICKED SICK!", "MONSTER KILL!", "GODLIKE!"][streak] || null;
+      }
+
+      const params = new URLSearchParams(location.search);
+      const urlCode = stripUnsafe(params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      const hostKey = location.host || "lan";
+
+      const state = {
+        joined: false,
+        roomCode: urlCode,
+        playerId: "",
+        token: "",
+        displayName: store.get("aegis_lan_name", ""),
+        avatarKey: store.get("aegis_lan_crest", "STRENGTH"),
+        lastMatchGen: 1,
+        localPickRound: -1,
+        localPickIndex: null,
+        snapshot: null,
+        localEndsAt: 0,
+        probe: null,
+        error: "",
+        fatal: null, // { title, message, canRetry }
+        reconnecting: 0,
+        invalidCount: 0,
+        showBoard: false,
+        pollTimer: null
+      };
+
+      const appEl = document.getElementById("app");
+
+      function tokenKey(code) { return `aegis_lan_token_${hostKey}_${code || "ANY"}`; }
+      function joinInfoKey() { return `aegis_lan_join_${hostKey}`; }
+
+      function clearSessionCreds() {
+        store.sDel(tokenKey(state.roomCode));
+        store.sDel(joinInfoKey());
+        state.token = "";
+      }
+
+      function remainingMsNow() {
+        if (!state.snapshot) return 0;
+        return Math.max(0, state.localEndsAt - performance.now());
+      }
+
+      function autoTrackHtml(label) {
+        const snap = state.snapshot;
+        if (!snap || !snap.phaseMs) return `<p class="muted-center">Waiting for the Host to continue…</p>`;
+        const rem = remainingMsNow();
+        const pct = Math.max(0, Math.min(100, Math.round((1 - rem / snap.phaseMs) * 100)));
+        const secs = Math.max(1, Math.ceil(rem / 1000));
+        return `
+          <div class="auto-wrap">
+            <div>${escapeHtml(label)} in <strong id="autoSecs">${secs}</strong>s</div>
+            <div class="bar-bg"><div class="bar-fill" id="autoFill" style="width:${pct}%"></div></div>
+          </div>`;
+      }
+
+      async function probeHost() {
+        try {
+          const res = await fetch("/api/probe", { cache: "no-store" });
+          const data = await res.json();
+          if (data && data.ok && ROOM_CODE_RE.test(String(data.code || ""))) {
+            if (!state.roomCode) state.roomCode = data.code;
+            const hasToken = Boolean(store.sGet(tokenKey(data.code)));
+            state.probe = {
+              code: data.code,
+              status: data.status,
+              playerCount: Number(data.playerCount) || 0,
+              maxPlayers: Number(data.maxPlayers) || MAX_PLAYERS,
+              hostName: peerText(data.hostName, "Host", 28),
+              hasToken
+            };
+          }
+        } catch (_) {
+          // Older host or temporary hiccup: manual join still works.
         }
-        renderStage(state);
-      } catch (_) {
-        // Keep last state visible during transient Wi-Fi hiccups
+        render();
       }
-    }
 
-    async function submitAnswer(roundIndex, answerIndex) {
-      if (submittingRound === roundIndex) return;
-      submittingRound = roundIndex;
-      try {
-        await fetch("/api/answer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            code: session.roomCode,
-            playerId: session.playerId,
-            roundIndex,
-            answerIndex
-          })
-        });
-        await fetchState();
-      } catch (_) {
-        submittingRound = -1;
+      async function joinRoom(resumeTokenOverride) {
+        const nameInput = document.getElementById("nameInput");
+        const codeInput = document.getElementById("codeInput");
+        if (nameInput) state.displayName = peerText(nameInput.value, "Arena Guest", 24);
+        if (codeInput) state.roomCode = stripUnsafe(codeInput.value).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        const cleanName = peerText(state.displayName, "Arena Guest", 24);
+        store.set("aegis_lan_name", cleanName);
+        store.set("aegis_lan_crest", state.avatarKey);
+        state.error = "";
+        state.fatal = null;
+        state.invalidCount = 0;
+        state.reconnecting = 0;
+
+        const savedToken = resumeTokenOverride || store.sGet(tokenKey(state.roomCode)) || state.token || "";
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (savedToken) headers["X-Aegis-Token"] = savedToken;
+          const res = await fetch("/api/join", {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              code: state.roomCode,
+              displayName: cleanName,
+              avatarKey: state.avatarKey,
+              clientType: "WEB",
+              token: savedToken || undefined
+            })
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            if (data && (data.reason === "removed" || res.status === 403)) {
+              clearSessionCreds();
+              state.fatal = { title: "Removed from room", message: peerText(data.error, "The host removed you from the room."), canRetry: false };
+              render();
+              return;
+            }
+            state.error = peerText(data && data.error, "Could not join room.");
+            render();
+            return;
+          }
+          state.joined = true;
+          state.playerId = stripUnsafe(data.playerId || "").trim();
+          state.token = stripUnsafe(data.token || data.playerId || "").trim();
+          state.roomCode = stripUnsafe(data.roomCode || state.roomCode).toUpperCase();
+          state.lastMatchGen = Math.max(1, Math.trunc(Number(data.matchGeneration) || 1));
+          store.sSet(tokenKey(state.roomCode), state.token);
+          store.sSet(joinInfoKey(), JSON.stringify({ code: state.roomCode, name: cleanName, avatar: state.avatarKey }));
+          startPolling();
+          render();
+        } catch (_) {
+          state.error = "Unable to reach the Host phone on local Wi-Fi.";
+          render();
+        }
       }
-    }
 
-    function renderStage(state) {
-      const me = (state.players || []).find((p) => p.uid === session.playerId);
-      const status = state.status;
+      async function leaveRoom(notifyHost = true) {
+        clearTimeout(state.pollTimer);
+        state.pollTimer = null;
+        const prevCode = state.roomCode;
+        const prevToken = state.token;
+        clearSessionCreds();
+        if (notifyHost && prevToken) {
+          try {
+            await fetch("/api/leave", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Aegis-Token": prevToken },
+              body: JSON.stringify({ code: prevCode, token: prevToken })
+            });
+          } catch (_) {}
+        }
+        state.joined = false;
+        state.snapshot = null;
+        state.fatal = null;
+        state.reconnecting = 0;
+        state.localPickRound = -1;
+        state.localPickIndex = null;
+        state.showBoard = false;
+        probeHost();
+        render();
+      }
 
-      if (status === "LOBBY") {
-        const listHtml = (state.players || []).map((p) => `
-          <div class="row ${p.uid === session.playerId ? "me" : ""}">
-            <div>
-              <strong>${escapeHtml(p.displayName)}</strong>
-              <span class="badge">${escapeHtml(p.clientType)}</span>
+      async function pollOnce() {
+        if (!state.joined || state.fatal) return;
+        try {
+          const url = `/api/state?code=${encodeURIComponent(state.roomCode)}&token=${encodeURIComponent(state.token)}`;
+          const res = await fetch(url, {
+            cache: "no-store",
+            headers: state.token ? { "X-Aegis-Token": state.token } : {}
+          });
+          const raw = await res.json();
+          if (!raw || raw.ok !== true) {
+            const reason = String((raw && raw.reason) || "").toLowerCase();
+            if (reason === "removed" || res.status === 403) {
+              clearSessionCreds();
+              state.fatal = { title: "Removed from room", message: peerText(raw && raw.error, "The host removed you from the room."), canRetry: false };
+              render();
+              return;
+            }
+            if (reason === "closed" || reason === "wrong_room" || res.status === 404) {
+              clearSessionCreds();
+              state.fatal = { title: "Room closed", message: peerText(raw && raw.error, "The host closed this room."), canRetry: false };
+              render();
+              return;
+            }
+            handleInvalidSnapshot();
+            return;
+          }
+          const snap = sanitizeSnapshot(raw, state.playerId);
+          if (!snap) {
+            handleInvalidSnapshot();
+            return;
+          }
+          state.invalidCount = 0;
+          state.reconnecting = 0;
+          if (snap.matchGeneration !== state.lastMatchGen || snap.status === "LOBBY") {
+            state.lastMatchGen = snap.matchGeneration;
+            state.localPickRound = -1;
+            state.localPickIndex = null;
+            state.showBoard = false;
+          } else if (snap.status !== "QUESTION" || snap.currentQuestionIndex !== state.localPickRound) {
+            state.localPickRound = -1;
+            state.localPickIndex = null;
+          }
+          state.snapshot = snap;
+          state.localEndsAt = performance.now() + snap.remainingMs;
+          render();
+          state.pollTimer = setTimeout(pollOnce, 450);
+        } catch (_) {
+          state.reconnecting++;
+          if (state.reconnecting <= MAX_RETRIES) {
+            render();
+            state.pollTimer = setTimeout(pollOnce, 1500);
+          } else {
+            state.fatal = {
+              title: "Connection lost",
+              message: "Lost connection to the Host on local Wi-Fi. Tap Retry to rejoin with your score intact.",
+              canRetry: true
+            };
+            render();
+          }
+        }
+      }
+
+      function handleInvalidSnapshot() {
+        state.invalidCount++;
+        if (state.invalidCount >= MAX_INVALID) {
+          state.fatal = {
+            title: "Incompatible host",
+            message: "The host sent room data this page couldn't read. Ask the host to restart the room.",
+            canRetry: false
+          };
+          render();
+        } else {
+          state.pollTimer = setTimeout(pollOnce, 600);
+        }
+      }
+
+      function startPolling() {
+        clearTimeout(state.pollTimer);
+        pollOnce();
+      }
+
+      async function submitAnswer(idx) {
+        const snap = state.snapshot;
+        if (!snap || snap.status !== "QUESTION") return;
+        const roundIdx = snap.currentQuestionIndex;
+        if (state.localPickRound === roundIdx && state.localPickIndex != null) return;
+        state.localPickRound = roundIdx;
+        state.localPickIndex = idx;
+        render();
+        try {
+          const res = await fetch("/api/answer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Aegis-Token": state.token },
+            body: JSON.stringify({
+              code: snap.code,
+              token: state.token,
+              roundIndex: roundIdx,
+              answerIndex: idx,
+              matchGeneration: snap.matchGeneration
+            })
+          });
+          const data = await res.json();
+          if (!data || !data.ok) {
+            state.localPickRound = -1;
+            state.localPickIndex = null;
+            if (data && (data.reason === "removed" || res.status === 403)) {
+              clearSessionCreds();
+              state.fatal = { title: "Removed from room", message: peerText(data.error, "The host removed you from the room."), canRetry: false };
+            } else {
+              state.error = peerText(data && data.error, "Could not lock in answer.");
+            }
+            render();
+          }
+        } catch (_) {
+          state.localPickRound = -1;
+          state.localPickIndex = null;
+          render();
+        }
+      }
+
+      function renderJoinForm() {
+        const p = state.probe;
+        let probeBanner = "";
+        if (p) {
+          if (p.status !== "LOBBY") {
+            probeBanner = p.hasToken
+              ? `<div class="probe-line ok">Room ${escapeHtml(p.code)} · Match in progress (you can rejoin)</div>`
+              : `<div class="probe-line bad">Room ${escapeHtml(p.code)} · Match already in progress</div>`;
+          } else if (p.playerCount >= p.maxPlayers) {
+            probeBanner = `<div class="probe-line bad">Room ${escapeHtml(p.code)} is full (${p.playerCount}/${p.maxPlayers})</div>`;
+          } else {
+            probeBanner = `<div class="probe-line ok">Room ${escapeHtml(p.code)} open · ${p.playerCount}/${p.maxPlayers} players · Host: ${escapeHtml(p.hostName)}</div>`;
+          }
+        }
+        const crests = ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"];
+        const short = { STRENGTH: "STR", AGILITY: "AGI", INTELLIGENCE: "INT", UNIVERSAL: "UNI" };
+        return `
+          <div class="topbar">
+            <div class="brand">AEGIS QUIZ</div>
+            <span class="pill teal">LOCAL WI-FI</span>
+          </div>
+          <div class="card gold">
+            <h1 class="title">Join the Arena</h1>
+            <p class="subtitle">Listen to the hero voice lines on the Host phone and tap the matching hero.</p>
+            ${probeBanner}
+            <div class="field">
+              <label for="codeInput">Room Code</label>
+              <input id="codeInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" value="${escapeHtml(state.roomCode)}" placeholder="6-character code" />
             </div>
-            <span class="sub">${escapeHtml(p.avatarKey.slice(0, 3))}</span>
-          </div>
-        `).join("");
-        stageView.innerHTML = `
-          <div class="card">
-            <div class="pill">LOBBY • ${state.roundCount} ROUNDS • ${state.timeLimitSec}s</div>
-            <h1 style="margin-top:12px;">You're In, ${escapeHtml(me ? me.displayName : session.displayName)}!</h1>
-            <p class="sub">Waiting for Host (${escapeHtml(state.hostName)}) to launch the match…</p>
-            <div class="roster">${listHtml}</div>
-          </div>
-        `;
-        return;
+            <div class="field">
+              <label for="nameInput">Arena Nickname</label>
+              <input id="nameInput" type="text" maxlength="24" autocomplete="nickname" value="${escapeHtml(state.displayName)}" placeholder="e.g. InvokerMain" />
+            </div>
+            <div class="field">
+              <label>Hero Crest</label>
+              <div class="crest-row">
+                ${crests.map(c => `<button type="button" class="crest-btn ${state.avatarKey === c ? "active" : ""}" data-crest="${c}">${short[c]}</button>`).join("")}
+              </div>
+            </div>
+            ${state.error ? `<div class="error">${escapeHtml(state.error)}</div>` : ""}
+            <div class="field">
+              <button type="button" class="btn" id="joinBtn">Enter Arena</button>
+            </div>
+          </div>`;
       }
 
-      if (status === "GET_READY") {
-        stageView.innerHTML = `
-          <div class="quote-stage">
-            <div class="pill">ROUND ${state.currentQuestionIndex + 1} OF ${state.roundCount}</div>
-            <h1 style="margin-top:16px; color: var(--gold);">INCOMING HERO LINE</h1>
-            <p class="sub" style="margin-top:8px;">Eyes on the screen — identify the Dota 2 hero fast for bonus speed points!</p>
+      function renderFatal() {
+        const f = state.fatal;
+        return `
+          <div class="topbar">
+            <div class="brand">AEGIS QUIZ</div>
+            ${state.roomCode ? `<span class="pill">ROOM ${escapeHtml(state.roomCode)}</span>` : ""}
           </div>
-        `;
-        return;
+          <div class="card bad" style="text-align:center;">
+            <h2 class="title" style="color:#fca5a5;">${escapeHtml(f.title)}</h2>
+            <p class="subtitle" style="margin:10px 0 18px;">${escapeHtml(f.message)}</p>
+            <div class="btn-row">
+              <button type="button" class="btn secondary sm" id="backJoinBtn">Back</button>
+              ${f.canRetry ? `<button type="button" class="btn sm" id="retryBtn">Retry</button>` : ""}
+            </div>
+          </div>`;
       }
 
-      if (status === "QUESTION") {
-        const q = state.question;
-        const locked = me && me.lastRoundIndex === state.currentQuestionIndex;
-        const pct = Math.max(0, Math.min(100, (state.remainingMs / (state.timeLimitSec * 1000)) * 100));
-        const urgent = state.remainingMs <= 4000;
-        const tilesHtml = (q ? q.choices : []).map((heroName, idx) => {
-          const isPicked = locked && me.lastAnswerIndex === idx;
-          const cls = `tile t${idx} ${locked ? (isPicked ? "selected" : "dim") : ""}`;
+      function renderRoom() {
+        const snap = state.snapshot;
+        if (!snap) {
           return `
-            <button class="${cls}" ${locked ? "disabled" : ""} onclick="submitAnswer(${state.currentQuestionIndex}, ${idx})">
-              ${heroIcon(q, idx, heroName)}
-              <span>${escapeHtml(heroName)}</span>
-            </button>
-          `;
-        }).join("");
-
-        stageView.innerHTML = `
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            <div class="quote-stage">
-              <div style="display:flex; justify-content:space-between; align-items:center;">
-                <span class="pill">ROUND ${state.currentQuestionIndex + 1} / ${state.roundCount}</span>
-                <span class="pill">${Math.ceil(state.remainingMs / 1000)}s</span>
-              </div>
-              <div class="quote-text">“${escapeHtml(q ? q.quote : "")}”</div>
-              <div class="timer-wrap"><div class="timer-bar ${urgent ? "urgent" : ""}" style="width:${pct}%"></div></div>
+            <div class="topbar">
+              <div class="brand">AEGIS QUIZ</div>
+              <button type="button" class="link-btn danger" id="leaveBtn">Leave</button>
             </div>
-            <div class="tiles">${tilesHtml}</div>
-            <div class="card" style="padding:14px 18px; text-align:center;">
-              <strong>${locked ? "Answer Locked In — Waiting for Reveal…" : "Tap the Dota 2 hero who says this line!"}</strong>
-              <p class="sub" style="margin-top:4px;">${state.answeredCount} / ${state.players.length} heroes locked in</p>
-            </div>
-          </div>
-        `;
-        return;
-      }
+            <div class="card" style="text-align:center;">
+              <h2 class="title">Connecting…</h2>
+              <p class="subtitle">Syncing with Host room ${escapeHtml(state.roomCode)}.</p>
+            </div>`;
+        }
+        const me = snap.players.find(p => p.uid === state.playerId) || null;
+        const sorted = sortPlayers(snap.players);
+        const prev = previousRanks(sorted);
+        const reconnectBanner = state.reconnecting > 0
+          ? `<div class="banner" role="status">Connection hiccup. Reconnecting (${state.reconnecting}/${MAX_RETRIES})…</div>` : "";
+        const roundPill = snap.status === "LOBBY" || snap.status === "FINISHED"
+          ? `${snap.players.length} Heroes`
+          : `Round ${snap.currentQuestionIndex + 1}/${snap.roundCount}`;
 
-      if (status === "REVEAL") {
-        const q = state.question;
-        const answeredThisRound = me && me.lastRoundIndex === state.currentQuestionIndex;
-        const isCorrect = answeredThisRound && me.lastAnswerCorrect;
-        const totalVotes = Math.max(1, (state.voteCounts || []).reduce((a, b) => a + b, 0));
-        const votesHtml = (q ? q.choices : []).map((name, idx) => {
-          const count = (state.voteCounts || [0,0,0,0])[idx] || 0;
-          const w = Math.round((count / totalVotes) * 100);
-          const isRight = idx === q.correctIndex;
-          return `
-            <div class="vote-bar-row">
-              <div class="vote-head">
-                <span class="vote-name">${heroIcon(q, idx, name, "sm")}${escapeHtml(name)} ${isRight ? "✓" : ""}</span>
-                <span>${count}</span>
-              </div>
-              <div class="vote-track">
-                <div class="vote-fill" style="width:${w}%; background:${TILE_COLORS[idx]}; opacity:${isRight ? 1 : 0.45}"></div>
-              </div>
-            </div>
-          `;
-        }).join("");
-
-        stageView.innerHTML = `
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            <div class="quote-stage">
-              <div class="pill">THE HERO WAS</div>
-              <h1 style="margin-top:10px; color:var(--gold); font-size:30px;">${escapeHtml(q.correctHeroName)}</h1>
-              <p class="sub">${escapeHtml(q.correctHeroTitle)} • ${escapeHtml(q.correctHeroAttribute)}</p>
-              <div style="margin-top:14px; font-weight:800; color:${isCorrect ? "#34D399" : "#FCA5A5"};">
-                ${isCorrect ? `+${me.lastRoundPoints} PTS${me.streak >= 2 ? " • " + me.streak + "x STREAK!" : ""}` : "Denied! +0 PTS"}
-              </div>
+        let body = "";
+        if (snap.status === "LOBBY") {
+          body = `
+            <div class="card gold" style="text-align:center;">
+              <span class="pill teal">YOU'RE IN</span>
+              <h2 class="title" style="margin-top:10px;">Room ${escapeHtml(snap.code)}</h2>
+              <p class="subtitle">Waiting for ${escapeHtml(snap.hostName)} to start · ${snap.roundCount} rounds · ${snap.timeLimitSec}s</p>
             </div>
             <div class="card">
-              <h2>Room Picks</h2>
-              ${votesHtml}
+              <div class="topbar"><strong>Heroes in Lobby</strong><span class="pill">${snap.players.length}/${MAX_PLAYERS}</span></div>
+              <div class="list">
+                ${snap.players.map(p => `
+                  <div class="row ${p.uid === state.playerId ? "me" : ""} ${p.connected ? "" : "off"}">
+                    <span>${escapeHtml(p.displayName)}${p.connected ? "" : " · Offline"}</span>
+                    <span class="pill ${p.clientType === "WEB" ? "teal" : ""}">${escapeHtml(p.clientType)}</span>
+                  </div>`).join("")}
+              </div>
+            </div>`;
+        } else if (snap.status === "GET_READY") {
+          const sec = Math.max(1, Math.min(3, Math.ceil(remainingMsNow() / 1000)));
+          body = `
+            <div class="card gold" style="text-align:center;">
+              <span class="pill">ROUND ${snap.currentQuestionIndex + 1} OF ${snap.roundCount}</span>
+              <h2 class="title" style="margin-top:10px;">Incoming Hero Line</h2>
+              <div class="big-num" id="readySecs">${sec}</div>
+              <p class="subtitle">Listen to the Host phone. Faster correct answers earn more points.</p>
+            </div>`;
+        } else if (snap.status === "QUESTION") {
+          const q = snap.question;
+          const totalMs = snap.timeLimitSec * 1000;
+          const rem = remainingMsNow();
+          const sec = Math.max(0, Math.ceil(rem / 1000));
+          const pct = Math.max(0, Math.min(100, Math.round((rem / totalMs) * 100)));
+          const picked = state.localPickRound === snap.currentQuestionIndex && state.localPickIndex != null
+            ? state.localPickIndex
+            : (me && me.answered && me.lastAnswerIndex >= 0 ? me.lastAnswerIndex : null);
+          const locked = picked != null || (me && me.answered);
+          body = `
+            <div class="quote-stage">
+              <div class="timer-row">
+                <span>${me && me.streak >= 2 ? `<span class="pill">×${me.streak} STREAK</span>` : "LISTEN TO HOST"}</span>
+                <span class="timer-badge ${sec <= 4 ? "urgent" : ""}" id="qTimer">${sec}s</span>
+              </div>
+              <div class="quote-text">“${escapeHtml(q.quote)}”</div>
+              <div class="bar-bg"><div class="bar-fill ${sec <= 4 ? "urgent" : ""}" id="qBar" style="width:${pct}%"></div></div>
+            </div>
+            <div class="grid">
+              ${q.choices.map((name, i) => {
+                const isSel = locked && picked === i;
+                const isDim = locked && picked !== i;
+                return `
+                  <button type="button" class="tile t${i} ${isSel ? "selected" : ""} ${isDim ? "dimmed" : ""}" data-answer="${i}" id="answer_tile_${i}" ${locked || rem <= 0 ? "disabled" : ""}>
+                    <span class="tile-top">
+                      <span class="tile-left"><span class="hotkey">${HOTKEYS[i]}</span>${iconHtml(q.choiceIconUrls[i], name)}</span>
+                      ${isSel ? `<span class="locked-tag">LOCKED</span>` : ""}
+                    </span>
+                    <span>${escapeHtml(name)}</span>
+                  </button>`;
+              }).join("")}
+            </div>
+            <p class="muted-center">${locked ? "Answer locked in — waiting for reveal" : "Tap a hero (or press Q / W / E / R)"} · ${snap.answeredCount}/${snap.activeCount} locked in</p>`;
+        } else if (snap.status === "REVEAL") {
+          const q = snap.question;
+          const isLast = snap.currentQuestionIndex + 1 >= snap.roundCount;
+          const answered = me && me.lastRoundIndex === snap.currentQuestionIndex && me.lastAnswerIndex >= 0;
+          const correct = Boolean(answered && me.lastAnswerCorrect);
+          const myRank = me ? sorted.findIndex(p => p.uid === me.uid) + 1 : 0;
+          const myMove = me && myRank > 0 ? ((prev.get(me.uid) || myRank) - myRank) : 0;
+          const totalVotes = snap.voteCounts.reduce((a, b) => a + b, 0);
+          const voteDenom = Math.max(1, totalVotes);
+
+          let verdictHtml = "";
+          if (me) {
+            if (correct) {
+              const basePts = me.lastBasePoints || 500;
+              const streakPts = me.lastStreakPoints || (me.streak >= 2 ? Math.min((me.streak - 1) * 100, 500) : 0);
+              const speedPts = me.lastSpeedPoints || Math.max(0, me.lastRoundPoints - basePts - streakPts);
+              const ks = killstreakLabel(me.streak);
+              verdictHtml = `
+                <div class="card ok">
+                  <div class="topbar">
+                    <span class="pill ok">CORRECT</span>
+                    ${myRank > 0 ? `<span style="font-size:13px;font-weight:700;">Rank #${myRank}${moveHtml(myMove)}</span>` : ""}
+                  </div>
+                  <div class="points-big ok">+${me.lastRoundPoints.toLocaleString()}</div>
+                  <div class="breakdown">
+                    <div class="breakdown-row"><span>Base</span><strong>+${basePts}</strong></div>
+                    <div class="breakdown-row"><span>${me.lastAnswerMs >= 0 ? `Speed · ${(me.lastAnswerMs / 1000).toFixed(1)}s` : "Speed bonus"}</span><strong>+${speedPts}</strong></div>
+                    ${streakPts > 0 ? `<div class="breakdown-row streak"><span>Streak ×${me.streak}</span><strong>+${streakPts}</strong></div>` : ""}
+                  </div>
+                  ${ks ? `<div style="text-align:center;margin-top:10px;"><span class="pill">${escapeHtml(ks)}</span></div>` : ""}
+                </div>`;
+            } else {
+              const pickedName = answered ? q.choices[me.lastAnswerIndex] : null;
+              verdictHtml = `
+                <div class="card bad" style="text-align:center;">
+                  <div class="topbar">
+                    <span class="pill bad">${answered ? "WRONG HERO" : "TOO SLOW"}</span>
+                    ${myRank > 0 ? `<span style="font-size:13px;font-weight:700;">Rank #${myRank}${moveHtml(myMove)}</span>` : ""}
+                  </div>
+                  <div class="points-big zero">+0</div>
+                  <p class="subtitle">${pickedName ? `You picked <strong>${escapeHtml(pickedName)}</strong>.` : "No answer locked in before time ran out."}</p>
+                  ${me.lastStreakBroken ? `<div style="margin-top:8px;"><span class="pill bad">STREAK BROKEN</span></div>` : ""}
+                </div>`;
+            }
+          }
+
+          body = `
+            ${verdictHtml}
+            <div class="card gold">
+              <div class="voice-of">
+                ${iconHtml(q.choiceIconUrls[q.correctIndex], q.correctHeroName, "lg")}
+                <div style="flex:1;min-width:0;">
+                  <div style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;">The Hero Was</div>
+                  <div class="voice-of-name">${escapeHtml(q.correctHeroName)}</div>
+                  <div class="voice-of-sub">${escapeHtml(q.correctHeroTitle)}${q.correctHeroAttribute ? ` · ${escapeHtml(q.correctHeroAttribute)}` : ""}</div>
+                </div>
+                <span class="pill teal">${snap.voteCounts[q.correctIndex] || 0}/${snap.players.length}</span>
+              </div>
+              <p class="subtitle" style="margin-top:10px;color:var(--text);">“${escapeHtml(q.quote)}”</p>
+            </div>
+            <div class="card">
+              <div class="topbar"><strong>Room Picks</strong><span style="color:var(--muted);font-size:13px;">${totalVotes}</span></div>
+              ${q.choices.map((name, i) => {
+                const count = snap.voteCounts[i] || 0;
+                const pct = count > 0 ? Math.max(5, Math.round((count / voteDenom) * 100)) : 0;
+                const isRight = i === q.correctIndex;
+                return `
+                  <div class="pick-row">
+                    <div class="pick-head">
+                      <span class="pick-left">
+                        <span style="font-size:11px;color:var(--muted);font-weight:800;">${HOTKEYS[i]}</span>
+                        ${iconHtml(q.choiceIconUrls[i], name, "sm")}
+                        <span class="pick-name ${isRight ? "pick-right" : ""}">${escapeHtml(name)}${isRight ? " ✓" : ""}</span>
+                      </span>
+                      <span class="${isRight ? "pick-right" : ""}">${count}</span>
+                    </div>
+                    <div class="bar-bg"><div class="bar-fill" style="width:${pct}%;background:${isRight ? "var(--emerald)" : "rgba(240,180,41,0.5)"}"></div></div>
+                  </div>`;
+              }).join("")}
+            </div>
+            ${autoTrackHtml(isLast ? "Final results" : "Scoreboard")}`;
+        } else if (snap.status === "LEADERBOARD") {
+          body = `
+            <div class="card gold">
+              <h2 class="title">Scoreboard</h2>
+              <div class="list">
+                ${sorted.map((p, idx) => {
+                  const rank = idx + 1;
+                  const move = (prev.get(p.uid) || rank) - rank;
+                  return `
+                    <div class="row ${p.uid === state.playerId ? "me" : ""} ${p.connected ? "" : "off"}">
+                      <div>
+                        <strong>#${rank}</strong> ${escapeHtml(p.displayName)}${moveHtml(move)}
+                        ${p.streak >= 2 ? `<div style="font-size:12px;color:var(--gold-bright);">×${p.streak} streak</div>` : ""}
+                      </div>
+                      <div style="text-align:right;">
+                        <strong>${p.score.toLocaleString()} pts</strong>
+                        <div style="font-size:12px;color:${p.lastRoundPoints > 0 ? "#6ee7b7" : "var(--muted)"};">+${p.lastRoundPoints}</div>
+                      </div>
+                    </div>`;
+                }).join("")}
+              </div>
+            </div>
+            ${autoTrackHtml("Next round")}`;
+        } else if (snap.status === "FINISHED") {
+          const [p1, p2, p3] = sorted;
+          body = `
+            <div class="card gold" style="text-align:center;">
+              <span class="pill">MATCH OVER</span>
+              <h2 class="title" style="margin-top:8px;">${p1 ? escapeHtml(p1.displayName) : "Aegis Champions"}</h2>
+              ${p1 ? `<p class="subtitle">${p1.score.toLocaleString()} pts · ${p1.correctCount}/${snap.roundCount} correct</p>` : ""}
+              ${!state.showBoard ? `
+                <div class="podium">
+                  <div class="podium-col p2">${p2 ? `<div>#2</div><strong>${escapeHtml(p2.displayName)}</strong><div class="subtitle">${p2.score.toLocaleString()}</div>` : ""}</div>
+                  <div class="podium-col p1">${p1 ? `<div style="color:var(--gold-bright);">#1</div><strong>${escapeHtml(p1.displayName)}</strong><div style="color:var(--gold-bright);">${p1.score.toLocaleString()}</div>` : ""}</div>
+                  <div class="podium-col p3">${p3 ? `<div>#3</div><strong>${escapeHtml(p3.displayName)}</strong><div class="subtitle">${p3.score.toLocaleString()}</div>` : ""}</div>
+                </div>` : ""}
+              ${state.showBoard || sorted.length <= 3 ? `
+                <div class="list" style="text-align:left;">
+                  ${sorted.map((p, idx) => `
+                    <div class="row ${p.uid === state.playerId ? "me" : ""}">
+                      <div>
+                        <strong>#${idx + 1}</strong> ${escapeHtml(p.displayName)}
+                        <div class="subtitle">${p.correctCount}/${snap.roundCount} correct · Best streak ×${p.bestStreak}</div>
+                      </div>
+                      <strong>${p.score.toLocaleString()} pts</strong>
+                    </div>`).join("")}
+                </div>` : ""}
+              ${sorted.length > 3 ? `<div style="margin-top:12px;"><button type="button" class="btn secondary sm" id="toggleBoardBtn">${state.showBoard ? "Show Podium" : "Full Board"}</button></div>` : ""}
+              <p class="muted-center" style="margin-top:12px;">Stay here — the Host can start a rematch in this room.</p>
+            </div>`;
+        }
+
+        return `
+          <div class="topbar">
+            <div class="brand">AEGIS QUIZ</div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="pill">ROOM ${escapeHtml(snap.code)}</span>
+              <span class="pill teal">${escapeHtml(roundPill)}</span>
+              <button type="button" class="link-btn danger" id="leaveBtn">Leave</button>
             </div>
           </div>
-        `;
-        return;
+          ${reconnectBanner}
+          ${body}`;
       }
 
-      if (status === "LEADERBOARD") {
-        const rows = (state.players || []).map((p, idx) => `
-          <div class="row ${p.uid === session.playerId ? "me" : ""}">
-            <div>
-              <strong style="color:var(--gold); margin-right:8px;">#${idx + 1}</strong>
-              <strong>${escapeHtml(p.displayName)}</strong>
-            </div>
-            <div>
-              <strong>${p.score} pts</strong>
-              ${p.lastRoundPoints > 0 ? `<span class="badge">+${p.lastRoundPoints}</span>` : ""}
-            </div>
-          </div>
-        `).join("");
-        stageView.innerHTML = `
-          <div class="card">
-            <div class="pill">ROUND ${state.currentQuestionIndex + 1} OF ${state.roundCount}</div>
-            <h1 style="margin-top:10px;">Arena Standings</h1>
-            <div class="roster">${rows}</div>
-          </div>
-        `;
-        return;
+      function render() {
+        if (state.fatal) {
+          appEl.innerHTML = renderFatal();
+        } else if (!state.joined) {
+          appEl.innerHTML = renderJoinForm();
+        } else {
+          appEl.innerHTML = renderRoom();
+        }
       }
 
-      if (status === "FINISHED") {
-        const top = state.players || [];
-        const p1 = top[0];
-        const p2 = top[1];
-        const p3 = top[2];
-        const rows = top.map((p, idx) => `
-          <div class="row ${p.uid === session.playerId ? "me" : ""}">
-            <div><strong>#${idx + 1} ${escapeHtml(p.displayName)}</strong></div>
-            <div><strong>${p.score} pts</strong> <span class="sub">(${p.correctCount}/${state.roundCount})</span></div>
-          </div>
-        `).join("");
-        stageView.innerHTML = `
-          <div class="card">
-            <div class="pill">MATCH COMPLETE</div>
-            <h1 style="margin-top:10px; color:var(--gold);">Aegis Champions</h1>
-            <div class="podium">
-              ${p2 ? `<div class="podium-col p2"><div class="sub">#2</div><strong>${escapeHtml(p2.displayName)}</strong><div style="color:var(--gold);font-weight:700;">${p2.score}</div></div>` : ""}
-              ${p1 ? `<div class="podium-col p1"><div style="color:var(--gold);font-weight:800;">#1</div><strong>${escapeHtml(p1.displayName)}</strong><div style="color:var(--gold);font-weight:800;">${p1.score}</div></div>` : ""}
-              ${p3 ? `<div class="podium-col p3"><div class="sub">#3</div><strong>${escapeHtml(p3.displayName)}</strong><div style="color:var(--gold);font-weight:700;">${p3.score}</div></div>` : ""}
-            </div>
-            <div class="roster">${rows}</div>
-          </div>
-        `;
-      }
-    }
+      // Smooth 100ms timer ticks without full DOM re-render
+      setInterval(() => {
+        const snap = state.snapshot;
+        if (!state.joined || !snap || state.fatal) return;
+        const rem = remainingMsNow();
+        if (snap.status === "QUESTION") {
+          const secs = Math.max(0, Math.ceil(rem / 1000));
+          const el = document.getElementById("qTimer");
+          if (el) { el.textContent = `${secs}s`; el.classList.toggle("urgent", secs <= 4); }
+          const bar = document.getElementById("qBar");
+          if (bar) {
+            const pct = Math.max(0, Math.min(100, Math.round((rem / (snap.timeLimitSec * 1000)) * 100)));
+            bar.style.width = `${pct}%`;
+            bar.classList.toggle("urgent", secs <= 4);
+          }
+        } else if (snap.status === "GET_READY") {
+          const el = document.getElementById("readySecs");
+          if (el) el.textContent = String(Math.max(1, Math.min(3, Math.ceil(rem / 1000))));
+        } else if ((snap.status === "REVEAL" || snap.status === "LEADERBOARD") && snap.phaseMs > 0) {
+          const secs = Math.max(1, Math.ceil(rem / 1000));
+          const pct = Math.max(0, Math.min(100, Math.round((1 - rem / snap.phaseMs) * 100)));
+          const sEl = document.getElementById("autoSecs");
+          const fEl = document.getElementById("autoFill");
+          if (sEl) sEl.textContent = String(secs);
+          if (fEl) fEl.style.width = `${pct}%`;
+        }
+      }, 100);
+
+      // Click delegation
+      appEl.addEventListener("click", (e) => {
+        const crest = e.target.closest("[data-crest]");
+        if (crest) {
+          state.avatarKey = crest.dataset.crest;
+          const nameInput = document.getElementById("nameInput");
+          const codeInput = document.getElementById("codeInput");
+          if (nameInput) state.displayName = nameInput.value;
+          if (codeInput) state.roomCode = codeInput.value;
+          render();
+          return;
+        }
+        const ans = e.target.closest("[data-answer]");
+        if (ans && !ans.disabled) {
+          submitAnswer(Number(ans.dataset.answer));
+          return;
+        }
+        if (e.target.closest("#joinBtn")) { joinRoom(); return; }
+        if (e.target.closest("#leaveBtn")) { leaveRoom(true); return; }
+        if (e.target.closest("#backJoinBtn")) { leaveRoom(false); return; }
+        if (e.target.closest("#retryBtn")) { joinRoom(state.token); return; }
+        if (e.target.closest("#toggleBoardBtn")) { state.showBoard = !state.showBoard; render(); return; }
+      });
+
+      // Fallback broken hero icon images to initials safely
+      document.addEventListener("error", (e) => {
+        const img = e.target;
+        if (img && img.tagName === "IMG" && img.classList.contains("hero-icon-img")) {
+          img.replaceWith(document.createTextNode(img.dataset.init || "?"));
+        }
+      }, true);
+
+      // Q / W / E / R physical keyboard shortcuts during answerable QUESTION
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        const idx = HOTKEYS.indexOf(String(e.key).toUpperCase());
+        if (idx < 0) return;
+        const btn = document.getElementById(`answer_tile_${idx}`);
+        if (btn && !btn.disabled) {
+          e.preventDefault();
+          submitAnswer(idx);
+        }
+      });
+
+      // Boot: auto-rejoin on refresh if sessionStorage holds an active join + token
+      (function boot() {
+        let saved = null;
+        try { saved = JSON.parse(store.sGet(joinInfoKey()) || "null"); } catch (_) { saved = null; }
+        if (saved && saved.code && (!urlCode || urlCode === saved.code)) {
+          const tok = store.sGet(tokenKey(saved.code));
+          if (tok) {
+            state.roomCode = saved.code;
+            state.displayName = peerText(saved.name, state.displayName || "Arena Guest", 24);
+            state.avatarKey = saved.avatar || state.avatarKey;
+            joinRoom(tok);
+            return;
+          }
+        }
+        render();
+        probeHost();
+      })();
+    })();
   </script>
 </body>
 </html>

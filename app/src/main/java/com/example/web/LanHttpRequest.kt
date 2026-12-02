@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets
  * Bounds for the Host's embedded HTTP listener. The defaults leave plenty of room for the
  * bundled browser client and [LocalLanClient], whose requests are a few hundred bytes.
  */
-internal data class LanHttpLimits(
+data class LanHttpLimits(
     /** Longest accepted request line (`GET /api/state?... HTTP/1.1`), in bytes. Longer → 414. */
     val maxRequestLineBytes: Int = 2 * 1024,
     /** Longest accepted single header line, in bytes. Longer → 431. */
@@ -32,7 +32,8 @@ internal class LanHttpRequest(
     val method: String,
     val path: String,
     val query: Map<String, String>,
-    val body: String
+    val body: String,
+    val headers: Map<String, String> = emptyMap()
 )
 
 /** A request the Host refuses with [status] before routing it. */
@@ -67,6 +68,7 @@ internal object LanHttpRequestReader {
         var headerCount = 0
         var headerBytes = 0
         var contentLength: Int? = null
+        val headers = linkedMapOf<String, String>()
         while (true) {
             val header = readLine(
                 input,
@@ -86,6 +88,7 @@ internal object LanHttpRequestReader {
             if (colon <= 0) throw LanHttpException(400, "Malformed request header.")
             val name = header.substring(0, colon).trim()
             val value = header.substring(colon + 1).trim()
+            headers[name.lowercase()] = value
             when {
                 name.equals("Content-Length", ignoreCase = true) -> {
                     val parsed = value.takeIf { it.isNotEmpty() && it.length <= 10 && it.all { c -> c in '0'..'9' } }
@@ -108,7 +111,8 @@ internal object LanHttpRequestReader {
             method = rawMethod.uppercase(),
             path = target.substringBefore('?'),
             query = parseQuery(target.substringAfter('?', "")),
-            body = body
+            body = body,
+            headers = headers
         )
     }
 

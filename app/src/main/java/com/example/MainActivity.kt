@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -46,7 +47,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AegisLocalShell() {
     var activeSession by remember { mutableStateOf<Pair<String, RoomSessionConfig>?>(null) }
-    var lastNickname by remember { mutableStateOf("") }
 
     val hubViewModel: ArenaHubViewModel = viewModel(
         factory = viewModelFactory {
@@ -56,6 +56,8 @@ private fun AegisLocalShell() {
             }
         }
     )
+    val savedNickname by hubViewModel.savedNickname.collectAsStateWithLifecycle()
+    val savedCrest by hubViewModel.savedCrest.collectAsStateWithLifecycle()
 
     val currentSession = activeSession
     if (currentSession != null) {
@@ -86,14 +88,13 @@ private fun AegisLocalShell() {
             Scaffold(containerColor = Color.Transparent) { innerPadding ->
                 ArenaHubScreen(
                     viewModel = hubViewModel,
-                    defaultNickname = lastNickname,
+                    defaultNickname = savedNickname,
+                    defaultCrest = savedCrest,
                     onStartSession = { config ->
-                        val typedName = when (config) {
-                            is RoomSessionConfig.HostSession -> config.hostName
-                            is RoomSessionConfig.JoinSession -> config.playerName
-                        }.trim()
-                        if (typedName.isNotEmpty()) {
-                            lastNickname = typedName
+                        when (config) {
+                            is RoomSessionConfig.HostSession -> hubViewModel.saveProfile(config.hostName, config.hostAvatar)
+                            is RoomSessionConfig.JoinSession -> hubViewModel.saveProfile(config.playerName, config.playerAvatar)
+                            is RoomSessionConfig.SoloSession -> hubViewModel.saveProfile(config.playerName, config.playerAvatar)
                         }
                         activeSession = UUID.randomUUID().toString() to config
                     },

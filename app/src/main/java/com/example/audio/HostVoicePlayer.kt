@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 
 enum class VoicePlaybackStatus {
@@ -33,8 +35,8 @@ data class HostVoiceUiState(
 )
 
 /**
- * Plays hero voices during questions and classic Dota 2 announcer cues at reveal.
- * Hero voices are prefetched during GET_READY and fall back to on-device TextToSpeech.
+ * Plays bundled offline hero voice recordings during questions and classic Dota 2 announcer cues at reveal.
+ * Unrecorded heroes (e.g. Kez, Ringmaster) cleanly fall back to on-device TextToSpeech with a distinct status.
  */
 class HostVoicePlayer(
     private val appContext: Context,
@@ -47,6 +49,7 @@ class HostVoicePlayer(
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingTtsQuote: String? = null
+    private var tempClipFile: File? = null
 
     private var activePlaybackJob: Job? = null
     private var lastQuoteId: String? = null
@@ -62,7 +65,7 @@ class HostVoicePlayer(
                     override fun onStart(utteranceId: String?) {
                         _state.value = _state.value.copy(
                             status = VoicePlaybackStatus.PLAYING_SPOKEN_FALLBACK,
-                            sourceLabel = "Spoken Audio"
+                            sourceLabel = appContext.getString(R.string.voice_source_spoken_fallback)
                         )
                     }
 
@@ -91,7 +94,7 @@ class HostVoicePlayer(
 
     fun prefetch() {
         scope.launch {
-            DotaVoiceResolver.prefetch()
+            DotaVoiceResolver.prefetch(appContext)
         }
     }
 
@@ -112,15 +115,15 @@ class HostVoicePlayer(
         )
 
         activePlaybackJob = scope.launch {
-            val url = DotaVoiceResolver.resolveAudioForQuote(quoteId, quoteText)
+            val resolved = DotaVoiceResolver.resolveVoiceForQuote(appContext, quoteId, quoteText)
             if (_state.value.isMuted) return@launch
 
-            if (url != null) {
-                val started = playMp3Url(url, quoteText)
-                if (!started && !_state.value.isMuted) {
-                    triggerTtsFallback(quoteText)
-                }
-            } else {
+            val started = when (resolved) {
+                is ResolvedHeroVoice.BundledAsset -> playBundledAsset(resolved.assetPath, quoteText)
+                is ResolvedHeroVoice.RemoteUrl -> playMp3Url(resolved.url, quoteText)
+                null -> false
+            }
+            if (!started && !_state.value.isMuted) {
                 triggerTtsFallback(quoteText)
             }
         }
@@ -189,6 +192,7 @@ class HostVoicePlayer(
 
     fun release() {
         stop()
+        cleanupTempClip()
         try {
             tts?.stop()
             tts?.shutdown()
@@ -198,48 +202,59 @@ class HostVoicePlayer(
         ttsReady = false
     }
 
+    private suspend fun playBundledAsset(
+        assetPath: String,
+        fallbackQuote: String
+    ): Boolean = withContext(Dispatchers.Main) {
+        val sourceLabel = appContext.getString(R.string.voice_source_offline_clip)
+        try {
+            releaseMediaPlayerOnly()
+            cleanupTempClip()
+            val player = MediaPlayer().apply {
+                setAudioAttributes(speechAudioAttributes())
+                var setViaFd = false
+                try {
+                    appContext.assets.openFd(assetPath).use { afd ->
+                        setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+                        setViaFd = true
+                    }
+                } catch (_: Exception) {
+                    // Fallback if asset was compressed in a custom APK build
+                }
+                if (!setViaFd) {
+                    val temp = withContext(Dispatchers.IO) {
+                        val file = File(appContext.cacheDir, "aegis_voice_active.mp3")
+                        appContext.assets.open(assetPath).use { input ->
+                            FileOutputStream(file).use { output -> input.copyTo(output) }
+                        }
+                        file
+                    }
+                    tempClipFile = temp
+                    setDataSource(temp.absolutePath)
+                }
+                attachPlaybackListeners(this, sourceLabel, fallbackQuote, assetPath)
+                prepareAsync()
+            }
+            mediaPlayer = player
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to play bundled asset $assetPath: ${e.message}")
+            releaseMediaPlayerOnly()
+            false
+        }
+    }
+
     private suspend fun playMp3Url(
         mp3Url: String,
         fallbackQuote: String
     ): Boolean = withContext(Dispatchers.Main) {
+        val sourceLabel = appContext.getString(R.string.voice_source_hosted_clip)
         try {
             releaseMediaPlayerOnly()
-            val sourceLabel = appContext.getString(R.string.app_name)
             val player = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                setAudioAttributes(speechAudioAttributes())
                 setDataSource(mp3Url)
-                setOnPreparedListener { mp ->
-                    if (_state.value.isMuted) {
-                        releaseMediaPlayerOnly()
-                    } else {
-                        _state.value = _state.value.copy(
-                            status = VoicePlaybackStatus.PLAYING_HERO_VOICE,
-                            sourceLabel = sourceLabel
-                        )
-                        mp.start()
-                    }
-                }
-                setOnCompletionListener {
-                    if (!_state.value.isMuted) {
-                        _state.value = _state.value.copy(
-                            status = VoicePlaybackStatus.READY,
-                            sourceLabel = sourceLabel
-                        )
-                    }
-                }
-                setOnErrorListener { _, what, extra ->
-                    Log.w(TAG, "MediaPlayer error ($what/$extra) for $mp3Url; using spoken fallback")
-                    releaseMediaPlayerOnly()
-                    if (!_state.value.isMuted) {
-                        triggerTtsFallback(fallbackQuote)
-                    }
-                    true
-                }
+                attachPlaybackListeners(this, sourceLabel, fallbackQuote, mp3Url)
                 prepareAsync()
             }
             mediaPlayer = player
@@ -251,12 +266,57 @@ class HostVoicePlayer(
         }
     }
 
+    private fun speechAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+
+    private fun attachPlaybackListeners(
+        player: MediaPlayer,
+        sourceLabel: String,
+        fallbackQuote: String,
+        debugTarget: String
+    ) {
+        player.setOnPreparedListener { mp ->
+            if (_state.value.isMuted) {
+                releaseMediaPlayerOnly()
+            } else {
+                _state.value = _state.value.copy(
+                    status = VoicePlaybackStatus.PLAYING_HERO_VOICE,
+                    sourceLabel = sourceLabel
+                )
+                mp.start()
+            }
+        }
+        player.setOnCompletionListener {
+            if (!_state.value.isMuted) {
+                _state.value = _state.value.copy(
+                    status = VoicePlaybackStatus.READY,
+                    sourceLabel = sourceLabel
+                )
+            }
+        }
+        player.setOnErrorListener { _, what, extra ->
+            Log.w(TAG, "MediaPlayer error ($what/$extra) for $debugTarget; using spoken fallback")
+            releaseMediaPlayerOnly()
+            if (!_state.value.isMuted) {
+                triggerTtsFallback(fallbackQuote)
+            }
+            true
+        }
+    }
+
     private fun triggerTtsFallback(quoteText: String) {
         val cleanText = quoteText.trim().removePrefix("*").removeSuffix("*").trim()
         if (cleanText.isBlank()) {
             _state.value = _state.value.copy(status = VoicePlaybackStatus.READY)
             return
         }
+        _state.value = _state.value.copy(
+            status = VoicePlaybackStatus.PLAYING_SPOKEN_FALLBACK,
+            sourceLabel = appContext.getString(R.string.voice_source_spoken_fallback)
+        )
         ensureTtsInitialized()
         if (ttsReady) {
             speakWithTts(cleanText)
@@ -293,6 +353,11 @@ class HostVoicePlayer(
         } catch (_: Exception) {
         }
         mediaPlayer = null
+    }
+
+    private fun cleanupTempClip() {
+        runCatching { tempClipFile?.delete() }
+        tempClipFile = null
     }
 
     companion object {

@@ -35,11 +35,38 @@ class LobbyRosterTest {
     }
 
     @Test
-    fun `refuses closed, foreign, and started rooms`() {
+    fun `existing uid can resume mid-match preserving score and streak`() {
+        val started = lobby.copy(status = RoomStatus.QUESTION)
+        val existing = listOf(
+            LocalPlayer(uid = "p1", displayName = "Lina", score = 1450, streak = 3, connected = false)
+        )
+        val result = LobbyRoster.admit(started, "ABC123", existing, LocalPlayer("p1", "ChangedName"))
+        val resumed = result.getOrThrow().single()
+        assertEquals("Lina", resumed.displayName)
+        assertEquals(1450, resumed.score)
+        assertEquals(3, resumed.streak)
+        assertTrue(resumed.connected)
+    }
+
+    @Test
+    fun `refuses closed, foreign, and fresh joins in started rooms`() {
         val joining = LocalPlayer("new", "New")
         assertTrue(LobbyRoster.admit(null, "ABC123", emptyList(), joining).isFailure)
         assertTrue(LobbyRoster.admit(lobby, "ZZZ999", emptyList(), joining).isFailure)
         val started = lobby.copy(status = RoomStatus.QUESTION)
         assertTrue(LobbyRoster.admit(started, "ABC123", emptyList(), joining).isFailure)
+    }
+
+    @Test
+    fun `host kick removes guest in lobby but refuses host self-kick and mid-match kick`() {
+        val players = listOf(
+            LocalPlayer(uid = "host", displayName = "Host"),
+            LocalPlayer(uid = "guest1", displayName = "Guest")
+        )
+        val afterKick = LobbyRoster.kick(lobby, players, "guest1").getOrThrow()
+        assertEquals(listOf("host"), afterKick.map { it.uid })
+
+        assertTrue(LobbyRoster.kick(lobby, players, "host").isFailure)
+        assertTrue(LobbyRoster.kick(lobby.copy(status = RoomStatus.QUESTION), players, "guest1").isFailure)
     }
 }

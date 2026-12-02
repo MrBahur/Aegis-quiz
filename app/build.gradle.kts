@@ -1,3 +1,15 @@
+import groovy.json.JsonSlurper
+import java.net.URLDecoder
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+
 // import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
@@ -67,6 +79,66 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+}
+
+abstract class SyncQuizVoiceAssetsTask : DefaultTask() {
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val manifestFile: RegularFileProperty
+
+  @get:InputDirectory
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val audioSourceRoot: DirectoryProperty
+
+  @get:OutputDirectory
+  abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun syncAssets() {
+    val outRoot = outputDir.get().asFile
+    outRoot.deleteRecursively()
+    val destBase = outRoot.resolve("quiz-voices")
+    destBase.mkdirs()
+
+    val manifest = manifestFile.get().asFile
+    manifest.copyTo(destBase.resolve("quiz-voices.json"), overwrite = true)
+
+    @Suppress("UNCHECKED_CAST")
+    val parsed = JsonSlurper().parse(manifest) as Map<String, Map<String, Any?>>
+    val clipRegex = Regex("^assets/audio/(?:dota-plus|hero-responses)/[A-Za-z0-9_.%()-]+\\.mp3$")
+    val sourceBase = audioSourceRoot.get().asFile
+    val copied = mutableSetOf<String>()
+
+    for ((_, entry) in parsed) {
+      val rawPath = entry["path"] as? String ?: continue
+      if (!clipRegex.matches(rawPath)) continue
+      val decodedRel = URLDecoder.decode(rawPath, "UTF-8")
+      if (!copied.add(decodedRel)) continue
+      val relUnderAudio = decodedRel.removePrefix("assets/audio/")
+      val srcFile = sourceBase.resolve(relUnderAudio)
+      if (!srcFile.isFile) {
+        throw IllegalStateException("Missing quiz voice clip referenced by quiz-voices.json: $decodedRel")
+      }
+      val dstFile = destBase.resolve(decodedRel)
+      dstFile.parentFile.mkdirs()
+      srcFile.copyTo(dstFile, overwrite = true)
+    }
+  }
+}
+
+val syncQuizVoiceAssets = tasks.register<SyncQuizVoiceAssetsTask>("syncQuizVoiceAssets") {
+  manifestFile.set(rootProject.layout.projectDirectory.file("website/assets/audio/quiz-voices.json"))
+  audioSourceRoot.set(rootProject.layout.projectDirectory.dir("website/assets/audio"))
+  outputDir.set(layout.buildDirectory.dir("generated/quizVoiceAssets"))
+}
+
+androidComponents {
+  onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(
+      syncQuizVoiceAssets,
+      SyncQuizVoiceAssetsTask::outputDir
+    )
   }
 }
 

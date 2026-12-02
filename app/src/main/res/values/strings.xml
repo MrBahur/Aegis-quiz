@@ -5,7 +5,9 @@
     <string name="hub_host_title">Host a Local Room</string>
     <string name="hub_host_subtitle">Play Dota 2 hero voices on this phone. Friends join on the same Wi-Fi via browser or app.</string>
     <string name="hub_join_title">Join on Wi-Fi</string>
-    <string name="hub_join_subtitle">Connect to a Host phone on the same Wi-Fi using its local link.</string>
+    <string name="hub_join_subtitle">Connect to a Host phone on the same Wi-Fi using its local link or QR code.</string>
+    <string name="hub_solo_title">Solo Practice</string>
+    <string name="hub_solo_subtitle">Play offline by yourself with bundled hero voices and zero networking.</string>
     <string name="hub_nearby_rooms">Nearby Wi-Fi Rooms</string>
     <string name="hub_refresh_rooms">Refresh</string>
     <string name="hub_scanning_rooms">Scanning Wi-Fi for nearby Host rooms…</string>
@@ -13,6 +15,9 @@
     <string name="hub_catalog_badge">126 Heroes • 378 Authentic Hero Lines</string>
 
     <string name="host_sheet_title">Configure Local Match</string>
+    <string name="solo_sheet_title">Solo Practice</string>
+    <string name="solo_sheet_desc">Just you and the heroes. Recorded voice lines play directly on this phone—even offline.</string>
+    <string name="solo_start_button">Start Practice</string>
     <string name="host_rounds_label">Rounds</string>
     <string name="host_timer_label">Seconds per Round</string>
     <string name="host_attribute_label">Hero Attribute Pool</string>
@@ -21,39 +26,79 @@
     <string name="host_open_lobby">Open Local Lobby</string>
 
     <string name="join_sheet_title">Join Wi-Fi Room</string>
-    <string name="join_address_label">Host Wi-Fi Address</string>
-    <string name="join_address_hint">192.168.1.5:8080</string>
+    <string name="join_address_label">Host Wi-Fi Address or Link</string>
+    <string name="join_address_hint">192.168.1.5:8080 or full join link</string>
     <string name="join_nickname_label">Arena Nickname</string>
     <string name="join_crest_label">Hero Crest</string>
     <string name="join_enter_arena">Enter Arena</string>
+    <string name="join_probe_checking">Checking room on local Wi-Fi…</string>
+    <string name="join_probe_open_empty">Room %1$s open · 0/%2$d players</string>
+    <string name="join_probe_open_count">Room %1$s open · %2$d/%3$d players</string>
+    <string name="join_probe_full">Room %1$s is full (%2$d/%3$d)</string>
+    <string name="join_probe_in_progress">Room %1$s · match in progress</string>
+    <string name="join_probe_can_rejoin">Room %1$s · match in progress (you can rejoin)</string>
+    <string name="join_probe_unreachable">Could not reach host yet. You can still tap Enter Arena.</string>
+    <string name="join_probe_retry">Retry</string>
 
     <string name="lobby_room_code">LOCAL ROOM</string>
     <string name="lobby_copy_code">Copy Code</string>
     <string name="lobby_share_invite">Share Link</string>
+    <string name="lobby_show_qr">Show QR</string>
+    <string name="lobby_qr_scan_title">Scan to join on Wi-Fi</string>
+    <string name="lobby_qr_close">Close</string>
+    <string name="lobby_qr_cd">QR code to join room %1$s</string>
+    <string name="lobby_qr_unavailable">Could not render QR code. Use the room code or join link instead.</string>
     <string name="lobby_browser_title">Join on Same Wi-Fi (Browser or App)</string>
-    <string name="lobby_browser_desc">Friends can open this link in Chrome or Safari with no app install—or tap your room in the Android app.</string>
+    <string name="lobby_browser_desc">Friends can scan the QR or open this link in Chrome or Safari with no app install—or tap your room in the Android app.</string>
     <string name="lobby_browser_copy_url">Copy Link</string>
     <string name="lobby_players_heading">Heroes in Lobby</string>
     <string name="lobby_waiting_host">Waiting for Host to start the match…</string>
     <string name="lobby_start_match">Start Match</string>
+    <string name="lobby_kick_player_cd">Remove %1$s from lobby</string>
 
     <string name="phase_get_ready">INCOMING HERO LINE</string>
+    <string name="phase_get_ready_hint">Listen closely. Faster correct answers earn more points.</string>
     <string name="phase_round_of">ROUND %1$d OF %2$d</string>
     <string name="phase_locked_in">Answer Locked In — Waiting for Reveal</string>
     <string name="phase_host_spectating">Host Screen Mode — Players Answering</string>
+    <string name="phase_tap_hero">Tap the hero who speaks this line (or press Q / W / E / R)</string>
     <string name="phase_reveal_now">Reveal Answer</string>
     <string name="phase_show_standings">Show Standings</string>
     <string name="phase_next_round">Next Round</string>
-    <string name="phase_show_podium">Show Final Podium</string>
+    <string name="phase_show_podium">Final Results</string>
+    <string name="phase_waiting_host">Waiting for Host to continue…</string>
+    <string name="phase_auto_next_in">%1$s in %2$ds</string>
     <string name="phase_correct_hero">THE HERO WAS</string>
-    <string name="phase_standings_title">Arena Standings</string>
+    <string name="phase_verdict_correct">CORRECT</string>
+    <string name="phase_verdict_wrong">WRONG HERO</string>
+    <string name="phase_verdict_too_slow">TOO SLOW</string>
+    <string name="phase_you_picked">You picked %1$s.</string>
+    <string name="phase_no_answer">No answer locked in before the timer ran out.</string>
+    <string name="phase_streak_broken">STREAK BROKEN</string>
+    <string name="phase_points_base">Base</string>
+    <string name="phase_points_speed">Speed · %1$ss</string>
+    <string name="phase_points_speed_plain">Speed bonus</string>
+    <string name="phase_points_streak">Streak ×%1$d</string>
+    <string name="phase_room_picks">Room Picks</string>
+    <string name="phase_standings_title">Scoreboard</string>
     <string name="phase_podium_title">Aegis Champions</string>
-    <string name="phase_return_hub">Return to Arena Hub</string>
+    <string name="phase_solo_complete">Practice Complete</string>
+    <string name="phase_play_again">Play Again</string>
+    <string name="phase_rematch">Rematch</string>
+    <string name="phase_full_board">Full Board</string>
+    <string name="phase_show_podium_view">Podium</string>
+    <string name="phase_rematch_waiting">Stay here — the Host can start a rematch in this room.</string>
+    <string name="phase_return_hub">Hub</string>
+    <string name="phase_retry_connection">Retry</string>
+    <string name="phase_reconnecting">Connection hiccup. Reconnecting (%1$d/%2$d)…</string>
+    <string name="phase_offline_tag">OFFLINE</string>
 
     <string name="error_dismiss">Dismiss</string>
     <string name="leave_dialog_title">Leave Live Arena?</string>
     <string name="leave_dialog_body">You will disconnect from this local match room.</string>
+    <string name="leave_dialog_host_body">Closing this room will disconnect everyone currently playing.</string>
     <string name="leave_dialog_confirm">Leave</string>
+    <string name="leave_dialog_close_room">Close Room</string>
     <string name="leave_dialog_cancel">Stay</string>
 
     <string name="voice_loading">Loading hero voice…</string>
@@ -64,4 +109,7 @@
     <string name="voice_replay">Replay</string>
     <string name="voice_mute_cd">Mute host voice audio</string>
     <string name="voice_unmute_cd">Unmute host voice audio</string>
+    <string name="voice_source_offline_clip">Recorded hero voice · offline</string>
+    <string name="voice_source_hosted_clip">Recorded hero voice</string>
+    <string name="voice_source_spoken_fallback">No recording · spoken fallback</string>
 </resources>

@@ -21,6 +21,12 @@ The `website/` folder holds a static, server-less version of the game that runs 
 
 ---
 
+## Play in the Browser (Web Edition)
+
+The `website/` folder holds a static, server-less version of the game that runs from a URL. The host's browser runs the match and players can join from other networks over WebRTC using the room code. Cross-network connections may use the optional Cloudflare TURN relay; it supplies temporary connection credentials and does not host or store the game. Same-network play can work without the relay. The Android app remains local-Wi-Fi only. Solo Practice mode is included. The site deploys to **GitHub Pages** automatically through `.github/workflows/deploy-website.yml` (one-time setup: **Settings → Pages → Source: GitHub Actions**), and it works on Netlify, Cloudflare Pages or Vercel too. See [`website/README.md`](website/README.md).
+
+---
+
 ## Complete App Flow
 
 ```

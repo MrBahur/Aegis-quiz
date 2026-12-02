@@ -2,529 +2,653 @@ package com.example.web
 
 import android.content.Context
 import android.util.Log
-import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
-import com.example.data.dota.HeroMinimapIcons
+import com.example.data.dota.ResolvedQuestion
 import com.example.data.local.ClientType
 import com.example.data.local.LocalPlayer
 import com.example.data.local.LocalRoomState
+import com.example.data.local.MAX_ROOM_PLAYERS
+import com.example.data.local.RoomProbeInfo
 import com.example.data.local.RoomStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
+import java.io.EOFException
 import java.io.IOException
+import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.net.SocketTimeoutException
-import java.nio.charset.StandardCharsets
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
+import java.util.concurrent.Semaphore
+
+data class LanStateSnapshot(
+    val room: LocalRoomState,
+    val players: List<LocalPlayer>,
+    val question: ResolvedQuestion?,
+    val remainingMs: Long,
+    val phaseMs: Long,
+    val voteCounts: List<Int>,
+    val answeredCount: Int,
+    val activeCount: Int,
+    val requesterUid: String? = null,
+    val requesterPickedIndex: Int? = null
+)
+
+sealed class LanStateOutcome {
+    data class Snapshot(val data: LanStateSnapshot) : LanStateOutcome()
+    data class Removed(val message: String = "The host removed you from the room.") : LanStateOutcome()
+    data class WrongRoom(val message: String = "Room code does not match this Host.") : LanStateOutcome()
+    data class Closed(val message: String = "The host closed this room.") : LanStateOutcome()
+}
+
+sealed class LanJoinOutcome {
+    data class Joined(
+        val playerId: String,
+        val token: String,
+        val roomCode: String,
+        val matchGeneration: Int
+    ) : LanJoinOutcome()
+
+    data class Removed(val message: String = "The host removed you from the room.") : LanJoinOutcome()
+    data class Rejected(val message: String, val reason: String = "rejected") : LanJoinOutcome()
+}
+
+sealed class LanAnswerOutcome {
+    data object Accepted : LanAnswerOutcome()
+    data class Removed(val message: String = "The host removed you from the room.") : LanAnswerOutcome()
+    data class Rejected(val message: String, val reason: String = "rejected", val statusCode: Int = 400) : LanAnswerOutcome()
+}
 
 interface LanBridgeDelegate {
-    fun currentRoom(): LocalRoomState?
-    fun currentPlayers(): List<LocalPlayer>
-    fun currentRemainingMs(): Long
+    suspend fun buildStateSnapshot(
+        requestedCode: String?,
+        requesterToken: String?
+    ): LanStateOutcome
+
+    suspend fun probeRoom(): RoomProbeInfo?
+
     suspend fun onRemotePlayerJoin(
         roomCode: String,
-        playerId: String,
         displayName: String,
         avatar: HeroAttribute,
-        clientType: ClientType
-    ): Result<Unit>
+        clientType: ClientType,
+        resumeToken: String?
+    ): LanJoinOutcome
 
     suspend fun onRemotePlayerAnswer(
         roomCode: String,
-        playerId: String,
+        token: String,
         roundIndex: Int,
-        answerIndex: Int
-    ): Result<Unit>
+        answerIndex: Int,
+        matchGeneration: Int?
+    ): LanAnswerOutcome
 
     suspend fun onRemotePlayerLeave(
         roomCode: String,
-        playerId: String
+        token: String
     )
 }
 
-class LocalLanWebServer internal constructor(
+/**
+ * Lightweight embedded HTTP server running on the Host device for same-Wi-Fi LAN multiplayer.
+ * Serves both native Android clients (LocalLanClient) and zero-install browser guests (assets/web/index.html).
+ * Preserves bounded LanHttpRequestReader parsing, connection caps, and adds rate-limited /api/probe
+ * and private-token authorization with privacy-preserving QUESTION snapshots.
+ */
+class LocalLanWebServer(
     private val context: Context,
     private val scope: CoroutineScope,
     private val delegate: LanBridgeDelegate,
-    private val limits: LanHttpLimits,
-    private val ports: IntRange
+    private val limits: LanHttpLimits = LanHttpLimits(),
+    private val portRange: IntRange = DEFAULT_PORTS,
+    private val probeMaxPerWindow: Int = DEFAULT_PROBE_MAX,
+    private val probeWindowMs: Long = DEFAULT_PROBE_WINDOW_MS
 ) {
-    constructor(
-        context: Context,
-        scope: CoroutineScope,
-        delegate: LanBridgeDelegate
-    ) : this(context, scope, delegate, LanHttpLimits(), DEFAULT_PORTS)
-
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
-    private val activeSockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
-    private val connectionPermits = Semaphore(limits.maxConcurrentConnections)
-    private val cachedHtml: ByteArray by lazy {
-        try {
-            context.assets.open("web/index.html").use { it.readBytes() }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to load web/index.html asset", e)
-            "<html><body><h1>Aegis Quiz Web Client Unavailable</h1></body></html>".toByteArray()
-        }
-    }
+    private var connections = Semaphore(limits.maxConcurrentConnections)
+    private val activeSockets: MutableSet<Socket> = Collections.synchronizedSet(mutableSetOf())
+    private val probeTimestamps = ArrayDeque<Long>()
 
+    @Volatile
     var activePort: Int? = null
         private set
 
-    /** Sockets currently being served. Exposed for tests. */
-    internal val activeConnectionCount: Int get() = activeSockets.size
+    internal val activeConnectionCount: Int
+        get() = activeSockets.size
+
+    private val webIndexBytes: ByteArray by lazy {
+        context.assets.open("web/index.html").use { it.readBytes() }
+    }
 
     fun start(): Result<String> {
         stop()
+        connections = Semaphore(limits.maxConcurrentConnections)
+        synchronized(probeTimestamps) { probeTimestamps.clear() }
         var boundSocket: ServerSocket? = null
-        for (port in ports) {
+        for (port in portRange) {
             try {
-                boundSocket = ServerSocket(port)
+                boundSocket = ServerSocket(port).apply { reuseAddress = true }
                 break
             } catch (_: Exception) {
                 // Try next port
             }
         }
         val socket = boundSocket ?: return Result.failure(
-            IllegalStateException("Could not open a local Wi-Fi port (${ports.first}–${ports.last}).")
+            IllegalStateException("Could not open local Wi-Fi port on this device.")
         )
         serverSocket = socket
         activePort = socket.localPort
 
         acceptJob = scope.launch(Dispatchers.IO) {
-            while (isActive && !socket.isClosed) {
+            while (!socket.isClosed) {
                 val client = try {
                     socket.accept()
+                } catch (_: SocketException) {
+                    break
                 } catch (_: IOException) {
                     if (socket.isClosed) break
-                    // Transient accept failure (e.g. out of file descriptors): back off, keep hosting.
-                    delay(ACCEPT_RETRY_DELAY_MS)
                     continue
                 }
-                if (!connectionPermits.tryAcquire()) {
+                if (!connections.tryAcquire()) {
                     rejectBusy(client)
                     continue
                 }
-                activeSockets.add(client)
-                if (socket.isClosed) {
-                    // stop() ran between accept() and add(); it could not see this socket.
-                    releaseConnection(client)
-                    break
-                }
                 launch(Dispatchers.IO) {
-                    serveConnection(client)
-                }.invokeOnCompletion {
-                    // Also covers a handler cancelled by stop() before it started running.
-                    releaseConnection(client)
+                    activeSockets.add(client)
+                    val deadlineJob = launch {
+                        kotlinx.coroutines.delay(limits.requestDeadlineMs)
+                        runCatching { client.close() }
+                    }
+                    try {
+                        handleClient(client)
+                    } finally {
+                        deadlineJob.cancel()
+                        activeSockets.remove(client)
+                        runCatching { client.close() }
+                        connections.release()
+                    }
                 }
             }
         }
 
-        val ip = resolveLocalIpv4Address() ?: "127.0.0.1"
+        val ip = detectLocalLanIp() ?: "127.0.0.1"
         return Result.success("http://$ip:${socket.localPort}")
     }
 
     fun stop() {
         acceptJob?.cancel()
         acceptJob = null
-        closeQuietly(serverSocket)
+        runCatching { serverSocket?.close() }
         serverSocket = null
+        val open = synchronized(activeSockets) {
+            val copy = activeSockets.toList()
+            activeSockets.clear()
+            copy
+        }
+        open.forEach { runCatching { it.close() } }
         activePort = null
-        // Blocking socket I/O ignores coroutine cancellation; closing unblocks each handler.
-        activeSockets.toList().forEach { closeQuietly(it) }
-    }
-
-    /**
-     * Serves one connection. Every failure stays inside this function (cancellation excepted),
-     * so one bad or interrupted client never stops the accept loop or the room.
-     */
-    private suspend fun serveConnection(client: Socket) {
-        try {
-            coroutineScope {
-                // soTimeout only bounds each read; this bounds the whole exchange (slow drips included).
-                val deadline = launch {
-                    delay(limits.requestDeadlineMs)
-                    closeQuietly(client)
-                }
-                try {
-                    exchange(client)
-                } finally {
-                    deadline.cancel()
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.d(TAG, "LAN connection ended early: ${e.javaClass.simpleName}: ${e.message}")
-        } finally {
-            releaseConnection(client)
-        }
-    }
-
-    private suspend fun exchange(client: Socket) {
-        client.soTimeout = limits.idleReadTimeoutMs
-        val input = BufferedInputStream(client.getInputStream())
-        val output = BufferedOutputStream(client.getOutputStream())
-
-        val request = try {
-            LanHttpRequestReader.read(input, limits) ?: return
-        } catch (e: LanHttpException) {
-            writeResponse(output, errorResponse(e.status, e.message ?: "Bad request."))
-            lingerClose(client, input)
-            return
-        } catch (_: SocketTimeoutException) {
-            writeResponse(output, errorResponse(408, "Request timed out."))
-            lingerClose(client, input)
-            return
-        }
-
-        val response = try {
-            route(request)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(TAG, "LAN request ${request.method} ${request.path} failed", e)
-            errorResponse(500, "The Host could not handle this request.")
-        }
-        writeResponse(output, response)
-        client.shutdownOutput()
-    }
-
-    private suspend fun route(request: LanHttpRequest): LanHttpResponse {
-        val method = request.method
-        val path = request.path
-        return when {
-            method == "GET" && (path == "/" || path == "/index.html") ->
-                LanHttpResponse(200, "text/html; charset=utf-8", cachedHtml)
-
-            method == "GET" && path.startsWith(ICON_ROUTE) && path.endsWith(".png") -> {
-                val heroId = path.removePrefix(ICON_ROUTE).removeSuffix(".png")
-                val icon = HeroMinimapIcons.readBytes(context.assets, heroId)
-                if (icon != null) {
-                    // Icons never change while the app runs; caching stops 450 ms polling re-downloads.
-                    LanHttpResponse(200, "image/png", icon, cacheControl = "public, max-age=86400")
-                } else {
-                    LanHttpResponse(404, "text/plain; charset=utf-8", "Not found".toByteArray())
-                }
-            }
-
-            method == "GET" && path == "/api/state" -> {
-                val code = request.query["code"].orEmpty().uppercase().trim()
-                jsonResponse(buildStateJson(code))
-            }
-
-            method == "POST" && path == "/api/join" -> jsonResponse(handleJoin(request.body))
-            method == "POST" && path == "/api/answer" -> jsonResponse(handleAnswer(request.body))
-            method == "POST" && path == "/api/leave" -> jsonResponse(handleLeave(request.body))
-            else -> errorResponse(404, "Not found")
-        }
     }
 
     private fun rejectBusy(client: Socket) {
-        try {
-            client.soTimeout = BUSY_REJECT_TIMEOUT_MS
-            val output = BufferedOutputStream(client.getOutputStream())
-            writeResponse(output, errorResponse(503, "The Host is busy. Try again in a moment."))
-            client.shutdownOutput()
-        } catch (_: IOException) {
-            // The client is gone already; nothing to tell it.
-        } finally {
-            closeQuietly(client)
+        scope.launch(Dispatchers.IO) {
+            try {
+                client.soTimeout = 1_000
+                writeJson(
+                    client.getOutputStream(),
+                    503,
+                    """{"ok":false,"error":"Host is busy. Try again."}""",
+                    extraHeaders = listOf("Retry-After: 1")
+                )
+                drainBeforeClose(client)
+            } catch (_: Exception) {
+                // Best-effort rejection
+            } finally {
+                runCatching { client.close() }
+            }
         }
     }
 
-    /**
-     * After an early error response, discards a bounded amount of unread request bytes so the
-     * close is graceful and the client reads the response instead of a connection reset.
-     */
-    private fun lingerClose(client: Socket, input: BufferedInputStream) {
-        try {
-            client.shutdownOutput()
-            val sink = ByteArray(4096)
+    private fun drainBeforeClose(socket: Socket) {
+        runCatching { socket.shutdownOutput() }
+        runCatching {
+            socket.soTimeout = 100
+            val input = socket.getInputStream()
+            val buf = ByteArray(4096)
             var drained = 0
-            while (drained < MAX_LINGER_DRAIN_BYTES) {
-                val n = input.read(sink)
-                if (n < 0) break
+            while (drained < 64 * 1024) {
+                val n = input.read(buf)
+                if (n <= 0) break
                 drained += n
             }
+        }
+    }
+
+    private suspend fun handleClient(socket: Socket) {
+        val output = try {
+            socket.getOutputStream()
         } catch (_: IOException) {
-            // Peer reset or timed out; the socket is closed by the caller either way.
+            return
         }
-    }
-
-    private fun releaseConnection(client: Socket) {
-        if (activeSockets.remove(client)) {
-            connectionPermits.release()
+        val request = try {
+            socket.soTimeout = limits.idleReadTimeoutMs
+            LanHttpRequestReader.read(socket.getInputStream(), limits) ?: return
+        } catch (e: LanHttpException) {
+            runCatching {
+                writeJson(output, e.status, errorJson(e.message ?: "Bad request."))
+                drainBeforeClose(socket)
+            }
+            return
+        } catch (_: SocketTimeoutException) {
+            runCatching {
+                writeJson(output, 408, errorJson("Request timed out."))
+                drainBeforeClose(socket)
+            }
+            return
+        } catch (_: EOFException) {
+            return
+        } catch (_: IOException) {
+            return
         }
-        closeQuietly(client)
-    }
 
-    private suspend fun handleJoin(bodyStr: String): String {
-        return try {
-            val json = JSONObject(bodyStr)
-            val requestedCode = json.optString("code", "").uppercase().trim()
-            val displayName = json.optString("displayName", "Arena Hero").trim().take(28).ifBlank { "Arena Hero" }
-            val avatar = HeroAttribute.fromRaw(json.optString("avatarKey", "STRENGTH"))
-            val clientType = ClientType.fromRaw(json.optString("clientType", "WEB"))
-
-            val room = delegate.currentRoom()
-                ?: return JSONObject().put("ok", false).put("error", "No active room on this Host.").toString()
-
-            if (requestedCode.isNotEmpty() && !room.code.equals(requestedCode, ignoreCase = true)) {
-                return JSONObject().put("ok", false).put("error", "Room $requestedCode is not active on this Host.").toString()
-            }
-            if (room.status != RoomStatus.LOBBY) {
-                return JSONObject().put("ok", false).put("error", "Match ${room.code} has already started.").toString()
-            }
-
-            val prefix = if (clientType == ClientType.WEB) "web" else "app"
-            val token = UUID.randomUUID().toString().replace("-", "").take(12)
-            val playerId = "${prefix}_$token"
-            val result = delegate.onRemotePlayerJoin(room.code, playerId, displayName, avatar, clientType)
-            if (result.isSuccess) {
-                JSONObject()
-                    .put("ok", true)
-                    .put("playerId", playerId)
-                    .put("roomCode", room.code)
-                    .toString()
-            } else {
-                JSONObject()
-                    .put("ok", false)
-                    .put("error", result.exceptionOrNull()?.localizedMessage ?: "Unable to join lobby.")
-                    .toString()
-            }
+        try {
+            dispatch(request, output)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: IOException) {
+            Log.d(TAG, "Peer closed while writing response: ${e.message}")
         } catch (e: Exception) {
-            JSONObject().put("ok", false).put("error", e.localizedMessage ?: "Invalid join payload.").toString()
+            Log.w(TAG, "Unhandled error serving ${request.method} ${request.path}", e)
+            runCatching { writeJson(output, 500, errorJson("Host error while processing request.")) }
         }
     }
 
-    private suspend fun handleAnswer(bodyStr: String): String {
-        return try {
-            val json = JSONObject(bodyStr)
-            val code = json.optString("code", "").uppercase().trim()
-            val playerId = json.optString("playerId", "").trim()
-            val roundIndex = json.optInt("roundIndex", -1)
-            val answerIndex = json.optInt("answerIndex", -1)
-
-            val result = delegate.onRemotePlayerAnswer(code, playerId, roundIndex, answerIndex)
-            if (result.isSuccess) {
-                JSONObject().put("ok", true).toString()
-            } else {
-                JSONObject()
-                    .put("ok", false)
-                    .put("error", result.exceptionOrNull()?.localizedMessage ?: "Could not lock in answer.")
-                    .toString()
+    private suspend fun dispatch(request: LanHttpRequest, output: OutputStream) {
+        when {
+            request.method == "OPTIONS" -> {
+                writeResponse(output, 204, "text/plain; charset=utf-8", ByteArray(0))
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            JSONObject().put("ok", false).put("error", e.localizedMessage ?: "Invalid answer payload.").toString()
-        }
-    }
 
-    private suspend fun handleLeave(bodyStr: String): String {
-        return try {
-            val json = JSONObject(bodyStr)
-            val code = json.optString("code", "").uppercase().trim()
-            val playerId = json.optString("playerId", "").trim()
-            if (playerId.isNotBlank()) {
-                delegate.onRemotePlayerLeave(code, playerId)
+            request.method == "GET" && (request.path == "/" || request.path == "/index.html") -> {
+                writeResponse(output, 200, "text/html; charset=utf-8", webIndexBytes)
             }
-            JSONObject().put("ok", true).toString()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            JSONObject().put("ok", true).toString()
-        }
-    }
 
-    private fun buildStateJson(requestedCode: String): String {
-        val room = delegate.currentRoom()
-        if (room == null || (requestedCode.isNotEmpty() && !room.code.equals(requestedCode, ignoreCase = true))) {
-            return JSONObject().put("ok", false).put("error", "Room is no longer active.").toString()
-        }
-        val players = delegate.currentPlayers().sortedByDescending { it.score }
-        val roundIdx = room.currentQuestionIndex
-        val qId = room.questionIds.getOrNull(roundIdx)
-        val resolved = if (qId != null) {
-            DotaQuizEngine.resolveQuestion(qId, room.matchSeed, roundIdx)
-        } else null
-
-        val status = room.status
-        val playersArray = JSONArray()
-        var answeredCount = 0
-        val voteCounts = IntArray(4)
-
-        players.forEach { p ->
-            if (p.lastRoundIndex == roundIdx) {
-                answeredCount++
-                val ansIdx = p.lastAnswerIndex
-                if (ansIdx in 0..3) voteCounts[ansIdx]++
+            request.method == "GET" && request.path.startsWith(HERO_MINIMAP_ICON_PREFIX) -> {
+                serveHeroMinimapIcon(request.path.removePrefix(HERO_MINIMAP_ICON_PREFIX), output)
             }
-            playersArray.put(
-                JSONObject().apply {
-                    put("uid", p.uid)
-                    put("displayName", p.displayName)
-                    put("avatarKey", p.avatar.name)
-                    put("clientType", p.clientType.name)
-                    put("score", p.score)
-                    put("streak", p.streak)
-                    put("bestStreak", p.bestStreak)
-                    put("correctCount", p.correctCount)
-                    put("lastRoundIndex", p.lastRoundIndex)
-                    put("lastAnswerIndex", p.lastAnswerIndex)
-                    put("lastAnswerCorrect", p.lastAnswerCorrect)
-                    put("lastRoundPoints", p.lastRoundPoints)
+
+            request.method == "GET" && request.path == "/api/probe" -> {
+                if (!allowProbeNow()) {
+                    writeJson(
+                        output,
+                        429,
+                        errorJson("Too many room checks. Wait a moment.", reason = "rate_limited"),
+                        extraHeaders = listOf("Retry-After: 2")
+                    )
+                    return
                 }
-            )
-        }
+                val info = delegate.probeRoom()
+                if (info == null) {
+                    writeJson(output, 404, errorJson("Room is no longer active.", reason = "closed"))
+                } else {
+                    val payload = JSONObject().apply {
+                        put("ok", true)
+                        put("code", info.code)
+                        put("status", info.status)
+                        put("playerCount", info.playerCount)
+                        put("maxPlayers", info.maxPlayers)
+                        put("hostName", info.hostName)
+                    }.toString()
+                    writeJson(output, 200, payload)
+                }
+            }
 
-        val root = JSONObject().apply {
-            put("ok", true)
-            put("code", room.code)
-            put("hostUid", room.hostUid)
-            put("hostName", room.hostName)
-            put("status", status.name)
-            put("roundCount", room.roundCount)
-            put("timeLimitSec", room.timeLimitSec)
-            put("attributeFilter", room.attributeFilter.name)
-            put("hostParticipating", room.hostParticipating)
-            put("currentQuestionIndex", roundIdx)
-            put("remainingMs", delegate.currentRemainingMs())
-            put("answeredCount", answeredCount)
-            put("players", playersArray)
-            put("voteCounts", JSONArray(voteCounts.toList()))
-            if (resolved != null && status != RoomStatus.LOBBY && status != RoomStatus.GET_READY) {
-                put(
-                    "question",
-                    JSONObject().apply {
-                        put("quote", resolved.quote)
-                        put("choices", JSONArray(resolved.choices.map { it.name }))
-                        put("choiceIds", JSONArray(resolved.choices.map { it.id }))
-                        // Browser players load icons from this Host; null means "show initials".
-                        put(
-                            "choiceIcons",
-                            JSONArray(
-                                resolved.choices.map { hero ->
-                                    if (HeroMinimapIcons.hasIcon(context.assets, hero.id)) {
-                                        "$ICON_ROUTE${hero.id}.png"
-                                    } else {
-                                        JSONObject.NULL
-                                    }
-                                }
-                            )
-                        )
-                        if (status == RoomStatus.REVEAL || status == RoomStatus.LEADERBOARD || status == RoomStatus.FINISHED) {
-                            put("correctIndex", resolved.correctIndex)
-                            put("correctHeroName", resolved.correctHero.name)
-                            put("correctHeroTitle", resolved.correctHero.title)
-                            put("correctHeroAttribute", resolved.correctHero.attribute.label)
-                        }
+            request.method == "GET" && request.path == "/api/state" -> {
+                val requestedCode = request.query["code"]
+                val token = request.headers["x-aegis-token"]
+                    ?.takeIf { it.isNotBlank() }
+                    ?: request.query["token"]?.takeIf { it.isNotBlank() }
+                when (val outcome = delegate.buildStateSnapshot(requestedCode, token)) {
+                    is LanStateOutcome.Snapshot -> writeJson(output, 200, buildStateJson(outcome.data))
+                    is LanStateOutcome.Removed -> writeJson(output, 403, errorJson(outcome.message, reason = "removed"))
+                    is LanStateOutcome.WrongRoom -> writeJson(output, 404, errorJson(outcome.message, reason = "wrong_room"))
+                    is LanStateOutcome.Closed -> writeJson(output, 404, errorJson(outcome.message, reason = "closed"))
+                }
+            }
+
+            request.method == "POST" && request.path == "/api/join" -> {
+                val json = parseJsonObject(request.body) ?: run {
+                    writeJson(output, 400, errorJson("Invalid join request."))
+                    return
+                }
+                val code = json.optString("code", "").trim().uppercase()
+                val rawName = LanProtocolValidator.peerText(json.optString("displayName", ""), fallback = "Player", maxLen = 24)
+                val avatar = HeroAttribute.fromKey(json.optString("avatarKey", "STRENGTH"))
+                val resumeToken = json.optString("token", "").trim().ifBlank {
+                    request.headers["x-aegis-token"]?.trim().orEmpty()
+                }.ifBlank { null }
+                val explicitClientType = json.optString("clientType", "").trim()
+                val isBrowser = explicitClientType.equals("WEB", ignoreCase = true) ||
+                    (explicitClientType.isEmpty() && (
+                        request.headers["origin"] != null ||
+                            request.headers["user-agent"]?.contains("Mozilla", ignoreCase = true) == true
+                        ))
+                val clientType = if (isBrowser) ClientType.WEB else ClientType.APP
+
+                when (val outcome = delegate.onRemotePlayerJoin(code, rawName, avatar, clientType, resumeToken)) {
+                    is LanJoinOutcome.Joined -> {
+                        val payload = JSONObject().apply {
+                            put("ok", true)
+                            put("playerId", outcome.playerId)
+                            put("token", outcome.token)
+                            put("roomCode", outcome.roomCode)
+                            put("matchGeneration", outcome.matchGeneration)
+                        }.toString()
+                        writeJson(output, 200, payload)
                     }
-                )
+
+                    is LanJoinOutcome.Removed -> {
+                        writeJson(output, 403, errorJson(outcome.message, reason = "removed"))
+                    }
+
+                    is LanJoinOutcome.Rejected -> {
+                        writeJson(output, 400, errorJson(outcome.message, reason = outcome.reason))
+                    }
+                }
+            }
+
+            request.method == "POST" && request.path == "/api/answer" -> {
+                val json = parseJsonObject(request.body) ?: run {
+                    writeJson(output, 400, errorJson("Invalid answer request."))
+                    return
+                }
+                val code = json.optString("code", "").trim().uppercase()
+                val token = json.optString("token", "").trim().ifBlank {
+                    request.headers["x-aegis-token"]?.trim().orEmpty()
+                }
+                val roundIndex = json.optInt("roundIndex", -1)
+                val answerIndex = json.optInt("answerIndex", -1)
+                val matchGeneration = if (json.has("matchGeneration") && !json.isNull("matchGeneration")) {
+                    json.optInt("matchGeneration", -1).takeIf { it > 0 }
+                } else {
+                    null
+                }
+                if (token.isBlank()) {
+                    writeJson(output, 401, errorJson("Session token required.", reason = "unauthorized"))
+                    return
+                }
+                when (val outcome = delegate.onRemotePlayerAnswer(code, token, roundIndex, answerIndex, matchGeneration)) {
+                    LanAnswerOutcome.Accepted -> writeJson(output, 200, """{"ok":true}""")
+                    is LanAnswerOutcome.Removed -> writeJson(output, 403, errorJson(outcome.message, reason = "removed"))
+                    is LanAnswerOutcome.Rejected -> writeJson(
+                        output,
+                        outcome.statusCode,
+                        errorJson(outcome.message, reason = outcome.reason)
+                    )
+                }
+            }
+
+            request.method == "POST" && request.path == "/api/leave" -> {
+                val json = parseJsonObject(request.body) ?: run {
+                    writeJson(output, 400, errorJson("Invalid leave request."))
+                    return
+                }
+                val code = json.optString("code", "").trim().uppercase()
+                val token = json.optString("token", "").trim().ifBlank {
+                    request.headers["x-aegis-token"]?.trim().orEmpty()
+                }
+                if (token.isNotBlank()) {
+                    delegate.onRemotePlayerLeave(code, token)
+                }
+                writeJson(output, 200, """{"ok":true}""")
+            }
+
+            else -> {
+                writeJson(output, 404, errorJson("Not found."))
             }
         }
+    }
+
+    private fun allowProbeNow(): Boolean {
+        val now = System.currentTimeMillis()
+        synchronized(probeTimestamps) {
+            while (probeTimestamps.isNotEmpty() && now - probeTimestamps.first() > probeWindowMs) {
+                probeTimestamps.removeFirst()
+            }
+            if (probeTimestamps.size >= probeMaxPerWindow) return false
+            probeTimestamps.addLast(now)
+            return true
+        }
+    }
+
+    private fun parseJsonObject(raw: String): JSONObject? =
+        runCatching { JSONObject(raw.ifBlank { "{}" }) }.getOrNull()
+
+    private fun errorJson(message: String, reason: String? = null): String = JSONObject().apply {
+        put("ok", false)
+        put("error", message)
+        if (!reason.isNullOrBlank()) put("reason", reason)
+    }.toString()
+
+    /**
+     * Builds the wire JSON from a single coherent host snapshot.
+     * During QUESTION:
+     * - omits correctIndex and correctHero metadata,
+     * - zeros voteCounts,
+     * - keeps other players' picks, correctness, elapsed time, and round points private
+     *   (only exposing the authenticated requester's own picked index).
+     */
+    private fun buildStateJson(snapshot: LanStateSnapshot): String {
+        val room = snapshot.room
+        val showAnswers = room.status == RoomStatus.REVEAL ||
+            room.status == RoomStatus.LEADERBOARD ||
+            room.status == RoomStatus.FINISHED
+
+        val root = JSONObject()
+        root.put("ok", true)
+        root.put("code", room.code)
+        root.put("hostUid", room.hostUid)
+        root.put("hostName", room.hostName)
+        root.put("hostParticipating", room.hostParticipating)
+        root.put("status", room.status.name)
+        root.put("roundCount", room.questionIds.size.coerceAtLeast(room.roundCount))
+        root.put("timeLimitSec", room.timeLimitSec)
+        root.put("attributeFilter", room.attributeFilter.name)
+        root.put("currentQuestionIndex", room.currentQuestionIndex)
+        root.put("matchGeneration", room.matchGeneration)
+        root.put("remainingMs", snapshot.remainingMs.coerceAtLeast(0L))
+        root.put("phaseMs", snapshot.phaseMs.coerceAtLeast(0L))
+        root.put("answeredCount", snapshot.answeredCount)
+        root.put("activeCount", snapshot.activeCount)
+        root.put("maxPlayers", MAX_ROOM_PLAYERS)
+
+        val playersArr = JSONArray()
+        snapshot.players.forEach { p ->
+            val isRequester = snapshot.requesterUid != null && p.uid == snapshot.requesterUid
+            val pickedIndex = when {
+                showAnswers -> p.lastAnswerIndex
+                room.status == RoomStatus.QUESTION && isRequester -> snapshot.requesterPickedIndex ?: -1
+                else -> -1
+            }
+            val pObj = JSONObject().apply {
+                put("uid", p.uid)
+                put("displayName", p.displayName)
+                put("avatar", p.avatar.name)
+                put("clientType", p.clientType.name)
+                put("score", p.score)
+                put("streak", p.streak)
+                put("bestStreak", p.bestStreak)
+                put("correctCount", p.correctCount)
+                put("connected", p.connected)
+                put("answered", p.answered)
+                put("lastRoundIndex", if (showAnswers || isRequester) p.lastRoundIndex else if (p.answered) room.currentQuestionIndex else -1)
+                put("lastAnswerIndex", pickedIndex)
+                put("lastAnswerCorrect", if (showAnswers) p.lastAnswerCorrect else false)
+                put("lastRoundPoints", if (showAnswers) p.lastRoundPoints else 0)
+                put("lastAnswerMs", if (showAnswers) p.lastAnswerMs else -1L)
+                put("lastStreakBroken", if (showAnswers) p.lastStreakBroken else false)
+                put("lastBasePoints", if (showAnswers) p.lastBasePoints else 0)
+                put("lastSpeedPoints", if (showAnswers) p.lastSpeedPoints else 0)
+                put("lastStreakPoints", if (showAnswers) p.lastStreakPoints else 0)
+            }
+            playersArr.put(pObj)
+        }
+        root.put("players", playersArr)
+
+        val votesArr = JSONArray()
+        val publishedVotes = if (room.status == RoomStatus.REVEAL) snapshot.voteCounts else listOf(0, 0, 0, 0)
+        for (i in 0 until 4) {
+            votesArr.put(publishedVotes.getOrElse(i) { 0 })
+        }
+        root.put("voteCounts", votesArr)
+
+        val q = snapshot.question
+        if (q != null && (room.status == RoomStatus.QUESTION || room.status == RoomStatus.REVEAL)) {
+            val qObj = JSONObject().apply {
+                put("id", q.quoteId)
+                put("quote", q.quote)
+                put("choices", JSONArray(q.choices.map { it.name }))
+                put("choiceIds", JSONArray(q.choices.map { it.id }))
+                val iconUrls = q.choices.map { "$HERO_MINIMAP_ICON_PREFIX${it.id}.png" }
+                put("choiceIconUrls", JSONArray(iconUrls))
+                put("choiceIcons", JSONArray(iconUrls))
+                if (room.status == RoomStatus.REVEAL) {
+                    put("correctIndex", q.correctIndex)
+                    put("correctHeroName", q.correctHero.name)
+                    put("correctHeroTitle", q.correctHero.title)
+                    put("correctHeroAttribute", q.correctHero.attribute.label)
+                }
+            }
+            root.put("question", qObj)
+        }
+
         return root.toString()
     }
 
-    private fun jsonResponse(json: String): LanHttpResponse =
-        LanHttpResponse(200, "application/json; charset=utf-8", json.toByteArray(StandardCharsets.UTF_8))
-
-    private fun errorResponse(status: Int, message: String): LanHttpResponse =
-        LanHttpResponse(
-            status,
-            "application/json; charset=utf-8",
-            JSONObject().put("ok", false).put("error", message).toString().toByteArray(StandardCharsets.UTF_8)
-        )
-
-    private fun writeResponse(output: BufferedOutputStream, response: LanHttpResponse) {
-        val headers = buildString {
-            append("HTTP/1.1 ${response.status} ${statusText(response.status)}\r\n")
-            append("Content-Type: ${response.contentType}\r\n")
-            append("Content-Length: ${response.body.size}\r\n")
-            append("Cache-Control: ${response.cacheControl}\r\n")
-            if (response.status == 503) append("Retry-After: 1\r\n")
-            append("Connection: close\r\n\r\n")
+    private fun serveHeroMinimapIcon(filename: String, output: OutputStream) {
+        if (!HERO_MINIMAP_ICON_FILENAME.matches(filename)) {
+            writeJson(output, 404, errorJson("Icon not found."))
+            return
         }
-        output.write(headers.toByteArray(StandardCharsets.UTF_8))
-        output.write(response.body)
-        output.flush()
-    }
-
-    private class LanHttpResponse(
-        val status: Int,
-        val contentType: String,
-        val body: ByteArray,
-        val cacheControl: String = "no-store"
-    )
-
-    private fun resolveLocalIpv4Address(): String? {
-        return try {
-            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
-            val candidates = mutableListOf<String>()
-            while (interfaces.hasMoreElements()) {
-                val nif = interfaces.nextElement()
-                if (!nif.isUp || nif.isLoopback) continue
-                val addrs = nif.inetAddresses
-                while (addrs.hasMoreElements()) {
-                    val addr = addrs.nextElement()
-                    if (addr is Inet4Address && !addr.isLoopbackAddress) {
-                        val hostAddr = addr.hostAddress ?: continue
-                        if (nif.name.startsWith("wlan") || nif.name.startsWith("ap")) {
-                            return hostAddr
-                        }
-                        candidates.add(hostAddr)
-                    }
-                }
+        val pngBytes = try {
+            context.assets.open("hero-minimap-icons/$filename").use { input ->
+                val out = ByteArrayOutputStream()
+                input.copyTo(out)
+                out.toByteArray()
             }
-            candidates.firstOrNull()
         } catch (_: Exception) {
             null
         }
+        if (pngBytes == null) {
+            writeJson(output, 404, errorJson("Icon not found."))
+            return
+        }
+        writeResponse(
+            output = output,
+            statusCode = 200,
+            contentType = "image/png",
+            body = pngBytes,
+            cacheControl = "public, max-age=86400"
+        )
+    }
+
+    private fun writeJson(
+        output: OutputStream,
+        statusCode: Int,
+        json: String,
+        extraHeaders: List<String> = emptyList()
+    ) {
+        writeResponse(
+            output,
+            statusCode,
+            "application/json; charset=utf-8",
+            json.toByteArray(Charsets.UTF_8),
+            extraHeaders = extraHeaders
+        )
+    }
+
+    private fun writeResponse(
+        output: OutputStream,
+        statusCode: Int,
+        contentType: String,
+        body: ByteArray,
+        cacheControl: String = "no-store",
+        extraHeaders: List<String> = emptyList()
+    ) {
+        val statusText = when (statusCode) {
+            200 -> "OK"
+            204 -> "No Content"
+            400 -> "Bad Request"
+            401 -> "Unauthorized"
+            403 -> "Forbidden"
+            404 -> "Not Found"
+            408 -> "Request Timeout"
+            411 -> "Length Required"
+            413 -> "Payload Too Large"
+            414 -> "URI Too Long"
+            429 -> "Too Many Requests"
+            431 -> "Request Header Fields Too Large"
+            500 -> "Internal Server Error"
+            503 -> "Service Unavailable"
+            else -> "Error"
+        }
+        val headers = buildString {
+            append("HTTP/1.1 $statusCode $statusText\r\n")
+            append("Content-Type: $contentType\r\n")
+            append("Content-Length: ${body.size}\r\n")
+            append("Access-Control-Allow-Origin: *\r\n")
+            append("Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n")
+            append("Access-Control-Allow-Headers: Content-Type, X-Aegis-Token\r\n")
+            append("Cache-Control: $cacheControl\r\n")
+            extraHeaders.forEach { append("$it\r\n") }
+            append("Connection: close\r\n\r\n")
+        }
+        output.write(headers.toByteArray(Charsets.US_ASCII))
+        if (body.isNotEmpty()) output.write(body)
+        output.flush()
     }
 
     companion object {
         private const val TAG = "LocalLanWebServer"
-        private const val ICON_ROUTE = "/${HeroMinimapIcons.ASSET_DIR}/"
-        private val DEFAULT_PORTS = 8080..8090
-        private const val ACCEPT_RETRY_DELAY_MS = 50L
-        private const val BUSY_REJECT_TIMEOUT_MS = 1_000
-        private const val MAX_LINGER_DRAIN_BYTES = 64 * 1024
+        private const val HERO_MINIMAP_ICON_PREFIX = "/hero-minimap-icons/"
+        private val HERO_MINIMAP_ICON_FILENAME = Regex("^[a-z0-9_]{1,48}\\.png$")
+        private val DEFAULT_PORTS = 8080..8095
+        const val DEFAULT_PROBE_MAX = 20
+        const val DEFAULT_PROBE_WINDOW_MS = 10_000L
 
-        private fun statusText(status: Int): String = when (status) {
-            200 -> "OK"
-            400 -> "Bad Request"
-            404 -> "Not Found"
-            408 -> "Request Timeout"
-            411 -> "Length Required"
-            413 -> "Content Too Large"
-            414 -> "URI Too Long"
-            431 -> "Request Header Fields Too Large"
-            503 -> "Service Unavailable"
-            else -> "Internal Server Error"
-        }
-
-        private fun closeQuietly(closeable: java.io.Closeable?) {
-            try {
-                closeable?.close()
-            } catch (_: IOException) {
+        fun detectLocalLanIp(): String? {
+            return try {
+                val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
+                val candidates = mutableListOf<Pair<Int, String>>()
+                for (ni in interfaces) {
+                    if (!ni.isUp || ni.isLoopback || ni.isVirtual) continue
+                    val priority = when {
+                        ni.name.startsWith("wlan") -> 0
+                        ni.name.startsWith("ap") || ni.name.startsWith("swlan") -> 1
+                        ni.name.startsWith("eth") -> 2
+                        else -> 3
+                    }
+                    for (addr in Collections.list(ni.inetAddresses)) {
+                        if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                            val ip = addr.hostAddress ?: continue
+                            if (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172.")) {
+                                candidates += priority to ip
+                            }
+                        }
+                    }
+                }
+                candidates.minByOrNull { it.first }?.second
+            } catch (_: Exception) {
+                null
             }
         }
     }

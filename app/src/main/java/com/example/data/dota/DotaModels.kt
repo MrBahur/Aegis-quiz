@@ -11,6 +11,8 @@ enum class HeroAttribute(val label: String, val shortLabel: String) {
     companion object {
         fun fromRaw(raw: String): HeroAttribute =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: STRENGTH
+
+        fun fromKey(raw: String?): HeroAttribute = fromRaw(raw.orEmpty())
     }
 }
 
@@ -24,6 +26,8 @@ enum class AttributeFilter(val label: String) {
     companion object {
         fun fromRaw(raw: String): AttributeFilter =
             entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: ALL
+
+        fun fromKey(raw: String?): AttributeFilter = fromRaw(raw.orEmpty())
     }
 }
 
@@ -49,19 +53,26 @@ data class ResolvedQuestion(
     val correctIndex: Int
 )
 
+data class ScoreBreakdown(
+    val base: Int,
+    val speed: Int,
+    val streak: Int,
+    val total: Int
+)
+
 object KahootScoring {
     const val BASE_POINTS = 500
     const val MAX_SPEED_BONUS = 500
     const val STREAK_STEP_BONUS = 100
     const val MAX_STREAK_BONUS = 500
 
-    fun computeRoundPoints(
+    fun computeRoundBreakdown(
         isCorrect: Boolean,
         remainingMs: Long,
         totalMs: Long,
         newStreak: Int
-    ): Int {
-        if (!isCorrect) return 0
+    ): ScoreBreakdown {
+        if (!isCorrect) return ScoreBreakdown(base = 0, speed = 0, streak = 0, total = 0)
         val clampedRatio = if (totalMs > 0L) {
             (remainingMs.coerceIn(0L, totalMs)).toDouble() / totalMs.toDouble()
         } else 0.0
@@ -69,8 +80,20 @@ object KahootScoring {
         val streakBonus = if (newStreak >= 2) {
             ((newStreak - 1) * STREAK_STEP_BONUS).coerceAtMost(MAX_STREAK_BONUS)
         } else 0
-        return BASE_POINTS + speedBonus + streakBonus
+        return ScoreBreakdown(
+            base = BASE_POINTS,
+            speed = speedBonus,
+            streak = streakBonus,
+            total = BASE_POINTS + speedBonus + streakBonus
+        )
     }
+
+    fun computeRoundPoints(
+        isCorrect: Boolean,
+        remainingMs: Long,
+        totalMs: Long,
+        newStreak: Int
+    ): Int = computeRoundBreakdown(isCorrect, remainingMs, totalMs, newStreak).total
 
     fun killstreakLabel(streak: Int): String? = when {
         streak >= 10 -> "BEYOND GODLIKE!"

@@ -28,11 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -48,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,11 +75,14 @@ import com.example.data.dota.AttributeFilter
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
 import com.example.data.local.DiscoveredLanRoom
+import com.example.data.local.RoomProbeInfo
 import com.example.data.local.RoomSessionConfig
 import com.example.ui.components.SectionPill
 import com.example.ui.components.attributeColor
 import com.example.ui.theme.AegisGold
 import com.example.ui.theme.AegisGoldBright
+import com.example.ui.theme.AttrUniversal
+import com.example.ui.theme.DireEmber
 import com.example.ui.theme.ForgedSlate
 import com.example.ui.theme.IronCharcoal
 import com.example.ui.theme.IvoryPrimary
@@ -85,14 +91,31 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianOnGold
 import com.example.ui.theme.RadiantTeal
 import com.example.ui.theme.SteelOutline
+import com.example.ui.theme.TileEmerald
 import com.example.ui.theme.TileSapphire
 import com.example.viewmodel.ArenaHubViewModel
+import com.example.web.LanClientError
+import com.example.web.LanClientException
+import com.example.web.LanProtocolValidator
+import com.example.web.LocalLanClient
+import kotlinx.coroutines.delay
+
+private sealed class JoinProbeUiState {
+    data object Idle : JoinProbeUiState()
+    data object Checking : JoinProbeUiState()
+    data class Open(val info: RoomProbeInfo) : JoinProbeUiState()
+    data class Full(val info: RoomProbeInfo) : JoinProbeUiState()
+    data class InProgress(val info: RoomProbeInfo, val canRejoin: Boolean) : JoinProbeUiState()
+    data class WrongRoom(val message: String) : JoinProbeUiState()
+    data class Unreachable(val message: String) : JoinProbeUiState()
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArenaHubScreen(
     viewModel: ArenaHubViewModel,
     defaultNickname: String,
+    defaultCrest: HeroAttribute,
     onStartSession: (RoomSessionConfig) -> Unit,
     contentPadding: PaddingValues
 ) {
@@ -100,6 +123,7 @@ fun ArenaHubScreen(
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
 
     var showHostSheet by remember { mutableStateOf(false) }
+    var showSoloSheet by remember { mutableStateOf(false) }
     var joinTarget by remember { mutableStateOf<DiscoveredLanRoom?>(null) }
     var showJoinSheet by remember { mutableStateOf(false) }
 
@@ -112,7 +136,7 @@ fun ArenaHubScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 680.dp),
+                .widthIn(max = 720.dp),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -120,13 +144,13 @@ fun ArenaHubScreen(
                 ArenaHeroHeader()
             }
 
-            // Primary Action Cards: Host Local Room & Join on Wi-Fi
+            // Primary Action Cards: Host Local Room, Join on Wi-Fi, Solo Practice
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PrimaryActionCard(
                         title = stringResource(R.string.hub_host_title),
                         subtitle = stringResource(R.string.hub_host_subtitle),
-                        badge = "HOST + HERO VOICES",
+                        badge = "HOST + OFFLINE HERO VOICES",
                         accent = AegisGold,
                         icon = Icons.Filled.AddCircle,
                         testTag = "host_room_button",
@@ -143,6 +167,15 @@ fun ArenaHubScreen(
                             joinTarget = null
                             showJoinSheet = true
                         }
+                    )
+                    PrimaryActionCard(
+                        title = stringResource(R.string.hub_solo_title),
+                        subtitle = stringResource(R.string.hub_solo_subtitle),
+                        badge = "OFFLINE SOLO",
+                        accent = AttrUniversal,
+                        icon = Icons.Filled.Headphones,
+                        testTag = "solo_practice_button",
+                        onClick = { showSoloSheet = true }
                     )
                 }
             }
@@ -209,11 +242,7 @@ fun ArenaHubScreen(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = if (isScanning) {
-                                    stringResource(R.string.hub_no_nearby_rooms)
-                                } else {
-                                    stringResource(R.string.hub_no_nearby_rooms)
-                                },
+                                text = stringResource(R.string.hub_no_nearby_rooms),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MistSecondary,
                                 textAlign = TextAlign.Center
@@ -238,6 +267,7 @@ fun ArenaHubScreen(
     if (showHostSheet) {
         HostRoomModalSheet(
             defaultName = defaultNickname.ifBlank { "Arena Host" },
+            defaultCrest = defaultCrest,
             onDismiss = { showHostSheet = false },
             onConfirm = { name, avatar, rounds, timer, filter, hostPlays ->
                 showHostSheet = false
@@ -255,17 +285,39 @@ fun ArenaHubScreen(
         )
     }
 
+    if (showSoloSheet) {
+        SoloPracticeModalSheet(
+            defaultName = defaultNickname.ifBlank { "You" },
+            defaultCrest = defaultCrest,
+            onDismiss = { showSoloSheet = false },
+            onConfirm = { name, avatar, rounds, timer, filter ->
+                showSoloSheet = false
+                onStartSession(
+                    RoomSessionConfig.SoloSession(
+                        playerName = name,
+                        playerAvatar = avatar,
+                        roundCount = rounds,
+                        timeLimitSec = timer,
+                        attributeFilter = filter
+                    )
+                )
+            }
+        )
+    }
+
     if (showJoinSheet) {
         JoinRoomModalSheet(
             defaultName = defaultNickname.ifBlank { "Dota Hero" },
+            defaultCrest = defaultCrest,
             prefilledRoom = joinTarget,
+            hasResumeToken = { url, code -> viewModel.hasResumeToken(url, code) },
             onDismiss = { showJoinSheet = false },
-            onConfirm = { address, name, avatar ->
+            onConfirm = { rawAddress, extractedCode, name, avatar ->
                 showJoinSheet = false
                 onStartSession(
                     RoomSessionConfig.JoinSession(
-                        serverBaseUrl = address,
-                        roomCode = joinTarget?.roomCode,
+                        serverBaseUrl = rawAddress,
+                        roomCode = extractedCode ?: joinTarget?.roomCode,
                         playerName = name,
                         playerAvatar = avatar
                     )
@@ -340,7 +392,7 @@ private fun ArenaHeroHeader() {
                     SectionPill(text = stringResource(R.string.hub_catalog_badge))
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Guess the Hero. Rule the Arena.",
+                        text = "Hear the Line. Name the Hero.",
                         style = MaterialTheme.typography.headlineSmall,
                         color = IvoryPrimary
                     )
@@ -485,12 +537,13 @@ private fun DiscoveredRoomCard(
 @Composable
 private fun HostRoomModalSheet(
     defaultName: String,
+    defaultCrest: HeroAttribute,
     onDismiss: () -> Unit,
     onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var nickname by remember { mutableStateOf(defaultName.take(24)) }
-    var selectedAvatar by remember { mutableStateOf(HeroAttribute.STRENGTH) }
+    var selectedAvatar by remember { mutableStateOf(defaultCrest) }
     var roundCount by remember { mutableIntStateOf(10) }
     var timeLimitSec by remember { mutableIntStateOf(15) }
     var attributeFilter by remember { mutableStateOf(AttributeFilter.ALL) }
@@ -518,7 +571,7 @@ private fun HostRoomModalSheet(
 
             OutlinedTextField(
                 value = nickname,
-                onValueChange = { if (it.length <= 28) nickname = it },
+                onValueChange = { if (it.length <= 24) nickname = it },
                 label = { Text(stringResource(R.string.join_nickname_label)) },
                 singleLine = true,
                 colors = arenaTextFieldColors(),
@@ -527,61 +580,16 @@ private fun HostRoomModalSheet(
                     .testTag("host_nickname_input")
             )
 
-            Text(stringResource(R.string.host_rounds_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(5, 10, 15, 20).forEach { count ->
-                    FilterChip(
-                        selected = roundCount == count,
-                        onClick = { roundCount = count },
-                        label = { Text("$count") },
-                        colors = arenaChipColors()
-                    )
-                }
-            }
+            MatchRuleSelectors(
+                roundCount = roundCount,
+                onRoundChange = { roundCount = it },
+                timeLimitSec = timeLimitSec,
+                onTimeChange = { timeLimitSec = it },
+                attributeFilter = attributeFilter,
+                onFilterChange = { attributeFilter = it }
+            )
 
-            Text(stringResource(R.string.host_timer_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(10 to "10s Blitz", 15 to "15s Classic", 20 to "20s Relaxed").forEach { (sec, label) ->
-                    FilterChip(
-                        selected = timeLimitSec == sec,
-                        onClick = { timeLimitSec = sec },
-                        label = { Text(label) },
-                        colors = arenaChipColors()
-                    )
-                }
-            }
-
-            Text(stringResource(R.string.host_attribute_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                AttributeFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = attributeFilter == filter,
-                        onClick = { attributeFilter = filter },
-                        label = { Text(filter.label) },
-                        colors = arenaChipColors()
-                    )
-                }
-            }
-
-            Text(stringResource(R.string.join_crest_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroAttribute.entries.forEach { attr ->
-                    val selected = selectedAvatar == attr
-                    val col = attributeColor(attr)
-                    FilterChip(
-                        selected = selected,
-                        onClick = { selectedAvatar = attr },
-                        label = { Text(attr.shortLabel) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = col.copy(alpha = 0.24f),
-                            selectedLabelColor = col
-                        )
-                    )
-                }
-            }
+            CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
 
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -639,20 +647,16 @@ private fun HostRoomModalSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun JoinRoomModalSheet(
+private fun SoloPracticeModalSheet(
     defaultName: String,
-    prefilledRoom: DiscoveredLanRoom?,
+    defaultCrest: HeroAttribute,
     onDismiss: () -> Unit,
-    onConfirm: (String, String, HeroAttribute) -> Unit
+    onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var hostAddress by remember(prefilledRoom) {
-        mutableStateOf(
-            if (prefilledRoom != null) "${prefilledRoom.hostAddress}:${prefilledRoom.port}" else ""
-        )
-    }
-    var nickname by remember { mutableStateOf(defaultName.take(24)) }
-    var selectedAvatar by remember { mutableStateOf(HeroAttribute.AGILITY) }
+    var roundCount by remember { mutableIntStateOf(10) }
+    var timeLimitSec by remember { mutableIntStateOf(15) }
+    var attributeFilter by remember { mutableStateOf(AttributeFilter.ALL) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -663,6 +667,117 @@ private fun JoinRoomModalSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp)
+                .padding(bottom = 30.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.solo_sheet_title),
+                style = MaterialTheme.typography.headlineMedium,
+                color = AttrUniversal
+            )
+            Text(
+                text = stringResource(R.string.solo_sheet_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MistSecondary
+            )
+
+            MatchRuleSelectors(
+                roundCount = roundCount,
+                onRoundChange = { roundCount = it },
+                timeLimitSec = timeLimitSec,
+                onTimeChange = { timeLimitSec = it },
+                attributeFilter = attributeFilter,
+                onFilterChange = { attributeFilter = it }
+            )
+
+            Button(
+                onClick = { onConfirm(defaultName, defaultCrest, roundCount, timeLimitSec, attributeFilter) },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AegisGold,
+                    contentColor = ObsidianOnGold
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("confirm_solo_practice_button")
+            ) {
+                Text(stringResource(R.string.solo_start_button), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JoinRoomModalSheet(
+    defaultName: String,
+    defaultCrest: HeroAttribute,
+    prefilledRoom: DiscoveredLanRoom?,
+    hasResumeToken: (String, String?) -> Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String?, String, HeroAttribute) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var hostAddress by remember(prefilledRoom) {
+        mutableStateOf(
+            if (prefilledRoom != null) prefilledRoom.joinUrl else ""
+        )
+    }
+    var nickname by remember { mutableStateOf(defaultName.take(24)) }
+    var selectedAvatar by remember { mutableStateOf(defaultCrest) }
+    var probeState by remember { mutableStateOf<JoinProbeUiState>(JoinProbeUiState.Idle) }
+    var probeTrigger by remember { mutableIntStateOf(0) }
+
+    val parsedTarget = remember(hostAddress) { LanProtocolValidator.parseLanAddress(hostAddress) }
+    val expectedCode = parsedTarget?.roomCode ?: prefilledRoom?.roomCode
+
+    // Debounced live room probe; cancels automatically when input changes or sheet dismisses
+    LaunchedEffect(parsedTarget?.baseUrl, expectedCode, probeTrigger) {
+        val target = parsedTarget
+        if (target == null) {
+            probeState = JoinProbeUiState.Idle
+            return@LaunchedEffect
+        }
+        delay(350L)
+        probeState = JoinProbeUiState.Checking
+        val result = LocalLanClient.probeRoom(target.baseUrl, expectedCode)
+        probeState = result.fold(
+            onSuccess = { info ->
+                when {
+                    !info.isLobby -> JoinProbeUiState.InProgress(
+                        info = info,
+                        canRejoin = hasResumeToken(target.baseUrl, info.code)
+                    )
+                    info.isFull -> JoinProbeUiState.Full(info)
+                    else -> JoinProbeUiState.Open(info)
+                }
+            },
+            onFailure = { err ->
+                val clientErr = (err as? LanClientException)?.error
+                when (clientErr) {
+                    is LanClientError.WrongRoom -> JoinProbeUiState.WrongRoom(clientErr.userMessage)
+                    is LanClientError.RoomClosed -> JoinProbeUiState.WrongRoom(clientErr.userMessage)
+                    else -> JoinProbeUiState.Unreachable(
+                        clientErr?.userMessage ?: "Could not reach host yet."
+                    )
+                }
+            }
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = ForgedSlate,
+        contentColor = IvoryPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 30.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -675,7 +790,7 @@ private fun JoinRoomModalSheet(
 
             OutlinedTextField(
                 value = hostAddress,
-                onValueChange = { if (it.length <= 80) hostAddress = it },
+                onValueChange = { if (it.length <= 160) hostAddress = it },
                 label = { Text(stringResource(R.string.join_address_label)) },
                 placeholder = { Text(stringResource(R.string.join_address_hint)) },
                 singleLine = true,
@@ -685,9 +800,14 @@ private fun JoinRoomModalSheet(
                     .testTag("join_host_address_input")
             )
 
+            JoinProbeBanner(
+                state = probeState,
+                onRetry = { probeTrigger++ }
+            )
+
             OutlinedTextField(
                 value = nickname,
-                onValueChange = { if (it.length <= 28) nickname = it },
+                onValueChange = { if (it.length <= 24) nickname = it },
                 label = { Text(stringResource(R.string.join_nickname_label)) },
                 singleLine = true,
                 colors = arenaTextFieldColors(),
@@ -696,25 +816,10 @@ private fun JoinRoomModalSheet(
                     .testTag("join_nickname_input")
             )
 
-            Text(stringResource(R.string.join_crest_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HeroAttribute.entries.forEach { attr ->
-                    val selected = selectedAvatar == attr
-                    val col = attributeColor(attr)
-                    FilterChip(
-                        selected = selected,
-                        onClick = { selectedAvatar = attr },
-                        label = { Text(attr.shortLabel) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = col.copy(alpha = 0.24f),
-                            selectedLabelColor = col
-                        )
-                    )
-                }
-            }
+            CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
 
             Button(
-                onClick = { onConfirm(hostAddress, nickname, selectedAvatar) },
+                onClick = { onConfirm(hostAddress, expectedCode, nickname, selectedAvatar) },
                 enabled = hostAddress.trim().isNotEmpty(),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -728,6 +833,159 @@ private fun JoinRoomModalSheet(
             ) {
                 Text(stringResource(R.string.join_enter_arena), style = MaterialTheme.typography.titleMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun JoinProbeBanner(
+    state: JoinProbeUiState,
+    onRetry: () -> Unit
+) {
+    if (state is JoinProbeUiState.Idle) return
+
+    val (text, toneColor, showRetry) = when (state) {
+        is JoinProbeUiState.Checking -> Triple(stringResource(R.string.join_probe_checking), RadiantTeal, false)
+        is JoinProbeUiState.Open -> Triple(
+            if (state.info.playerCount == 0) {
+                stringResource(R.string.join_probe_open_empty, state.info.code, state.info.maxPlayers)
+            } else {
+                stringResource(
+                    R.string.join_probe_open_count,
+                    state.info.code,
+                    state.info.playerCount,
+                    state.info.maxPlayers
+                )
+            },
+            TileEmerald,
+            false
+        )
+        is JoinProbeUiState.Full -> Triple(
+            stringResource(R.string.join_probe_full, state.info.code, state.info.playerCount, state.info.maxPlayers),
+            DireEmber,
+            false
+        )
+        is JoinProbeUiState.InProgress -> Triple(
+            if (state.canRejoin) {
+                stringResource(R.string.join_probe_can_rejoin, state.info.code)
+            } else {
+                stringResource(R.string.join_probe_in_progress, state.info.code)
+            },
+            if (state.canRejoin) TileEmerald else DireEmber,
+            false
+        )
+        is JoinProbeUiState.WrongRoom -> Triple(state.message, DireEmber, true)
+        is JoinProbeUiState.Unreachable -> Triple(stringResource(R.string.join_probe_unreachable), MistSecondary, true)
+        JoinProbeUiState.Idle -> return
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = IronCharcoal,
+        border = BorderStroke(1.dp, toneColor.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("join_probe_status")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (state is JoinProbeUiState.Checking) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), color = RadiantTeal, strokeWidth = 2.dp)
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall,
+                color = toneColor,
+                modifier = Modifier.weight(1f)
+            )
+            if (showRetry) {
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.testTag("join_probe_retry_button")
+                ) {
+                    Text(stringResource(R.string.join_probe_retry), color = AegisGold)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MatchRuleSelectors(
+    roundCount: Int,
+    onRoundChange: (Int) -> Unit,
+    timeLimitSec: Int,
+    onTimeChange: (Int) -> Unit,
+    attributeFilter: AttributeFilter,
+    onFilterChange: (AttributeFilter) -> Unit
+) {
+    Text(stringResource(R.string.host_rounds_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(5, 10, 15, 20).forEach { count ->
+            FilterChip(
+                selected = roundCount == count,
+                onClick = { onRoundChange(count) },
+                label = { Text("$count") },
+                colors = arenaChipColors(),
+                modifier = Modifier.testTag("rounds_chip_$count")
+            )
+        }
+    }
+
+    Text(stringResource(R.string.host_timer_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(10 to "10s Blitz", 15 to "15s Classic", 20 to "20s Relaxed").forEach { (sec, label) ->
+            FilterChip(
+                selected = timeLimitSec == sec,
+                onClick = { onTimeChange(sec) },
+                label = { Text(label) },
+                colors = arenaChipColors(),
+                modifier = Modifier.testTag("timer_chip_$sec")
+            )
+        }
+    }
+
+    Text(stringResource(R.string.host_attribute_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        AttributeFilter.entries.forEach { filter ->
+            FilterChip(
+                selected = attributeFilter == filter,
+                onClick = { onFilterChange(filter) },
+                label = { Text(filter.label) },
+                colors = arenaChipColors(),
+                modifier = Modifier.testTag("pool_chip_${filter.name.lowercase()}")
+            )
+        }
+    }
+}
+
+@Composable
+private fun CrestSelector(
+    selected: HeroAttribute,
+    onSelect: (HeroAttribute) -> Unit
+) {
+    Text(stringResource(R.string.join_crest_label), style = MaterialTheme.typography.labelLarge, color = MistSecondary)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        HeroAttribute.entries.forEach { attr ->
+            val isSelected = selected == attr
+            val col = attributeColor(attr)
+            FilterChip(
+                selected = isSelected,
+                onClick = { onSelect(attr) },
+                label = { Text(attr.shortLabel) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = col.copy(alpha = 0.24f),
+                    selectedLabelColor = col
+                ),
+                modifier = Modifier.testTag("crest_chip_${attr.name.lowercase()}")
+            )
         }
     }
 }
