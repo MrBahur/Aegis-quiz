@@ -9,22 +9,28 @@ import com.example.data.local.ClientType
 import com.example.data.local.LocalPlayer
 import com.example.data.local.LocalRoomState
 import com.example.data.local.RoomStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
-import java.net.URLDecoder
+import java.net.SocketTimeoutException
 import java.nio.charset.StandardCharsets
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 interface LanBridgeDelegate {
     fun currentRoom(): LocalRoomState?
@@ -51,13 +57,23 @@ interface LanBridgeDelegate {
     )
 }
 
-class LocalLanWebServer(
+class LocalLanWebServer internal constructor(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val delegate: LanBridgeDelegate
+    private val delegate: LanBridgeDelegate,
+    private val limits: LanHttpLimits,
+    private val ports: IntRange
 ) {
+    constructor(
+        context: Context,
+        scope: CoroutineScope,
+        delegate: LanBridgeDelegate
+    ) : this(context, scope, delegate, LanHttpLimits(), DEFAULT_PORTS)
+
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
+    private val activeSockets: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+    private val connectionPermits = Semaphore(limits.maxConcurrentConnections)
     private val cachedHtml: ByteArray by lazy {
         try {
             context.assets.open("web/index.html").use { it.readBytes() }
@@ -70,134 +86,192 @@ class LocalLanWebServer(
     var activePort: Int? = null
         private set
 
+    /** Sockets currently being served. Exposed for tests. */
+    internal val activeConnectionCount: Int get() = activeSockets.size
+
     fun start(): Result<String> {
         stop()
         var boundSocket: ServerSocket? = null
-        for (port in 8080..8090) {
+        for (port in ports) {
             try {
                 boundSocket = ServerSocket(port)
-                activePort = port
                 break
             } catch (_: Exception) {
                 // Try next port
             }
         }
         val socket = boundSocket ?: return Result.failure(
-            IllegalStateException("Could not open a local Wi-Fi port (8080–8090).")
+            IllegalStateException("Could not open a local Wi-Fi port (${ports.first}–${ports.last}).")
         )
         serverSocket = socket
+        activePort = socket.localPort
 
         acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive && !socket.isClosed) {
-                try {
-                    val client = socket.accept()
-                    launch(Dispatchers.IO) {
-                        handleClient(client)
-                    }
-                } catch (_: Exception) {
+                val client = try {
+                    socket.accept()
+                } catch (_: IOException) {
                     if (socket.isClosed) break
+                    // Transient accept failure (e.g. out of file descriptors): back off, keep hosting.
+                    delay(ACCEPT_RETRY_DELAY_MS)
+                    continue
+                }
+                if (!connectionPermits.tryAcquire()) {
+                    rejectBusy(client)
+                    continue
+                }
+                activeSockets.add(client)
+                if (socket.isClosed) {
+                    // stop() ran between accept() and add(); it could not see this socket.
+                    releaseConnection(client)
+                    break
+                }
+                launch(Dispatchers.IO) {
+                    serveConnection(client)
+                }.invokeOnCompletion {
+                    // Also covers a handler cancelled by stop() before it started running.
+                    releaseConnection(client)
                 }
             }
         }
 
         val ip = resolveLocalIpv4Address() ?: "127.0.0.1"
-        val port = activePort ?: 8080
-        return Result.success("http://$ip:$port")
+        return Result.success("http://$ip:${socket.localPort}")
     }
 
     fun stop() {
         acceptJob?.cancel()
         acceptJob = null
-        try {
-            serverSocket?.close()
-        } catch (_: Exception) {
-        }
+        closeQuietly(serverSocket)
         serverSocket = null
         activePort = null
+        // Blocking socket I/O ignores coroutine cancellation; closing unblocks each handler.
+        activeSockets.toList().forEach { closeQuietly(it) }
     }
 
-    private suspend fun handleClient(client: Socket) {
-        client.use { socket ->
-            socket.soTimeout = 5000
-            val input = BufferedInputStream(socket.getInputStream())
-            val output = BufferedOutputStream(socket.getOutputStream())
-
-            val requestLine = readLine(input) ?: return
-            val parts = requestLine.split(" ")
-            if (parts.size < 2) return
-            val method = parts[0].uppercase()
-            val fullTarget = parts[1]
-            val path = fullTarget.substringBefore("?")
-            val queryString = fullTarget.substringAfter("?", "")
-
-            var contentLength = 0
-            while (true) {
-                val header = readLine(input) ?: break
-                if (header.isEmpty()) break
-                if (header.startsWith("Content-Length:", ignoreCase = true)) {
-                    contentLength = header.substringAfter(":").trim().toIntOrNull() ?: 0
+    /**
+     * Serves one connection. Every failure stays inside this function (cancellation excepted),
+     * so one bad or interrupted client never stops the accept loop or the room.
+     */
+    private suspend fun serveConnection(client: Socket) {
+        try {
+            coroutineScope {
+                // soTimeout only bounds each read; this bounds the whole exchange (slow drips included).
+                val deadline = launch {
+                    delay(limits.requestDeadlineMs)
+                    closeQuietly(client)
+                }
+                try {
+                    exchange(client)
+                } finally {
+                    deadline.cancel()
                 }
             }
-
-            val bodyStr = if (contentLength in 1..65_536) {
-                val buf = ByteArray(contentLength)
-                var read = 0
-                while (read < contentLength) {
-                    val n = input.read(buf, read, contentLength - read)
-                    if (n <= 0) break
-                    read += n
-                }
-                String(buf, 0, read, StandardCharsets.UTF_8)
-            } else ""
-
-            when {
-                method == "GET" && (path == "/" || path == "/index.html") -> {
-                    writeResponse(output, 200, "text/html; charset=utf-8", cachedHtml)
-                }
-
-                method == "GET" && path.startsWith(ICON_ROUTE) && path.endsWith(".png") -> {
-                    val heroId = path.removePrefix(ICON_ROUTE).removeSuffix(".png")
-                    val icon = HeroMinimapIcons.readBytes(context.assets, heroId)
-                    if (icon != null) {
-                        // Icons never change while the app runs; caching stops 450 ms polling re-downloads.
-                        writeResponse(output, 200, "image/png", icon, cacheControl = "public, max-age=86400")
-                    } else {
-                        writeResponse(output, 404, "text/plain; charset=utf-8", "Not found".toByteArray())
-                    }
-                }
-
-                method == "GET" && path == "/api/state" -> {
-                    val params = parseQuery(queryString)
-                    val code = params["code"].orEmpty().uppercase().trim()
-                    val json = buildStateJson(code)
-                    writeResponse(output, 200, "application/json; charset=utf-8", json.toByteArray())
-                }
-
-                method == "POST" && path == "/api/join" -> {
-                    val responseJson = handleJoin(bodyStr)
-                    writeResponse(output, 200, "application/json; charset=utf-8", responseJson.toByteArray())
-                }
-
-                method == "POST" && path == "/api/answer" -> {
-                    val responseJson = handleAnswer(bodyStr)
-                    writeResponse(output, 200, "application/json; charset=utf-8", responseJson.toByteArray())
-                }
-
-                method == "POST" && path == "/api/leave" -> {
-                    val responseJson = handleLeave(bodyStr)
-                    writeResponse(output, 200, "application/json; charset=utf-8", responseJson.toByteArray())
-                }
-
-                else -> {
-                    writeResponse(
-                        output,
-                        404,
-                        "application/json; charset=utf-8",
-                        """{"ok":false,"error":"Not found"}""".toByteArray()
-                    )
-                }
-            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(TAG, "LAN connection ended early: ${e.javaClass.simpleName}: ${e.message}")
+        } finally {
+            releaseConnection(client)
         }
+    }
+
+    private suspend fun exchange(client: Socket) {
+        client.soTimeout = limits.idleReadTimeoutMs
+        val input = BufferedInputStream(client.getInputStream())
+        val output = BufferedOutputStream(client.getOutputStream())
+
+        val request = try {
+            LanHttpRequestReader.read(input, limits) ?: return
+        } catch (e: LanHttpException) {
+            writeResponse(output, errorResponse(e.status, e.message ?: "Bad request."))
+            lingerClose(client, input)
+            return
+        } catch (_: SocketTimeoutException) {
+            writeResponse(output, errorResponse(408, "Request timed out."))
+            lingerClose(client, input)
+            return
+        }
+
+        val response = try {
+            route(request)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "LAN request ${request.method} ${request.path} failed", e)
+            errorResponse(500, "The Host could not handle this request.")
+        }
+        writeResponse(output, response)
+        client.shutdownOutput()
+    }
+
+    private suspend fun route(request: LanHttpRequest): LanHttpResponse {
+        val method = request.method
+        val path = request.path
+        return when {
+            method == "GET" && (path == "/" || path == "/index.html") ->
+                LanHttpResponse(200, "text/html; charset=utf-8", cachedHtml)
+
+            method == "GET" && path.startsWith(ICON_ROUTE) && path.endsWith(".png") -> {
+                val heroId = path.removePrefix(ICON_ROUTE).removeSuffix(".png")
+                val icon = HeroMinimapIcons.readBytes(context.assets, heroId)
+                if (icon != null) {
+                    // Icons never change while the app runs; caching stops 450 ms polling re-downloads.
+                    LanHttpResponse(200, "image/png", icon, cacheControl = "public, max-age=86400")
+                } else {
+                    LanHttpResponse(404, "text/plain; charset=utf-8", "Not found".toByteArray())
+                }
+            }
+
+            method == "GET" && path == "/api/state" -> {
+                val code = request.query["code"].orEmpty().uppercase().trim()
+                jsonResponse(buildStateJson(code))
+            }
+
+            method == "POST" && path == "/api/join" -> jsonResponse(handleJoin(request.body))
+            method == "POST" && path == "/api/answer" -> jsonResponse(handleAnswer(request.body))
+            method == "POST" && path == "/api/leave" -> jsonResponse(handleLeave(request.body))
+            else -> errorResponse(404, "Not found")
+        }
+    }
+
+    private fun rejectBusy(client: Socket) {
+        try {
+            client.soTimeout = BUSY_REJECT_TIMEOUT_MS
+            val output = BufferedOutputStream(client.getOutputStream())
+            writeResponse(output, errorResponse(503, "The Host is busy. Try again in a moment."))
+            client.shutdownOutput()
+        } catch (_: IOException) {
+            // The client is gone already; nothing to tell it.
+        } finally {
+            closeQuietly(client)
+        }
+    }
+
+    /**
+     * After an early error response, discards a bounded amount of unread request bytes so the
+     * close is graceful and the client reads the response instead of a connection reset.
+     */
+    private fun lingerClose(client: Socket, input: BufferedInputStream) {
+        try {
+            client.shutdownOutput()
+            val sink = ByteArray(4096)
+            var drained = 0
+            while (drained < MAX_LINGER_DRAIN_BYTES) {
+                val n = input.read(sink)
+                if (n < 0) break
+                drained += n
+            }
+        } catch (_: IOException) {
+            // Peer reset or timed out; the socket is closed by the caller either way.
+        }
+    }
+
+    private fun releaseConnection(client: Socket) {
+        if (activeSockets.remove(client)) {
+            connectionPermits.release()
+        }
+        closeQuietly(client)
     }
 
     private suspend fun handleJoin(bodyStr: String): String {
@@ -234,6 +308,8 @@ class LocalLanWebServer(
                     .put("error", result.exceptionOrNull()?.localizedMessage ?: "Unable to join lobby.")
                     .toString()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.localizedMessage ?: "Invalid join payload.").toString()
         }
@@ -256,6 +332,8 @@ class LocalLanWebServer(
                     .put("error", result.exceptionOrNull()?.localizedMessage ?: "Could not lock in answer.")
                     .toString()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             JSONObject().put("ok", false).put("error", e.localizedMessage ?: "Invalid answer payload.").toString()
         }
@@ -270,6 +348,8 @@ class LocalLanWebServer(
                 delegate.onRemotePlayerLeave(code, playerId)
             }
             JSONObject().put("ok", true).toString()
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             JSONObject().put("ok", true).toString()
         }
@@ -364,48 +444,36 @@ class LocalLanWebServer(
         return root.toString()
     }
 
-    private fun readLine(input: BufferedInputStream): String? {
-        val sb = StringBuilder()
-        while (true) {
-            val b = input.read()
-            if (b == -1) return if (sb.isEmpty()) null else sb.toString()
-            if (b == '\n'.code) break
-            if (b != '\r'.code) sb.append(b.toChar())
-        }
-        return sb.toString()
-    }
+    private fun jsonResponse(json: String): LanHttpResponse =
+        LanHttpResponse(200, "application/json; charset=utf-8", json.toByteArray(StandardCharsets.UTF_8))
 
-    private fun parseQuery(query: String): Map<String, String> {
-        if (query.isBlank()) return emptyMap()
-        return query.split("&").mapNotNull { pair ->
-            val eq = pair.indexOf('=')
-            if (eq <= 0) null else {
-                val key = URLDecoder.decode(pair.substring(0, eq), "UTF-8")
-                val value = URLDecoder.decode(pair.substring(eq + 1), "UTF-8")
-                key to value
-            }
-        }.toMap()
-    }
+    private fun errorResponse(status: Int, message: String): LanHttpResponse =
+        LanHttpResponse(
+            status,
+            "application/json; charset=utf-8",
+            JSONObject().put("ok", false).put("error", message).toString().toByteArray(StandardCharsets.UTF_8)
+        )
 
-    private fun writeResponse(
-        output: BufferedOutputStream,
-        code: Int,
-        contentType: String,
-        body: ByteArray,
-        cacheControl: String = "no-store"
-    ) {
-        val statusText = if (code == 200) "OK" else "Not Found"
+    private fun writeResponse(output: BufferedOutputStream, response: LanHttpResponse) {
         val headers = buildString {
-            append("HTTP/1.1 $code $statusText\r\n")
-            append("Content-Type: $contentType\r\n")
-            append("Content-Length: ${body.size}\r\n")
-            append("Cache-Control: $cacheControl\r\n")
+            append("HTTP/1.1 ${response.status} ${statusText(response.status)}\r\n")
+            append("Content-Type: ${response.contentType}\r\n")
+            append("Content-Length: ${response.body.size}\r\n")
+            append("Cache-Control: ${response.cacheControl}\r\n")
+            if (response.status == 503) append("Retry-After: 1\r\n")
             append("Connection: close\r\n\r\n")
         }
         output.write(headers.toByteArray(StandardCharsets.UTF_8))
-        output.write(body)
+        output.write(response.body)
         output.flush()
     }
+
+    private class LanHttpResponse(
+        val status: Int,
+        val contentType: String,
+        val body: ByteArray,
+        val cacheControl: String = "no-store"
+    )
 
     private fun resolveLocalIpv4Address(): String? {
         return try {
@@ -435,5 +503,29 @@ class LocalLanWebServer(
     companion object {
         private const val TAG = "LocalLanWebServer"
         private const val ICON_ROUTE = "/${HeroMinimapIcons.ASSET_DIR}/"
+        private val DEFAULT_PORTS = 8080..8090
+        private const val ACCEPT_RETRY_DELAY_MS = 50L
+        private const val BUSY_REJECT_TIMEOUT_MS = 1_000
+        private const val MAX_LINGER_DRAIN_BYTES = 64 * 1024
+
+        private fun statusText(status: Int): String = when (status) {
+            200 -> "OK"
+            400 -> "Bad Request"
+            404 -> "Not Found"
+            408 -> "Request Timeout"
+            411 -> "Length Required"
+            413 -> "Content Too Large"
+            414 -> "URI Too Long"
+            431 -> "Request Header Fields Too Large"
+            503 -> "Service Unavailable"
+            else -> "Internal Server Error"
+        }
+
+        private fun closeQuietly(closeable: java.io.Closeable?) {
+            try {
+                closeable?.close()
+            } catch (_: IOException) {
+            }
+        }
     }
 }

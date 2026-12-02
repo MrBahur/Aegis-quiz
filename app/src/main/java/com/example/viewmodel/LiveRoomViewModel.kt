@@ -10,6 +10,7 @@ import com.example.data.dota.HeroAttribute
 import com.example.data.dota.KahootScoring
 import com.example.data.dota.ResolvedQuestion
 import com.example.data.local.ClientType
+import com.example.data.local.LobbyRoster
 import com.example.data.local.LocalPlayer
 import com.example.data.local.LocalRoomState
 import com.example.data.local.RoomSessionConfig
@@ -95,22 +96,15 @@ class LiveRoomViewModel(
                 avatar: HeroAttribute,
                 clientType: ClientType
             ): Result<Unit> = stateMutex.withLock {
-                val room = _room.value
-                    ?: return Result.failure(IllegalStateException("Room is no longer active."))
-                if (!room.code.equals(roomCode, ignoreCase = true)) {
-                    return Result.failure(IllegalStateException("Room $roomCode not found on this Host."))
-                }
-                if (room.status != RoomStatus.LOBBY) {
-                    return Result.failure(IllegalStateException("Match has already started."))
-                }
                 val joined = LocalPlayer(
                     uid = playerId,
                     displayName = displayName.trim().ifBlank { "Arena Hero" }.take(28),
                     avatar = avatar,
                     clientType = clientType
                 )
-                _players.value = _players.value.filterNot { it.uid == playerId } + joined
-                Result.success(Unit)
+                LobbyRoster.admit(_room.value, roomCode, _players.value, joined).map { roster ->
+                    _players.value = roster
+                }
             }
 
             override suspend fun onRemotePlayerAnswer(
