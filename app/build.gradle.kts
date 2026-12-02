@@ -200,6 +200,8 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  // Test-only QR decoder: proves the in-app QR encoder's output scans back to the invite URL.
+  testImplementation("com.google.zxing:core:3.5.3")
   androidTestImplementation(platform(libs.androidx.compose.bom))
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.espresso.core)

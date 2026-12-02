@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -255,7 +257,7 @@ fun KahootAnswerTile(
                 when {
                     isCorrectHighlight -> Icon(
                         imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Correct hero",
+                        contentDescription = stringResource(R.string.tile_correct_cd),
                         tint = Color(0xFF6EE7B7),
                         modifier = Modifier.size(22.dp)
                     )
@@ -265,7 +267,7 @@ fun KahootAnswerTile(
                         border = BorderStroke(1.dp, AegisGoldBright)
                     ) {
                         Text(
-                            text = "LOCKED",
+                            text = stringResource(R.string.tile_locked),
                             style = MaterialTheme.typography.labelSmall,
                             color = AegisGoldBright,
                             fontWeight = FontWeight.Bold,
@@ -344,12 +346,12 @@ fun KillstreakPill(
         ) {
             Icon(
                 imageVector = Icons.Filled.LocalFireDepartment,
-                contentDescription = "Killstreak",
+                contentDescription = stringResource(R.string.killstreak_cd),
                 tint = AegisGoldBright,
                 modifier = Modifier.size(16.dp)
             )
             Text(
-                text = "$label (${streak}x)",
+                text = stringResource(R.string.killstreak_label, label, streak),
                 style = MaterialTheme.typography.labelMedium,
                 color = AegisGoldBright,
                 fontWeight = FontWeight.Bold
@@ -387,7 +389,7 @@ fun PodiumBarColumn(
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "$score pts",
+            text = stringResource(R.string.phase_points_value, score),
             style = MaterialTheme.typography.labelMedium,
             color = accent,
             fontWeight = FontWeight.Bold

@@ -1,0 +1,13 @@
+{
+  "comment": "Shared tie fixture: PlayerRankingTest (Kotlin) and app/src/test/web/lan-page.test.mjs (browser page) must both produce expectedOrder. Policy: score desc, correctCount desc, lowercased name by UTF-16 code unit, then uid.",
+  "players": [
+    { "uid": "z2", "displayName": "zoe", "score": 900, "correctCount": 2 },
+    { "uid": "p1", "displayName": "Émile", "score": 1500, "correctCount": 3 },
+    { "uid": "b2", "displayName": "Bo", "score": 900, "correctCount": 2 },
+    { "uid": "zz", "displayName": "Zoë", "score": 1500, "correctCount": 2 },
+    { "uid": "a", "displayName": "Ana", "score": 2000, "correctCount": 4 },
+    { "uid": "p2", "displayName": "emma", "score": 1500, "correctCount": 3 },
+    { "uid": "b1", "displayName": "Bo", "score": 900, "correctCount": 2 }
+  ],
+  "expectedOrder": ["a", "p2", "p1", "zz", "b1", "b2", "z2"]
+}

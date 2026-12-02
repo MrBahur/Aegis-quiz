@@ -199,16 +199,31 @@
 
   <script>
     (function () {
+      "use strict";
+      // Browser client for the Android host's LAN server (protocol 2). Everything the host sends is
+      // validated before it is stored or rendered, and all peer text is escaped. The private session
+      // token only travels in the X-Aegis-Token header and lives in sessionStorage, scoped to one room.
+      const PROTOCOL = 2;
       const HOTKEYS = ["Q", "W", "E", "R"];
+      const CRESTS = ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"];
       const VALID_STATUSES = new Set(["LOBBY", "GET_READY", "QUESTION", "REVEAL", "LEADERBOARD", "FINISHED"]);
       const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
       const ICON_PATH_RE = /^\/hero-minimap-icons\/[a-z0-9_]{1,48}\.png$/;
       const HERO_ID_RE = /^[a-z0-9_]{1,48}$/;
-      const UNSAFE_RE = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\u200E\u200F\u061C]/g;
+      const SAFE_ID_RE = /^[A-Za-z0-9_\-:.]{1,80}$/;
+      const TOKEN_RE = /^[A-Za-z0-9_\-]{8,128}$/;
+      const UNSAFE_RE = /[\u0000-\u001F\u007F-\u009F‪-‮⁦-⁩‎‏؜]/g;
       const MAX_PLAYERS = 40;
       const MAX_ROUNDS = 20;
       const MAX_RETRIES = 5;
       const MAX_INVALID = 3;
+      const MAX_REJOIN = 2;
+      const MAX_MISSING_SELF = 3;
+      const MAX_RESPONSE_CHARS = 131072;
+      const REQUEST_TIMEOUT_MS = 5000;
+      const PROBE_TIMEOUT_MS = 3000;
+      const POLL_MS = 450;
+      const BAD = Object.freeze({ bad: true });
 
       const store = {
         get(k, fb = "") { try { return localStorage.getItem(k) || fb; } catch (_) { return fb; } },
@@ -225,6 +240,9 @@
         if (typeof raw !== "string") return fallback;
         const clean = stripUnsafe(raw).trim().slice(0, maxLen);
         return clean || fallback;
+      }
+      function normalizeCode(raw) {
+        return stripUnsafe(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
       }
       function escapeHtml(s) {
         return String(s == null ? "" : s)
@@ -247,122 +265,220 @@
         return `<span class="hero-icon-badge ${sizeCls}" aria-hidden="true"><img class="hero-icon-img" src="${escapeHtml(valid)}" alt="" data-init="${init}" /></span>`;
       }
 
-      // Bounded, phase-aware schema validation mirroring website/peer-schema.js
-      function sanitizeSnapshot(raw, myUid) {
-        if (!raw || typeof raw !== "object" || raw.ok !== true) return null;
-        if (!VALID_STATUSES.has(raw.status)) return null;
-        const code = stripUnsafe(raw.code || "").trim().toUpperCase();
+      // ---- Strict field readers: no string/number/boolean coercion -------------------------------
+      function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k) && o[k] !== undefined; }
+      function intField(o, k, min, max, dflt) {
+        if (!has(o, k)) return dflt;
+        const v = o[k];
+        return Number.isInteger(v) && v >= min && v <= max ? v : BAD;
+      }
+      function boolField(o, k, dflt) {
+        if (!has(o, k)) return dflt;
+        return typeof o[k] === "boolean" ? o[k] : BAD;
+      }
+      function strField(o, k, dflt) {
+        if (!has(o, k)) return dflt;
+        return typeof o[k] === "string" ? o[k] : BAD;
+      }
+      function isObj(v) { return v != null && typeof v === "object" && !Array.isArray(v); }
+
+      // Bounded, phase-aware validation of one /api/state reply, mirroring LanProtocolValidator.kt.
+      // Returns null for anything malformed; the caller keeps the last valid snapshot.
+      function sanitizeSnapshot(raw, myUid, expectedCode) {
+        if (!isObj(raw) || raw.ok !== true) return null;
+        if (typeof raw.status !== "string" || !VALID_STATUSES.has(raw.status)) return null;
+        if (typeof raw.code !== "string") return null;
+        const code = raw.code.trim().toUpperCase();
         if (!ROOM_CODE_RE.test(code)) return null;
-        const roundCount = Number(raw.roundCount);
-        const timeLimitSec = Number(raw.timeLimitSec);
-        const currentQuestionIndex = Number(raw.currentQuestionIndex);
-        if (!Number.isInteger(roundCount) || roundCount < 1 || roundCount > MAX_ROUNDS) return null;
-        if (!Number.isInteger(timeLimitSec) || timeLimitSec < 1 || timeLimitSec > 120) return null;
-        if (!Number.isInteger(currentQuestionIndex) || currentQuestionIndex < 0 || currentQuestionIndex > roundCount) return null;
+        if (expectedCode && code !== expectedCode) return null;
+        const roundCount = intField(raw, "roundCount", 1, MAX_ROUNDS, BAD);
+        const timeLimitSec = intField(raw, "timeLimitSec", 1, 120, BAD);
+        if (roundCount === BAD || timeLimitSec === BAD) return null;
+        const currentQuestionIndex = intField(raw, "currentQuestionIndex", 0, roundCount - 1, BAD);
+        const remainingMs = intField(raw, "remainingMs", 0, 600000, 0);
+        const phaseMs = raw.phaseMs === null ? 0 : intField(raw, "phaseMs", 0, 600000, 0);
+        const matchGeneration = intField(raw, "matchGeneration", 1, 2147483647, 1);
+        const hostName = strField(raw, "hostName", "");
+        if ([currentQuestionIndex, remainingMs, phaseMs, matchGeneration, hostName].includes(BAD)) return null;
 
         if (!Array.isArray(raw.players) || raw.players.length > MAX_PLAYERS) return null;
-        const showAnswers = raw.status === "REVEAL" || raw.status === "LEADERBOARD" || raw.status === "FINISHED";
+        const status = raw.status;
+        const showAnswers = status === "REVEAL" || status === "LEADERBOARD" || status === "FINISHED";
         const seen = new Set();
         const players = [];
         for (const p of raw.players) {
-          if (!p || typeof p !== "object") return null;
-          const uid = stripUnsafe(p.uid || "").trim();
-          if (!uid || uid.length > 80 || seen.has(uid)) return null;
+          if (!isObj(p) || typeof p.uid !== "string") return null;
+          const uid = p.uid.trim();
+          if (!SAFE_ID_RE.test(uid) || seen.has(uid)) return null;
           seen.add(uid);
-          const isMe = myUid && uid === myUid;
-          const rawLastRound = Number.isInteger(p.lastRoundIndex) ? Math.max(-1, Math.min(MAX_ROUNDS, p.lastRoundIndex)) : -1;
-          const answered = typeof p.answered === "boolean" ? p.answered : (rawLastRound === currentQuestionIndex);
-          const rawPick = Number.isInteger(p.lastAnswerIndex) && p.lastAnswerIndex >= -1 && p.lastAnswerIndex <= 3 ? p.lastAnswerIndex : -1;
-          players.push({
+          const isMe = Boolean(myUid) && uid === myUid;
+          const displayName = strField(p, "displayName", "");
+          const avatar = has(p, "avatar") ? strField(p, "avatar", "") : strField(p, "avatarKey", "STRENGTH");
+          const clientType = strField(p, "clientType", "APP");
+          const score = intField(p, "score", 0, 1000000, 0);
+          const streak = intField(p, "streak", 0, MAX_ROUNDS, 0);
+          const bestStreak = intField(p, "bestStreak", 0, MAX_ROUNDS, 0);
+          const correctCount = intField(p, "correctCount", 0, MAX_ROUNDS, 0);
+          const connected = boolField(p, "connected", true);
+          const rawLastRound = intField(p, "lastRoundIndex", -1, MAX_ROUNDS - 1, -1);
+          const rawPick = intField(p, "lastAnswerIndex", -1, 3, -1);
+          const rank = intField(p, "rank", 0, MAX_PLAYERS, 0);
+          const prevRank = intField(p, "prevRank", 0, MAX_PLAYERS, 0);
+          if ([displayName, avatar, clientType, score, streak, bestStreak, correctCount, connected, rawLastRound, rawPick, rank, prevRank].includes(BAD)) return null;
+          const answered = boolField(p, "answered", rawLastRound === currentQuestionIndex);
+          if (answered === BAD) return null;
+          const player = {
             uid,
-            displayName: peerText(p.displayName, "Player", 28),
-            avatar: peerText(p.avatar, "STRENGTH", 20),
-            clientType: peerText(p.clientType, "APP", 12),
-            score: Math.max(0, Math.min(1000000, Math.trunc(Number(p.score) || 0))),
-            streak: Math.max(0, Math.min(MAX_ROUNDS, Math.trunc(Number(p.streak) || 0))),
-            bestStreak: Math.max(0, Math.min(MAX_ROUNDS, Math.trunc(Number(p.bestStreak) || 0))),
-            correctCount: Math.max(0, Math.min(MAX_ROUNDS, Math.trunc(Number(p.correctCount) || 0))),
-            connected: p.connected !== false,
-            answered,
+            displayName: peerText(displayName, "Player", 28),
+            avatar: peerText(avatar, "STRENGTH", 20),
+            clientType: peerText(clientType, "APP", 12),
+            score, streak, bestStreak, correctCount, connected, answered, rank, prevRank,
             lastRoundIndex: (showAnswers || isMe) ? rawLastRound : (answered ? currentQuestionIndex : -1),
-            lastAnswerIndex: (showAnswers || isMe) ? rawPick : -1,
-            lastAnswerCorrect: showAnswers ? Boolean(p.lastAnswerCorrect) : false,
-            lastRoundPoints: showAnswers ? Math.max(0, Math.min(10000, Math.trunc(Number(p.lastRoundPoints) || 0))) : 0,
-            lastAnswerMs: showAnswers && Number.isFinite(Number(p.lastAnswerMs)) ? Math.max(-1, Math.min(600000, Math.trunc(Number(p.lastAnswerMs)))) : -1,
-            lastStreakBroken: showAnswers ? Boolean(p.lastStreakBroken) : false,
-            lastBasePoints: showAnswers ? Math.max(0, Math.min(2000, Math.trunc(Number(p.lastBasePoints) || 0))) : 0,
-            lastSpeedPoints: showAnswers ? Math.max(0, Math.min(2000, Math.trunc(Number(p.lastSpeedPoints) || 0))) : 0,
-            lastStreakPoints: showAnswers ? Math.max(0, Math.min(2000, Math.trunc(Number(p.lastStreakPoints) || 0))) : 0
-          });
+            lastAnswerIndex: (showAnswers || (isMe && status === "QUESTION")) ? rawPick : -1,
+            lastAnswerCorrect: false,
+            lastRoundPoints: 0,
+            lastAnswerMs: -1,
+            lastStreakBroken: false,
+            lastBasePoints: 0,
+            lastSpeedPoints: 0,
+            lastStreakPoints: 0
+          };
+          if (showAnswers) {
+            const fields = {
+              lastAnswerCorrect: boolField(p, "lastAnswerCorrect", false),
+              lastRoundPoints: intField(p, "lastRoundPoints", 0, 10000, 0),
+              lastAnswerMs: intField(p, "lastAnswerMs", -1, 600000, -1),
+              lastStreakBroken: boolField(p, "lastStreakBroken", false),
+              lastBasePoints: intField(p, "lastBasePoints", 0, 2000, 0),
+              lastSpeedPoints: intField(p, "lastSpeedPoints", 0, 2000, 0),
+              lastStreakPoints: intField(p, "lastStreakPoints", 0, 2000, 0)
+            };
+            if (Object.values(fields).includes(BAD)) return null;
+            Object.assign(player, fields);
+          }
+          players.push(player);
         }
+        // Host ranks are only trusted as a permutation of 1..n.
+        const ranks = new Set(players.map(p => p.rank));
+        const ranked = players.length > 0 && players.every(p => p.rank > 0) && ranks.size === players.length &&
+          players.every(p => p.rank <= players.length);
+        if (!ranked) players.forEach(p => { p.rank = 0; p.prevRank = 0; });
 
         let voteCounts = [0, 0, 0, 0];
-        if (raw.status === "REVEAL" && Array.isArray(raw.voteCounts) && raw.voteCounts.length === 4) {
-          voteCounts = raw.voteCounts.map(v => Math.max(0, Math.min(MAX_PLAYERS, Math.trunc(Number(v) || 0))));
+        if (status === "REVEAL" && has(raw, "voteCounts")) {
+          const v = raw.voteCounts;
+          if (!Array.isArray(v) || v.length !== 4 || !v.every(n => Number.isInteger(n) && n >= 0 && n <= MAX_PLAYERS)) return null;
+          voteCounts = v.slice();
         }
+        const answeredCount = intField(raw, "answeredCount", 0, MAX_PLAYERS, players.filter(p => p.answered).length);
+        const activeCount = intField(raw, "activeCount", 0, MAX_PLAYERS, Math.max(players.length ? 1 : 0, players.filter(p => p.connected).length));
+        if (answeredCount === BAD || activeCount === BAD) return null;
 
         let question = null;
-        if (raw.status === "QUESTION" || raw.status === "REVEAL") {
-          const q = raw.question;
-          if (!q || typeof q !== "object" || !Array.isArray(q.choices) || q.choices.length !== 4) return null;
-          const quote = peerText(q.quote, "", 400);
-          if (!quote) return null;
-          const choices = q.choices.map(c => peerText(c, "", 60));
-          if (choices.some(c => !c)) return null;
-          const choiceIconUrls = choices.map((_, i) => {
-            const explicit = Array.isArray(q.choiceIconUrls) ? safeIconUrl(q.choiceIconUrls[i]) : null;
-            if (explicit) return explicit;
-            const id = Array.isArray(q.choiceIds) ? stripUnsafe(q.choiceIds[i] || "").trim() : "";
-            return HERO_ID_RE.test(id) ? `/hero-minimap-icons/${id}.png` : null;
-          });
-          let correctIndex = null;
-          if (raw.status === "REVEAL") {
-            if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) return null;
-            correctIndex = q.correctIndex;
-          }
-          question = {
-            quote,
-            choices,
-            choiceIconUrls,
-            correctIndex,
-            correctHeroName: correctIndex != null ? peerText(q.correctHeroName, choices[correctIndex], 60) : null,
-            correctHeroTitle: correctIndex != null ? peerText(q.correctHeroTitle, "", 80) : null,
-            correctHeroAttribute: correctIndex != null ? peerText(q.correctHeroAttribute, "", 32) : null
-          };
+        if (status === "QUESTION" || status === "REVEAL") {
+          question = sanitizeQuestion(raw.question, status === "REVEAL");
+          if (!question) return null;
         }
 
         return {
           code,
-          hostName: peerText(raw.hostName, "Host", 28),
-          status: raw.status,
+          hostName: peerText(hostName, "Host", 28),
+          status,
           roundCount,
           timeLimitSec,
           currentQuestionIndex,
-          matchGeneration: Math.max(1, Math.trunc(Number(raw.matchGeneration) || 1)),
-          remainingMs: Math.max(0, Math.min(600000, Math.trunc(Number(raw.remainingMs) || 0))),
-          phaseMs: Math.max(0, Math.min(600000, Math.trunc(Number(raw.phaseMs) || 0))),
-          answeredCount: Number.isInteger(raw.answeredCount) ? Math.max(0, Math.min(MAX_PLAYERS, raw.answeredCount)) : players.filter(p => p.answered).length,
-          activeCount: Number.isInteger(raw.activeCount) ? Math.max(0, Math.min(MAX_PLAYERS, raw.activeCount)) : Math.max(1, players.filter(p => p.connected).length),
+          matchGeneration,
+          remainingMs,
+          phaseMs,
+          answeredCount,
+          activeCount,
           players,
           voteCounts,
           question
         };
       }
 
+      // Four distinct named choices; hero ids and icon paths must be well formed. correctIndex is
+      // only read during REVEAL, so a leaked answer in QUESTION is never stored.
+      function sanitizeQuestion(q, requireAnswer) {
+        if (!isObj(q) || typeof q.quote !== "string") return null;
+        const quote = peerText(q.quote, "", 400);
+        if (!quote || !Array.isArray(q.choices) || q.choices.length !== 4) return null;
+        if (!q.choices.every(c => typeof c === "string")) return null;
+        const choices = q.choices.map(c => peerText(c, "", 60));
+        if (choices.some(c => !c)) return null;
+        if (new Set(choices.map(c => c.toLowerCase())).size !== 4) return null;
+        let ids = null;
+        if (q.choiceIds != null) {
+          if (!Array.isArray(q.choiceIds) || q.choiceIds.length !== 4) return null;
+          if (!q.choiceIds.every(id => typeof id === "string" && HERO_ID_RE.test(id))) return null;
+          if (new Set(q.choiceIds).size !== 4) return null;
+          ids = q.choiceIds;
+        }
+        const iconSource = Array.isArray(q.choiceIconUrls) ? q.choiceIconUrls : (Array.isArray(q.choiceIcons) ? q.choiceIcons : null);
+        const choiceIconUrls = choices.map((_, i) => {
+          const explicit = iconSource ? safeIconUrl(iconSource[i]) : null;
+          if (explicit) return explicit;
+          if (iconSource && iconSource[i] === null) return null;
+          return ids ? `/hero-minimap-icons/${ids[i]}.png` : null;
+        });
+        let correctIndex = null;
+        if (requireAnswer) {
+          if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex > 3) return null;
+          correctIndex = q.correctIndex;
+        }
+        return {
+          quote,
+          choices,
+          choiceIconUrls,
+          correctIndex,
+          correctHeroName: correctIndex != null ? peerText(q.correctHeroName, choices[correctIndex], 60) : null,
+          correctHeroTitle: correctIndex != null ? peerText(q.correctHeroTitle, "", 80) : null,
+          correctHeroAttribute: correctIndex != null ? peerText(q.correctHeroAttribute, "", 32) : null
+        };
+      }
+
+      // A successful /api/join reply. Anything malformed fails the join immediately.
+      function parseJoinReply(data, expectedCode) {
+        if (!isObj(data) || data.ok !== true) return null;
+        if (typeof data.playerId !== "string" || !SAFE_ID_RE.test(data.playerId)) return null;
+        if (typeof data.token !== "string" || !TOKEN_RE.test(data.token)) return null;
+        if (typeof data.roomCode !== "string" || !ROOM_CODE_RE.test(data.roomCode)) return null;
+        if (expectedCode && data.roomCode !== expectedCode) return null;
+        const gen = intField(data, "matchGeneration", 1, 2147483647, 1);
+        if (gen === BAD) return null;
+        return { playerId: data.playerId, token: data.token, roomCode: data.roomCode, matchGeneration: gen };
+      }
+
+      // ---- Ranking: the host's published order; the same tie policy as PlayerRanking.kt otherwise --
+      function cmpUnits(a, b) { return a < b ? -1 : (a > b ? 1 : 0); }
       function sortPlayers(players) {
         return [...players].sort((a, b) =>
           (b.score - a.score) ||
           (b.correctCount - a.correctCount) ||
-          a.displayName.toLowerCase().localeCompare(b.displayName.toLowerCase()) ||
-          a.uid.localeCompare(b.uid)
+          cmpUnits(a.displayName.toLowerCase(), b.displayName.toLowerCase()) ||
+          cmpUnits(a.uid, b.uid)
         );
       }
-
-      function previousRanks(sorted) {
-        const order = sorted
-          .map((p, i) => ({ uid: p.uid, before: Math.max(0, p.score - (p.lastRoundPoints || 0)), i }))
-          .sort((a, b) => (b.before - a.before) || (a.i - b.i));
-        return new Map(order.map((x, idx) => [x.uid, idx + 1]));
+      function standings(players) {
+        if (players.length && players.every(p => p.rank > 0)) return [...players].sort((a, b) => a.rank - b.rank);
+        return sortPlayers(players);
+      }
+      function rankMoves(players) {
+        const ordered = standings(players);
+        const moves = new Map();
+        if (ordered.length && ordered.every(p => p.rank > 0 && p.prevRank > 0)) {
+          ordered.forEach(p => moves.set(p.uid, p.prevRank - p.rank));
+          return moves;
+        }
+        // Older hosts: approximate the pre-round order from score minus the points just earned.
+        const before = sortPlayers(ordered.map(p => Object.assign({}, p, {
+          score: Math.max(0, p.score - (p.lastRoundPoints || 0)),
+          correctCount: p.correctCount - (p.lastAnswerCorrect ? 1 : 0)
+        })));
+        const beforeRank = new Map(before.map((p, i) => [p.uid, i + 1]));
+        ordered.forEach((p, i) => moves.set(p.uid, (beforeRank.get(p.uid) || i + 1) - (i + 1)));
+        return moves;
       }
 
       function moveHtml(move) {
@@ -376,40 +492,113 @@
         return [null, null, "DOUBLE KILL!", "KILLING SPREE!", "DOMINATING!", "MEGA KILL!", "UNSTOPPABLE!", "WICKED SICK!", "MONSTER KILL!", "GODLIKE!"][streak] || null;
       }
 
+      // ---- Network: same-origin, bounded in time and size --------------------------------------
+      async function requestJson(url, opts = {}) {
+        const { method = "GET", body, token, timeoutMs = REQUEST_TIMEOUT_MS, signal } = opts;
+        const ctrl = new AbortController();
+        const onAbort = () => ctrl.abort();
+        if (signal) {
+          if (signal.aborted) ctrl.abort();
+          else signal.addEventListener("abort", onAbort, { once: true });
+        }
+        const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const headers = { "Accept": "application/json" };
+          if (body !== undefined) headers["Content-Type"] = "application/json";
+          if (token) headers["X-Aegis-Token"] = token;
+          const res = await fetch(url, {
+            method,
+            headers,
+            body: body === undefined ? undefined : JSON.stringify(body),
+            cache: "no-store",
+            credentials: "same-origin",
+            signal: ctrl.signal
+          });
+          const text = await res.text();
+          if (typeof text !== "string" || text.length > MAX_RESPONSE_CHARS) return { status: res.status, data: null };
+          let data = null;
+          try { data = JSON.parse(text); } catch (_) { data = null; }
+          return { status: res.status, data };
+        } finally {
+          clearTimeout(timer);
+          if (signal) signal.removeEventListener("abort", onAbort);
+        }
+      }
+
+      // ok | removed | wrong_room | closed | expired | busy | full | started | rejected | invalid
+      function classify(resp) {
+        const data = resp && resp.data;
+        if (isObj(data) && data.ok === true) return "ok";
+        const reason = isObj(data) && typeof data.reason === "string" ? data.reason.toLowerCase() : "";
+        const status = resp ? resp.status : 0;
+        if (reason === "removed" || (status === 403 && !reason)) return "removed";
+        if (reason === "wrong_room") return "wrong_room";
+        if (reason === "closed") return "closed";
+        if (reason === "session_expired" || reason === "unauthorized" || status === 401) return "expired";
+        if (reason === "busy" || reason === "rate_limited" || status === 503 || status === 429) return "busy";
+        if (reason === "full") return "full";
+        if (reason === "started") return "started";
+        if (status === 404) return "closed";
+        if (!isObj(data)) return "invalid";
+        return "rejected";
+      }
+
       const params = new URLSearchParams(location.search);
-      const urlCode = stripUnsafe(params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      const urlCode = normalizeCode(params.get("code"));
       const hostKey = location.host || "lan";
 
       const state = {
-        joined: false,
-        roomCode: urlCode,
+        view: "form", // form | room | fatal
+        epoch: 0,
+        joining: false,
+        draftName: store.get("aegis_lan_name", ""),
+        draftCode: urlCode,
+        draftCodeTouched: Boolean(urlCode),
+        avatarKey: CRESTS.includes(store.get("aegis_lan_crest", "")) ? store.get("aegis_lan_crest", "") : "STRENGTH",
+        roomCode: "",
         playerId: "",
         token: "",
-        displayName: store.get("aegis_lan_name", ""),
-        avatarKey: store.get("aegis_lan_crest", "STRENGTH"),
         lastMatchGen: 1,
-        localPickRound: -1,
-        localPickIndex: null,
+        localPick: null, // { gen, round, index }
         snapshot: null,
         localEndsAt: 0,
         probe: null,
+        probeSeq: 0,
         error: "",
         fatal: null, // { title, message, canRetry }
         reconnecting: 0,
         invalidCount: 0,
+        missingSelf: 0,
+        rejoinAttempts: 0,
         showBoard: false,
-        pollTimer: null
+        pollTimer: null,
+        pollCtrl: null
       };
 
       const appEl = document.getElementById("app");
 
-      function tokenKey(code) { return `aegis_lan_token_${hostKey}_${code || "ANY"}`; }
+      function tokenKey(code) { return `aegis_lan_token_${hostKey}_${code}`; }
       function joinInfoKey() { return `aegis_lan_join_${hostKey}`; }
 
-      function clearSessionCreds() {
-        store.sDel(tokenKey(state.roomCode));
+      function savedTokenFor(code) {
+        if (!ROOM_CODE_RE.test(code || "")) return "";
+        const tok = store.sGet(tokenKey(code)) || "";
+        return TOKEN_RE.test(tok) ? tok : "";
+      }
+
+      function clearSessionCreds(code) {
+        if (ROOM_CODE_RE.test(code || "")) store.sDel(tokenKey(code));
         store.sDel(joinInfoKey());
         state.token = "";
+      }
+
+      function stopPolling() {
+        clearTimeout(state.pollTimer);
+        state.pollTimer = null;
+        if (state.pollCtrl) {
+          try { state.pollCtrl.abort(); } catch (_) {}
+          state.pollCtrl = null;
+        }
       }
 
       function remainingMsNow() {
@@ -430,244 +619,387 @@
           </div>`;
       }
 
+      // ---- Probe: tied to the room code currently typed, and never redraws the form ------------
+      let probeDebounce = null;
+      function scheduleProbe(delay) {
+        clearTimeout(probeDebounce);
+        probeDebounce = setTimeout(probeHost, delay);
+      }
+
       async function probeHost() {
+        if (state.view !== "form") return;
+        const seq = ++state.probeSeq;
+        let resp = null;
         try {
-          const res = await fetch("/api/probe", { cache: "no-store" });
-          const data = await res.json();
-          if (data && data.ok && ROOM_CODE_RE.test(String(data.code || ""))) {
-            if (!state.roomCode) state.roomCode = data.code;
-            const hasToken = Boolean(store.sGet(tokenKey(data.code)));
-            state.probe = {
-              code: data.code,
-              status: data.status,
-              playerCount: Number(data.playerCount) || 0,
-              maxPlayers: Number(data.maxPlayers) || MAX_PLAYERS,
-              hostName: peerText(data.hostName, "Host", 28),
-              hasToken
-            };
-          }
+          resp = await requestJson("/api/probe", { timeoutMs: PROBE_TIMEOUT_MS });
         } catch (_) {
-          // Older host or temporary hiccup: manual join still works.
+          resp = null;
         }
+        if (seq !== state.probeSeq || state.view !== "form") return;
+        const d = resp && resp.data;
+        if (!resp) {
+          state.probe = { kind: "unavailable" };
+        } else if (resp.status === 429) {
+          state.probe = { kind: "busy" };
+        } else if (!isObj(d) || d.ok !== true || typeof d.code !== "string" || !ROOM_CODE_RE.test(d.code) ||
+          (d.status !== "LOBBY" && d.status !== "IN_PROGRESS")) {
+          state.probe = { kind: resp.status === 404 ? "closed" : "unavailable" };
+        } else {
+          const maxPlayers = intField(d, "maxPlayers", 1, MAX_PLAYERS, MAX_PLAYERS);
+          const playerCount = intField(d, "playerCount", 0, MAX_PLAYERS, 0);
+          state.probe = {
+            kind: "room",
+            code: d.code,
+            status: d.status,
+            playerCount: playerCount === BAD ? 0 : playerCount,
+            maxPlayers: maxPlayers === BAD ? MAX_PLAYERS : maxPlayers,
+            hostName: peerText(typeof d.hostName === "string" ? d.hostName : "", "Host", 28)
+          };
+          // Prefill the code only when the guest has not typed one.
+          if (!state.draftCodeTouched && !state.draftCode) {
+            state.draftCode = d.code;
+            const codeInput = document.getElementById("codeInput");
+            if (codeInput && !codeInput.value) codeInput.value = d.code;
+          }
+        }
+        updateProbeBanner();
+      }
+
+      function probeBannerHtml() {
+        const p = state.probe;
+        if (!p) return "";
+        if (p.kind === "unavailable") return `<div class="probe-line bad">Can't reach the Host right now. Check that you're on the Host's Wi-Fi.</div>`;
+        if (p.kind === "busy") return `<div class="probe-line bad">The Host is busy. Try again in a moment.</div>`;
+        if (p.kind === "closed") return `<div class="probe-line bad">This Host has no open room.</div>`;
+        const wanted = normalizeCode(state.draftCode);
+        if (wanted && wanted !== p.code) {
+          return wanted.length === 6
+            ? `<div class="probe-line bad">This Host is running room ${escapeHtml(p.code)}, not ${escapeHtml(wanted)}.</div>`
+            : "";
+        }
+        if (p.status !== "LOBBY") {
+          return savedTokenFor(p.code)
+            ? `<div class="probe-line ok">Room ${escapeHtml(p.code)} · Match in progress (you can rejoin)</div>`
+            : `<div class="probe-line bad">Room ${escapeHtml(p.code)} · Match already in progress</div>`;
+        }
+        if (p.playerCount >= p.maxPlayers) {
+          return `<div class="probe-line bad">Room ${escapeHtml(p.code)} is full (${p.playerCount}/${p.maxPlayers})</div>`;
+        }
+        return `<div class="probe-line ok">Room ${escapeHtml(p.code)} open · ${p.playerCount}/${p.maxPlayers} players · Host: ${escapeHtml(p.hostName)}</div>`;
+      }
+
+      function updateProbeBanner() {
+        const el = document.getElementById("probeBanner");
+        if (el) el.innerHTML = probeBannerHtml();
+      }
+
+      // ---- Join / rejoin --------------------------------------------------------------------------
+      function adoptJoin(joined, name) {
+        state.playerId = joined.playerId;
+        state.token = joined.token;
+        state.roomCode = joined.roomCode;
+        state.lastMatchGen = joined.matchGeneration;
+        store.sSet(tokenKey(joined.roomCode), joined.token);
+        store.sSet(joinInfoKey(), JSON.stringify({ code: joined.roomCode, name, avatar: state.avatarKey }));
+      }
+
+      function showFatal(title, message, canRetry) {
+        stopPolling();
+        state.view = "fatal";
+        state.fatal = { title, message, canRetry };
         render();
       }
 
-      async function joinRoom(resumeTokenOverride) {
-        const nameInput = document.getElementById("nameInput");
-        const codeInput = document.getElementById("codeInput");
-        if (nameInput) state.displayName = peerText(nameInput.value, "Arena Guest", 24);
-        if (codeInput) state.roomCode = stripUnsafe(codeInput.value).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-        const cleanName = peerText(state.displayName, "Arena Guest", 24);
-        store.set("aegis_lan_name", cleanName);
-        store.set("aegis_lan_crest", state.avatarKey);
+      function showFormError(message) {
+        stopPolling();
+        state.view = "form";
+        state.error = message;
+        render();
+        scheduleProbe(0);
+      }
+
+      // Joins (or rejoins with the room's saved token). Only one admission request runs at a time.
+      async function joinRoom(opts = {}) {
+        if (state.joining) return;
+        const code = normalizeCode(opts.code != null ? opts.code : state.draftCode);
+        const name = peerText(opts.name != null ? opts.name : state.draftName, "Arena Guest", 24);
+        if (code && !ROOM_CODE_RE.test(code)) {
+          state.error = "Enter the 6-character room code.";
+          render();
+          return;
+        }
+        stopPolling();
+        const epoch = ++state.epoch;
+        state.joining = true;
         state.error = "";
         state.fatal = null;
-        state.invalidCount = 0;
-        state.reconnecting = 0;
+        state.roomCode = code;
+        store.set("aegis_lan_name", name);
+        store.set("aegis_lan_crest", state.avatarKey);
+        const resumeToken = opts.resumeToken || savedTokenFor(code);
+        render();
 
-        const savedToken = resumeTokenOverride || store.sGet(tokenKey(state.roomCode)) || state.token || "";
+        let resp = null;
         try {
-          const headers = { "Content-Type": "application/json" };
-          if (savedToken) headers["X-Aegis-Token"] = savedToken;
-          const res = await fetch("/api/join", {
+          resp = await requestJson("/api/join", {
             method: "POST",
-            headers,
-            body: JSON.stringify({
-              code: state.roomCode,
-              displayName: cleanName,
-              avatarKey: state.avatarKey,
-              clientType: "WEB",
-              token: savedToken || undefined
-            })
+            token: resumeToken || undefined,
+            body: { protocol: PROTOCOL, code, displayName: name, avatarKey: state.avatarKey, clientType: "WEB" }
           });
-          const data = await res.json();
-          if (!data || !data.ok) {
-            if (data && (data.reason === "removed" || res.status === 403)) {
-              clearSessionCreds();
-              state.fatal = { title: "Removed from room", message: peerText(data.error, "The host removed you from the room."), canRetry: false };
-              render();
-              return;
-            }
-            state.error = peerText(data && data.error, "Could not join room.");
-            render();
-            return;
-          }
-          state.joined = true;
-          state.playerId = stripUnsafe(data.playerId || "").trim();
-          state.token = stripUnsafe(data.token || data.playerId || "").trim();
-          state.roomCode = stripUnsafe(data.roomCode || state.roomCode).toUpperCase();
-          state.lastMatchGen = Math.max(1, Math.trunc(Number(data.matchGeneration) || 1));
-          store.sSet(tokenKey(state.roomCode), state.token);
-          store.sSet(joinInfoKey(), JSON.stringify({ code: state.roomCode, name: cleanName, avatar: state.avatarKey }));
-          startPolling();
-          render();
         } catch (_) {
-          state.error = "Unable to reach the Host phone on local Wi-Fi.";
-          render();
+          resp = null;
+        }
+        if (epoch !== state.epoch) return;
+        state.joining = false;
+        if (!resp) {
+          if (resumeToken || opts.fromBoot) {
+            // Keep the room's token so Retry can resume the same seat.
+            showFatal("Can't reach the Host", "This page couldn't reach the Host phone. Check that you're on its Wi-Fi, then tap Retry.", true);
+          } else {
+            showFormError("Can't reach the Host phone on local Wi-Fi.");
+          }
+          return;
+        }
+        const kind = classify(resp);
+        if (kind !== "ok") {
+          handleJoinFailure(kind, resp, code, Boolean(resumeToken));
+          return;
+        }
+        const joined = parseJoinReply(resp.data, code || null);
+        if (!joined) {
+          showFormError("The Host sent a join reply this page couldn't read.");
+          return;
+        }
+        adoptJoin(joined, name);
+        state.view = "room";
+        state.snapshot = null;
+        state.localPick = null;
+        state.reconnecting = 0;
+        state.invalidCount = 0;
+        state.missingSelf = 0;
+        state.rejoinAttempts = 0;
+        state.showBoard = false;
+        render();
+        pollOnce(epoch);
+      }
+
+      function handleJoinFailure(kind, resp, code, hadToken) {
+        const msg = peerText(isObj(resp.data) ? resp.data.error : "", "");
+        if (kind === "removed") {
+          clearSessionCreds(code);
+          showFatal("Removed from room", msg || "The host removed you from the room.", false);
+        } else if (kind === "closed") {
+          clearSessionCreds(code);
+          showFatal("Room closed", msg || "The host closed this room.", false);
+        } else if (kind === "wrong_room") {
+          clearSessionCreds(code);
+          showFormError(msg || "That room isn't running on this Host.");
+        } else if (kind === "expired" || (kind === "started" && hadToken)) {
+          clearSessionCreds(code);
+          showFormError("Your seat in that room has expired and the match already started.");
+        } else if (kind === "started") {
+          showFormError(msg || "That match has already started.");
+        } else if (kind === "full") {
+          showFormError(msg || "This room is full.");
+        } else if (kind === "busy") {
+          showFormError("The Host is busy. Try again in a moment.");
+        } else if (kind === "invalid") {
+          showFormError("The Host sent a reply this page couldn't read.");
+        } else {
+          showFormError(msg || "Could not join room.");
         }
       }
 
-      async function leaveRoom(notifyHost = true) {
-        clearTimeout(state.pollTimer);
-        state.pollTimer = null;
+      // The host no longer knows our token, or dropped our seat: bounded rejoin with the token.
+      async function tokenRejoin(epoch) {
+        state.rejoinAttempts++;
+        if (state.rejoinAttempts > MAX_REJOIN || !state.token) {
+          clearSessionCreds(state.roomCode);
+          showFatal("Session expired", "The Host no longer recognizes this page's seat. Tap Retry to join again as a new player.", true);
+          return;
+        }
+        let resp = null;
+        try {
+          resp = await requestJson("/api/join", {
+            method: "POST",
+            token: state.token,
+            body: { protocol: PROTOCOL, code: state.roomCode, displayName: peerText(state.draftName, "Arena Guest", 24), avatarKey: state.avatarKey, clientType: "WEB" }
+          });
+        } catch (_) {
+          resp = null;
+        }
+        if (epoch !== state.epoch) return;
+        if (!resp || classify(resp) === "busy") {
+          schedulePoll(epoch, 1500);
+          return;
+        }
+        const kind = classify(resp);
+        const joined = kind === "ok" ? parseJoinReply(resp.data, state.roomCode) : null;
+        if (!joined) {
+          handleJoinFailure(kind === "ok" ? "invalid" : kind, resp, state.roomCode, true);
+          return;
+        }
+        adoptJoin(joined, peerText(state.draftName, "Arena Guest", 24));
+        state.missingSelf = 0;
+        schedulePoll(epoch, 0);
+      }
+
+      async function leaveRoom() {
         const prevCode = state.roomCode;
         const prevToken = state.token;
-        clearSessionCreds();
-        if (notifyHost && prevToken) {
-          try {
-            await fetch("/api/leave", {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "X-Aegis-Token": prevToken },
-              body: JSON.stringify({ code: prevCode, token: prevToken })
-            });
-          } catch (_) {}
+        state.epoch++;
+        stopPolling();
+        clearSessionCreds(prevCode);
+        if (prevToken) {
+          requestJson("/api/leave", {
+            method: "POST",
+            token: prevToken,
+            body: { protocol: PROTOCOL, code: prevCode },
+            timeoutMs: 3000
+          }).catch(() => {});
         }
-        state.joined = false;
+        backToForm();
+      }
+
+      // Leaves the fatal screen without discarding a token that may still resume the seat.
+      function backToForm() {
+        state.epoch++;
+        stopPolling();
+        state.view = "form";
+        state.joining = false;
         state.snapshot = null;
         state.fatal = null;
         state.reconnecting = 0;
-        state.localPickRound = -1;
-        state.localPickIndex = null;
+        state.localPick = null;
         state.showBoard = false;
-        probeHost();
+        if (state.roomCode) state.draftCode = state.roomCode;
         render();
+        scheduleProbe(0);
       }
 
-      async function pollOnce() {
-        if (!state.joined || state.fatal) return;
+      // ---- Polling --------------------------------------------------------------------------------
+      function schedulePoll(epoch, ms) {
+        clearTimeout(state.pollTimer);
+        state.pollTimer = setTimeout(() => pollOnce(epoch), ms);
+      }
+
+      async function pollOnce(epoch) {
+        if (epoch !== state.epoch || state.view !== "room") return;
+        const ctrl = new AbortController();
+        state.pollCtrl = ctrl;
+        let resp = null;
         try {
-          const url = `/api/state?code=${encodeURIComponent(state.roomCode)}&token=${encodeURIComponent(state.token)}`;
-          const res = await fetch(url, {
-            cache: "no-store",
-            headers: state.token ? { "X-Aegis-Token": state.token } : {}
+          resp = await requestJson(`/api/state?code=${encodeURIComponent(state.roomCode)}`, {
+            token: state.token,
+            signal: ctrl.signal
           });
-          const raw = await res.json();
-          if (!raw || raw.ok !== true) {
-            const reason = String((raw && raw.reason) || "").toLowerCase();
-            if (reason === "removed" || res.status === 403) {
-              clearSessionCreds();
-              state.fatal = { title: "Removed from room", message: peerText(raw && raw.error, "The host removed you from the room."), canRetry: false };
-              render();
-              return;
-            }
-            if (reason === "closed" || reason === "wrong_room" || res.status === 404) {
-              clearSessionCreds();
-              state.fatal = { title: "Room closed", message: peerText(raw && raw.error, "The host closed this room."), canRetry: false };
-              render();
-              return;
-            }
-            handleInvalidSnapshot();
-            return;
-          }
-          const snap = sanitizeSnapshot(raw, state.playerId);
-          if (!snap) {
-            handleInvalidSnapshot();
-            return;
-          }
-          state.invalidCount = 0;
-          state.reconnecting = 0;
-          if (snap.matchGeneration !== state.lastMatchGen || snap.status === "LOBBY") {
-            state.lastMatchGen = snap.matchGeneration;
-            state.localPickRound = -1;
-            state.localPickIndex = null;
-            state.showBoard = false;
-          } else if (snap.status !== "QUESTION" || snap.currentQuestionIndex !== state.localPickRound) {
-            state.localPickRound = -1;
-            state.localPickIndex = null;
-          }
-          state.snapshot = snap;
-          state.localEndsAt = performance.now() + snap.remainingMs;
-          render();
-          state.pollTimer = setTimeout(pollOnce, 450);
         } catch (_) {
-          state.reconnecting++;
-          if (state.reconnecting <= MAX_RETRIES) {
-            render();
-            state.pollTimer = setTimeout(pollOnce, 1500);
-          } else {
-            state.fatal = {
-              title: "Connection lost",
-              message: "Lost connection to the Host on local Wi-Fi. Tap Retry to rejoin with your score intact.",
-              canRetry: true
-            };
-            render();
-          }
+          resp = null;
+        } finally {
+          if (state.pollCtrl === ctrl) state.pollCtrl = null;
+        }
+        if (epoch !== state.epoch || state.view !== "room") return;
+        if (!resp) { transientFailure(epoch); return; }
+        const kind = classify(resp);
+        if (kind === "removed") {
+          clearSessionCreds(state.roomCode);
+          showFatal("Removed from room", peerText(resp.data && resp.data.error, "The host removed you from the room."), false);
+          return;
+        }
+        if (kind === "closed" || kind === "wrong_room") {
+          clearSessionCreds(state.roomCode);
+          showFatal("Room closed", peerText(resp.data && resp.data.error, "The host closed this room."), false);
+          return;
+        }
+        if (kind === "expired") { tokenRejoin(epoch); return; }
+        if (kind === "busy") { transientFailure(epoch); return; }
+        const snap = kind === "ok" ? sanitizeSnapshot(resp.data, state.playerId, state.roomCode) : null;
+        if (!snap) { handleInvalidSnapshot(epoch); return; }
+        const me = snap.players.find(p => p.uid === state.playerId);
+        if (!me) {
+          state.missingSelf++;
+          if (state.missingSelf >= MAX_MISSING_SELF) { tokenRejoin(epoch); return; }
+          schedulePoll(epoch, POLL_MS);
+          return;
+        }
+        state.missingSelf = 0;
+        state.rejoinAttempts = 0;
+        state.invalidCount = 0;
+        state.reconnecting = 0;
+        if (snap.matchGeneration !== state.lastMatchGen) {
+          state.lastMatchGen = snap.matchGeneration;
+          state.showBoard = false;
+        }
+        const lp = state.localPick;
+        if (lp && (snap.status !== "QUESTION" || lp.round !== snap.currentQuestionIndex || lp.gen !== snap.matchGeneration)) {
+          state.localPick = null;
+        }
+        state.snapshot = snap;
+        state.localEndsAt = performance.now() + snap.remainingMs;
+        render();
+        schedulePoll(epoch, POLL_MS);
+      }
+
+      function transientFailure(epoch) {
+        state.reconnecting++;
+        if (state.reconnecting <= MAX_RETRIES) {
+          render();
+          schedulePoll(epoch, 1500);
+        } else {
+          showFatal("Connection lost", "Lost connection to the Host on local Wi-Fi. Tap Retry to rejoin with your score intact.", true);
         }
       }
 
-      function handleInvalidSnapshot() {
+      // Keeps the last valid snapshot on screen until the threshold.
+      function handleInvalidSnapshot(epoch) {
         state.invalidCount++;
         if (state.invalidCount >= MAX_INVALID) {
-          state.fatal = {
-            title: "Incompatible host",
-            message: "The host sent room data this page couldn't read. Ask the host to restart the room.",
-            canRetry: false
-          };
-          render();
+          showFatal("Incompatible host", "The host sent room data this page couldn't read. Ask the host to restart the room.", false);
         } else {
-          state.pollTimer = setTimeout(pollOnce, 600);
+          schedulePoll(epoch, 600);
         }
-      }
-
-      function startPolling() {
-        clearTimeout(state.pollTimer);
-        pollOnce();
       }
 
       async function submitAnswer(idx) {
         const snap = state.snapshot;
-        if (!snap || snap.status !== "QUESTION") return;
-        const roundIdx = snap.currentQuestionIndex;
-        if (state.localPickRound === roundIdx && state.localPickIndex != null) return;
-        state.localPickRound = roundIdx;
-        state.localPickIndex = idx;
+        if (!snap || snap.status !== "QUESTION" || state.view !== "room") return;
+        const round = snap.currentQuestionIndex;
+        const gen = snap.matchGeneration;
+        const lp = state.localPick;
+        if (lp && lp.round === round && lp.gen === gen) return;
+        const epoch = state.epoch;
+        state.localPick = { gen, round, index: idx };
+        state.error = "";
         render();
+        let resp = null;
         try {
-          const res = await fetch("/api/answer", {
+          resp = await requestJson("/api/answer", {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-Aegis-Token": state.token },
-            body: JSON.stringify({
-              code: snap.code,
-              token: state.token,
-              roundIndex: roundIdx,
-              answerIndex: idx,
-              matchGeneration: snap.matchGeneration
-            })
+            token: state.token,
+            body: { protocol: PROTOCOL, code: snap.code, roundIndex: round, answerIndex: idx, matchGeneration: gen }
           });
-          const data = await res.json();
-          if (!data || !data.ok) {
-            state.localPickRound = -1;
-            state.localPickIndex = null;
-            if (data && (data.reason === "removed" || res.status === 403)) {
-              clearSessionCreds();
-              state.fatal = { title: "Removed from room", message: peerText(data.error, "The host removed you from the room."), canRetry: false };
-            } else {
-              state.error = peerText(data && data.error, "Could not lock in answer.");
-            }
-            render();
-          }
         } catch (_) {
-          state.localPickRound = -1;
-          state.localPickIndex = null;
-          render();
+          resp = null;
         }
+        // A completion from an earlier session, match or round must not touch the current one.
+        const cur = state.snapshot;
+        if (epoch !== state.epoch || !cur || cur.matchGeneration !== gen || cur.currentQuestionIndex !== round || cur.status !== "QUESTION") return;
+        const kind = resp ? classify(resp) : "unavailable";
+        if (kind === "ok") return;
+        if (kind === "removed") {
+          clearSessionCreds(state.roomCode);
+          showFatal("Removed from room", peerText(resp.data && resp.data.error, "The host removed you from the room."), false);
+          return;
+        }
+        if (state.localPick && state.localPick.round === round && state.localPick.gen === gen) state.localPick = null;
+        state.error = kind === "unavailable"
+          ? "Couldn't reach the Host. Tap again."
+          : peerText(resp.data && resp.data.error, "Could not lock in answer.");
+        render();
       }
 
+      // ---- Rendering ------------------------------------------------------------------------------
       function renderJoinForm() {
-        const p = state.probe;
-        let probeBanner = "";
-        if (p) {
-          if (p.status !== "LOBBY") {
-            probeBanner = p.hasToken
-              ? `<div class="probe-line ok">Room ${escapeHtml(p.code)} · Match in progress (you can rejoin)</div>`
-              : `<div class="probe-line bad">Room ${escapeHtml(p.code)} · Match already in progress</div>`;
-          } else if (p.playerCount >= p.maxPlayers) {
-            probeBanner = `<div class="probe-line bad">Room ${escapeHtml(p.code)} is full (${p.playerCount}/${p.maxPlayers})</div>`;
-          } else {
-            probeBanner = `<div class="probe-line ok">Room ${escapeHtml(p.code)} open · ${p.playerCount}/${p.maxPlayers} players · Host: ${escapeHtml(p.hostName)}</div>`;
-          }
-        }
-        const crests = ["STRENGTH", "AGILITY", "INTELLIGENCE", "UNIVERSAL"];
         const short = { STRENGTH: "STR", AGILITY: "AGI", INTELLIGENCE: "INT", UNIVERSAL: "UNI" };
         return `
           <div class="topbar">
@@ -677,24 +1009,24 @@
           <div class="card gold">
             <h1 class="title">Join the Arena</h1>
             <p class="subtitle">Listen to the hero voice lines on the Host phone and tap the matching hero.</p>
-            ${probeBanner}
+            <div id="probeBanner">${probeBannerHtml()}</div>
             <div class="field">
               <label for="codeInput">Room Code</label>
-              <input id="codeInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" value="${escapeHtml(state.roomCode)}" placeholder="6-character code" />
+              <input id="codeInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" value="${escapeHtml(state.draftCode)}" placeholder="6-character code" />
             </div>
             <div class="field">
               <label for="nameInput">Arena Nickname</label>
-              <input id="nameInput" type="text" maxlength="24" autocomplete="nickname" value="${escapeHtml(state.displayName)}" placeholder="e.g. InvokerMain" />
+              <input id="nameInput" type="text" maxlength="24" autocomplete="nickname" value="${escapeHtml(state.draftName)}" placeholder="e.g. InvokerMain" />
             </div>
             <div class="field">
               <label>Hero Crest</label>
               <div class="crest-row">
-                ${crests.map(c => `<button type="button" class="crest-btn ${state.avatarKey === c ? "active" : ""}" data-crest="${c}">${short[c]}</button>`).join("")}
+                ${CRESTS.map(c => `<button type="button" class="crest-btn ${state.avatarKey === c ? "active" : ""}" data-crest="${c}">${short[c]}</button>`).join("")}
               </div>
             </div>
-            ${state.error ? `<div class="error">${escapeHtml(state.error)}</div>` : ""}
+            ${state.error ? `<div class="error" role="alert">${escapeHtml(state.error)}</div>` : ""}
             <div class="field">
-              <button type="button" class="btn" id="joinBtn">Enter Arena</button>
+              <button type="button" class="btn" id="joinBtn" ${state.joining ? "disabled" : ""}>${state.joining ? "Joining…" : "Enter Arena"}</button>
             </div>
           </div>`;
       }
@@ -711,7 +1043,7 @@
             <p class="subtitle" style="margin:10px 0 18px;">${escapeHtml(f.message)}</p>
             <div class="btn-row">
               <button type="button" class="btn secondary sm" id="backJoinBtn">Back</button>
-              ${f.canRetry ? `<button type="button" class="btn sm" id="retryBtn">Retry</button>` : ""}
+              ${f.canRetry ? `<button type="button" class="btn sm" id="retryBtn" ${state.joining ? "disabled" : ""}>Retry</button>` : ""}
             </div>
           </div>`;
       }
@@ -730,10 +1062,11 @@
             </div>`;
         }
         const me = snap.players.find(p => p.uid === state.playerId) || null;
-        const sorted = sortPlayers(snap.players);
-        const prev = previousRanks(sorted);
+        const sorted = standings(snap.players);
+        const moves = rankMoves(snap.players);
         const reconnectBanner = state.reconnecting > 0
           ? `<div class="banner" role="status">Connection hiccup. Reconnecting (${state.reconnecting}/${MAX_RETRIES})…</div>` : "";
+        const errorBanner = state.error ? `<div class="error" role="alert">${escapeHtml(state.error)}</div>` : "";
         const roundPill = snap.status === "LOBBY" || snap.status === "FINISHED"
           ? `${snap.players.length} Heroes`
           : `Round ${snap.currentQuestionIndex + 1}/${snap.roundCount}`;
@@ -771,10 +1104,11 @@
           const rem = remainingMsNow();
           const sec = Math.max(0, Math.ceil(rem / 1000));
           const pct = Math.max(0, Math.min(100, Math.round((rem / totalMs) * 100)));
-          const picked = state.localPickRound === snap.currentQuestionIndex && state.localPickIndex != null
-            ? state.localPickIndex
+          const lp = state.localPick;
+          const picked = lp && lp.round === snap.currentQuestionIndex && lp.gen === snap.matchGeneration
+            ? lp.index
             : (me && me.answered && me.lastAnswerIndex >= 0 ? me.lastAnswerIndex : null);
-          const locked = picked != null || (me && me.answered);
+          const locked = picked != null || Boolean(me && me.answered);
           body = `
             <div class="quote-stage">
               <div class="timer-row">
@@ -802,10 +1136,10 @@
         } else if (snap.status === "REVEAL") {
           const q = snap.question;
           const isLast = snap.currentQuestionIndex + 1 >= snap.roundCount;
-          const answered = me && me.lastRoundIndex === snap.currentQuestionIndex && me.lastAnswerIndex >= 0;
-          const correct = Boolean(answered && me.lastAnswerCorrect);
+          const answered = Boolean(me && me.lastRoundIndex === snap.currentQuestionIndex && me.lastAnswerIndex >= 0);
+          const correct = answered && me.lastAnswerCorrect === true;
           const myRank = me ? sorted.findIndex(p => p.uid === me.uid) + 1 : 0;
-          const myMove = me && myRank > 0 ? ((prev.get(me.uid) || myRank) - myRank) : 0;
+          const myMove = me ? (moves.get(me.uid) || 0) : 0;
           const totalVotes = snap.voteCounts.reduce((a, b) => a + b, 0);
           const voteDenom = Math.max(1, totalVotes);
 
@@ -855,7 +1189,7 @@
                   <div class="voice-of-name">${escapeHtml(q.correctHeroName)}</div>
                   <div class="voice-of-sub">${escapeHtml(q.correctHeroTitle)}${q.correctHeroAttribute ? ` · ${escapeHtml(q.correctHeroAttribute)}` : ""}</div>
                 </div>
-                <span class="pill teal">${snap.voteCounts[q.correctIndex] || 0}/${snap.players.length}</span>
+                <span class="pill teal">${snap.voteCounts[q.correctIndex] || 0}/${snap.activeCount || snap.players.length}</span>
               </div>
               <p class="subtitle" style="margin-top:10px;color:var(--text);">“${escapeHtml(q.quote)}”</p>
             </div>
@@ -887,7 +1221,7 @@
               <div class="list">
                 ${sorted.map((p, idx) => {
                   const rank = idx + 1;
-                  const move = (prev.get(p.uid) || rank) - rank;
+                  const move = moves.get(p.uid) || 0;
                   return `
                     <div class="row ${p.uid === state.playerId ? "me" : ""} ${p.connected ? "" : "off"}">
                       <div>
@@ -908,7 +1242,7 @@
           body = `
             <div class="card gold" style="text-align:center;">
               <span class="pill">MATCH OVER</span>
-              <h2 class="title" style="margin-top:8px;">${p1 ? escapeHtml(p1.displayName) : "Aegis Champions"}</h2>
+              <h2 class="title" style="margin-top:8px;" id="podiumWinner">${p1 ? escapeHtml(p1.displayName) : "Aegis Champions"}</h2>
               ${p1 ? `<p class="subtitle">${p1.score.toLocaleString()} pts · ${p1.correctCount}/${snap.roundCount} correct</p>` : ""}
               ${!state.showBoard ? `
                 <div class="podium">
@@ -942,23 +1276,24 @@
             </div>
           </div>
           ${reconnectBanner}
+          ${errorBanner}
           ${body}`;
       }
 
       function render() {
-        if (state.fatal) {
+        if (state.view === "fatal" && state.fatal) {
           appEl.innerHTML = renderFatal();
-        } else if (!state.joined) {
-          appEl.innerHTML = renderJoinForm();
-        } else {
+        } else if (state.view === "room") {
           appEl.innerHTML = renderRoom();
+        } else {
+          appEl.innerHTML = renderJoinForm();
         }
       }
 
       // Smooth 100ms timer ticks without full DOM re-render
       setInterval(() => {
         const snap = state.snapshot;
-        if (!state.joined || !snap || state.fatal) return;
+        if (state.view !== "room" || !snap) return;
         const rem = remainingMsNow();
         if (snap.status === "QUESTION") {
           const secs = Math.max(0, Math.ceil(rem / 1000));
@@ -983,28 +1318,49 @@
         }
       }, 100);
 
+      // Draft input is kept in state on every keystroke, so no redraw can drop it.
+      appEl.addEventListener("input", (e) => {
+        const t = e.target;
+        if (!t) return;
+        if (t.id === "nameInput") state.draftName = t.value;
+        if (t.id === "codeInput") {
+          state.draftCode = t.value;
+          state.draftCodeTouched = true;
+          updateProbeBanner();
+        }
+      });
+
+      appEl.addEventListener("keydown", (e) => {
+        const t = e.target;
+        if (e.key === "Enter" && t && (t.id === "nameInput" || t.id === "codeInput")) {
+          e.preventDefault();
+          joinRoom();
+        }
+      });
+
       // Click delegation
       appEl.addEventListener("click", (e) => {
-        const crest = e.target.closest("[data-crest]");
+        const target = e.target;
+        if (!target || typeof target.closest !== "function") return;
+        const crest = target.closest("[data-crest]");
         if (crest) {
-          state.avatarKey = crest.dataset.crest;
-          const nameInput = document.getElementById("nameInput");
-          const codeInput = document.getElementById("codeInput");
-          if (nameInput) state.displayName = nameInput.value;
-          if (codeInput) state.roomCode = codeInput.value;
+          if (CRESTS.includes(crest.dataset.crest)) state.avatarKey = crest.dataset.crest;
           render();
           return;
         }
-        const ans = e.target.closest("[data-answer]");
+        const ans = target.closest("[data-answer]");
         if (ans && !ans.disabled) {
           submitAnswer(Number(ans.dataset.answer));
           return;
         }
-        if (e.target.closest("#joinBtn")) { joinRoom(); return; }
-        if (e.target.closest("#leaveBtn")) { leaveRoom(true); return; }
-        if (e.target.closest("#backJoinBtn")) { leaveRoom(false); return; }
-        if (e.target.closest("#retryBtn")) { joinRoom(state.token); return; }
-        if (e.target.closest("#toggleBoardBtn")) { state.showBoard = !state.showBoard; render(); return; }
+        if (target.closest("#joinBtn")) { joinRoom(); return; }
+        if (target.closest("#leaveBtn")) { leaveRoom(); return; }
+        if (target.closest("#backJoinBtn")) { backToForm(); return; }
+        if (target.closest("#retryBtn")) {
+          joinRoom({ code: state.roomCode || state.draftCode, resumeToken: savedTokenFor(state.roomCode) });
+          return;
+        }
+        if (target.closest("#toggleBoardBtn")) { state.showBoard = !state.showBoard; render(); return; }
       });
 
       // Fallback broken hero icon images to initials safely
@@ -1028,17 +1384,21 @@
         }
       });
 
-      // Boot: auto-rejoin on refresh if sessionStorage holds an active join + token
+      if (window.__AEGIS_LAN_TEST__) {
+        window.__aegisLan = { state, sanitizeSnapshot, parseJoinReply, standings, rankMoves, classify, joinRoom, leaveRoom, submitAnswer, probeHost, pollOnce, render };
+      }
+
+      // Boot: resume this room's seat after a refresh when the tab still holds its token.
       (function boot() {
         let saved = null;
         try { saved = JSON.parse(store.sGet(joinInfoKey()) || "null"); } catch (_) { saved = null; }
-        if (saved && saved.code && (!urlCode || urlCode === saved.code)) {
-          const tok = store.sGet(tokenKey(saved.code));
+        if (isObj(saved) && typeof saved.code === "string" && ROOM_CODE_RE.test(saved.code) && (!urlCode || urlCode === saved.code)) {
+          const tok = savedTokenFor(saved.code);
           if (tok) {
-            state.roomCode = saved.code;
-            state.displayName = peerText(saved.name, state.displayName || "Arena Guest", 24);
-            state.avatarKey = saved.avatar || state.avatarKey;
-            joinRoom(tok);
+            state.draftCode = saved.code;
+            state.draftName = peerText(saved.name, state.draftName || "Arena Guest", 24);
+            if (CRESTS.includes(saved.avatar)) state.avatarKey = saved.avatar;
+            joinRoom({ code: saved.code, resumeToken: tok, fromBoot: true });
             return;
           }
         }

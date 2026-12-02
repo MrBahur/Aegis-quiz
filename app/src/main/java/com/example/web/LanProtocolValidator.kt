@@ -111,16 +111,14 @@ object LanProtocolValidator {
     }
 
     fun sanitizeProbeInfo(json: JSONObject): RoomProbeInfo? {
-        if (!json.optBoolean("ok", false)) return null
-        val code = stripUnsafeChars(json.optString("code", "")).trim().uppercase()
+        if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) return null
+        val code = (json.opt("code") as? String)?.trim()?.uppercase() ?: return null
         if (!ROOM_CODE_REGEX.matches(code)) return null
-        val status = stripUnsafeChars(json.optString("status", "")).trim().uppercase()
+        val status = (json.opt("status") as? String)?.trim()?.uppercase() ?: return null
         if (status != "LOBBY" && status != "IN_PROGRESS") return null
-        val maxPlayers = json.optInt("maxPlayers", MAX_ROOM_PLAYERS)
-        if (maxPlayers !in 1..MAX_ROOM_PLAYERS) return null
-        val playerCount = json.optInt("playerCount", -1)
-        if (playerCount !in 0..maxPlayers) return null
-        val hostName = peerText(json.optString("hostName", ""), fallback = "Host", maxLen = 28)
+        val maxPlayers = boundedInt(json, "maxPlayers", 1..MAX_ROOM_PLAYERS, default = MAX_ROOM_PLAYERS) ?: return null
+        val playerCount = boundedInt(json, "playerCount", 0..maxPlayers, default = null) ?: return null
+        val hostName = peerText(json.opt("hostName") as? String, fallback = "Host", maxLen = 28)
         return RoomProbeInfo(
             code = code,
             status = status,
@@ -130,37 +128,68 @@ object LanProtocolValidator {
         )
     }
 
+    /** A strict integer in [range]; [default] when absent. Wrong type or out of range is null. */
+    private fun boundedInt(json: JSONObject, key: String, range: IntRange, default: Int?): Int? =
+        when (val f = LanJson.optStrictInt(json, key)) {
+            is LanJson.Field.Missing -> default
+            is LanJson.Field.Value -> f.value.takeIf { it in range }
+            is LanJson.Field.Invalid -> null
+        }
+
+    private fun boundedLong(json: JSONObject, key: String, range: LongRange, default: Long?): Long? =
+        when (val f = LanJson.optStrictLong(json, key)) {
+            is LanJson.Field.Missing -> default
+            is LanJson.Field.Value -> f.value.takeIf { it in range }
+            is LanJson.Field.Invalid -> null
+        }
+
+    /** A real JSON boolean; [default] when absent. `"false"` or `0` are rejected (null). */
+    private fun strictBoolean(json: JSONObject, key: String, default: Boolean): Boolean? =
+        when (val f = LanJson.optStrictBoolean(json, key)) {
+            is LanJson.Field.Missing -> default
+            is LanJson.Field.Value -> f.value
+            is LanJson.Field.Invalid -> null
+        }
+
+    /** Optional string field: absent is [default], a non-string is rejected (null). */
+    private fun optionalString(json: JSONObject, key: String, default: String): String? =
+        if (!json.has(key)) default else json.opt(key) as? String
+
+    /**
+     * Validates one `/api/state` reply before any of it is committed. Returns null for anything
+     * malformed: wrong types (no string/number/boolean coercion), out-of-range integers, a round index
+     * outside `0 until roundCount`, a different room than [expectedCode], duplicate players, or a
+     * question without four distinct legitimate heroes. Answer-derived fields are only read in the
+     * phases that may carry them; documented optional fields fall back to safe defaults.
+     */
     fun sanitizeSnapshot(
         json: JSONObject,
-        requesterUid: String?
+        requesterUid: String?,
+        expectedCode: String? = null
     ): ValidatedLanSnapshot? {
-        if (!json.optBoolean("ok", false)) return null
-        val status = RoomStatus.fromWireStrict(json.optString("status", "")) ?: return null
-        val code = stripUnsafeChars(json.optString("code", "")).trim().uppercase()
+        if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) return null
+        val status = RoomStatus.fromWireStrict(json.opt("status") as? String) ?: return null
+        val code = (json.opt("code") as? String)?.trim()?.uppercase() ?: return null
         if (!ROOM_CODE_REGEX.matches(code)) return null
+        if (expectedCode != null && code != expectedCode.trim().uppercase()) return null
 
-        val roundCount = json.optInt("roundCount", -1)
-        if (roundCount !in 1..MAX_ROOM_ROUNDS) return null
-
-        val timeLimitSec = json.optInt("timeLimitSec", -1)
-        if (timeLimitSec !in 1..120) return null
-
-        val currentQuestionIndex = json.optInt("currentQuestionIndex", -1)
-        if (currentQuestionIndex !in 0..roundCount) return null
-
-        val remainingMs = json.optLong("remainingMs", 0L).coerceIn(0L, 600_000L)
-        val phaseMs = if (json.has("phaseMs") && !json.isNull("phaseMs")) {
-            json.optLong("phaseMs", 0L).coerceIn(0L, 600_000L)
-        } else {
+        val roundCount = boundedInt(json, "roundCount", 1..MAX_ROOM_ROUNDS, default = null) ?: return null
+        val timeLimitSec = boundedInt(json, "timeLimitSec", 1..120, default = null) ?: return null
+        val currentQuestionIndex = boundedInt(json, "currentQuestionIndex", 0 until roundCount, default = null) ?: return null
+        val remainingMs = boundedLong(json, "remainingMs", 0L..600_000L, default = 0L) ?: return null
+        val phaseMs = if (json.isNull("phaseMs") && json.has("phaseMs")) {
             0L
+        } else {
+            boundedLong(json, "phaseMs", 0L..600_000L, default = 0L) ?: return null
         }
-        val matchGeneration = json.optInt("matchGeneration", 1).coerceAtLeast(1)
-        val hostName = peerText(json.optString("hostName", ""), fallback = "Host", maxLen = 28)
-        val hostUid = peerText(json.optString("hostUid", ""), fallback = "", maxLen = 80)
-        val hostParticipating = json.optBoolean("hostParticipating", true)
-        val attributeFilter = AttributeFilter.fromKey(json.optString("attributeFilter", "ALL"))
+        val matchGeneration = boundedInt(json, "matchGeneration", 1..Int.MAX_VALUE, default = 1) ?: return null
+        val hostName = peerText(optionalString(json, "hostName", "") ?: return null, fallback = "Host", maxLen = 28)
+        val hostUid = optionalString(json, "hostUid", "")?.trim() ?: return null
+        if (hostUid.isNotEmpty() && !SAFE_ID_REGEX.matches(hostUid)) return null
+        val hostParticipating = strictBoolean(json, "hostParticipating", default = true) ?: return null
+        val attributeFilter = AttributeFilter.fromKey(optionalString(json, "attributeFilter", "ALL") ?: return null)
 
-        val playersArr = json.optJSONArray("players") ?: return null
+        val playersArr = json.opt("players") as? JSONArray ?: return null
         if (playersArr.length() > MAX_ROOM_PLAYERS) return null
 
         val showAnswers = status == RoomStatus.REVEAL ||
@@ -170,38 +199,48 @@ object LanProtocolValidator {
         val players = mutableListOf<LocalPlayer>()
         val seenUids = HashSet<String>(playersArr.length())
         for (i in 0 until playersArr.length()) {
-            val pObj = playersArr.optJSONObject(i) ?: return null
-            val uid = stripUnsafeChars(pObj.optString("uid", "")).trim()
+            val pObj = playersArr.opt(i) as? JSONObject ?: return null
+            val uid = (pObj.opt("uid") as? String)?.trim() ?: return null
             if (!SAFE_ID_REGEX.matches(uid) || !seenUids.add(uid)) return null
 
-            val displayName = peerText(pObj.optString("displayName", ""), fallback = "Player", maxLen = 28)
-            val avatar = HeroAttribute.fromKey(pObj.optString("avatar", "STRENGTH"))
-            val clientType = ClientType.fromWire(pObj.optString("clientType", "APP"))
-            val score = pObj.optInt("score", 0).coerceIn(0, 1_000_000)
-            val streak = pObj.optInt("streak", 0).coerceIn(0, MAX_ROOM_ROUNDS)
-            val bestStreak = pObj.optInt("bestStreak", 0).coerceIn(0, MAX_ROOM_ROUNDS)
-            val correctCount = pObj.optInt("correctCount", 0).coerceIn(0, MAX_ROOM_ROUNDS)
-            val connected = pObj.optBoolean("connected", true)
-            val rawLastRound = pObj.optInt("lastRoundIndex", -1).coerceIn(-1, MAX_ROOM_ROUNDS)
-            val answered = if (pObj.has("answered") && !pObj.isNull("answered")) {
-                pObj.optBoolean("answered", false)
-            } else {
-                rawLastRound == currentQuestionIndex
+            val displayName = peerText(optionalString(pObj, "displayName", "") ?: return null, fallback = "Player", maxLen = 28)
+            // Protocol 2 sends "avatar"; older hosts only "avatarKey".
+            val avatarRaw = (pObj.opt("avatar") as? String) ?: (pObj.opt("avatarKey") as? String) ?: "STRENGTH"
+            val avatar = HeroAttribute.fromKey(avatarRaw)
+            val clientType = ClientType.fromWire(optionalString(pObj, "clientType", "APP") ?: return null)
+            val score = boundedInt(pObj, "score", 0..1_000_000, default = 0) ?: return null
+            val streak = boundedInt(pObj, "streak", 0..MAX_ROOM_ROUNDS, default = 0) ?: return null
+            val bestStreak = boundedInt(pObj, "bestStreak", 0..MAX_ROOM_ROUNDS, default = 0) ?: return null
+            val correctCount = boundedInt(pObj, "correctCount", 0..MAX_ROOM_ROUNDS, default = 0) ?: return null
+            val connected = strictBoolean(pObj, "connected", default = true) ?: return null
+            val rawLastRound = boundedInt(pObj, "lastRoundIndex", -1 until MAX_ROOM_ROUNDS, default = -1) ?: return null
+            val answered = when (val f = LanJson.optStrictBoolean(pObj, "answered")) {
+                is LanJson.Field.Missing -> rawLastRound == currentQuestionIndex
+                is LanJson.Field.Value -> f.value
+                is LanJson.Field.Invalid -> return null
             }
+            val rank = boundedInt(pObj, "rank", 0..MAX_ROOM_PLAYERS, default = 0) ?: return null
+            val prevRank = boundedInt(pObj, "prevRank", 0..MAX_ROOM_PLAYERS, default = 0) ?: return null
             val isRequester = requesterUid != null && uid == requesterUid
 
-            val lastAnswerIndex = if (showAnswers || isRequester) {
-                pObj.optInt("lastAnswerIndex", -1).coerceIn(-1, 3)
-            } else {
-                -1
+            val rawPick = boundedInt(pObj, "lastAnswerIndex", -1..3, default = -1) ?: return null
+            val lastAnswerIndex = if (showAnswers || (isRequester && status == RoomStatus.QUESTION)) rawPick else -1
+            var lastAnswerCorrect = false
+            var lastRoundPoints = 0
+            var lastAnswerMs = -1L
+            var lastStreakBroken = false
+            var lastBasePoints = 0
+            var lastSpeedPoints = 0
+            var lastStreakPoints = 0
+            if (showAnswers) {
+                lastAnswerCorrect = strictBoolean(pObj, "lastAnswerCorrect", default = false) ?: return null
+                lastRoundPoints = boundedInt(pObj, "lastRoundPoints", 0..10_000, default = 0) ?: return null
+                lastAnswerMs = boundedLong(pObj, "lastAnswerMs", -1L..600_000L, default = -1L) ?: return null
+                lastStreakBroken = strictBoolean(pObj, "lastStreakBroken", default = false) ?: return null
+                lastBasePoints = boundedInt(pObj, "lastBasePoints", 0..2_000, default = 0) ?: return null
+                lastSpeedPoints = boundedInt(pObj, "lastSpeedPoints", 0..2_000, default = 0) ?: return null
+                lastStreakPoints = boundedInt(pObj, "lastStreakPoints", 0..2_000, default = 0) ?: return null
             }
-            val lastAnswerCorrect = if (showAnswers) pObj.optBoolean("lastAnswerCorrect", false) else false
-            val lastRoundPoints = if (showAnswers) pObj.optInt("lastRoundPoints", 0).coerceIn(0, 10_000) else 0
-            val lastAnswerMs = if (showAnswers) pObj.optLong("lastAnswerMs", -1L).coerceIn(-1L, 600_000L) else -1L
-            val lastStreakBroken = if (showAnswers) pObj.optBoolean("lastStreakBroken", false) else false
-            val lastBasePoints = if (showAnswers) pObj.optInt("lastBasePoints", 0).coerceIn(0, 2_000) else 0
-            val lastSpeedPoints = if (showAnswers) pObj.optInt("lastSpeedPoints", 0).coerceIn(0, 2_000) else 0
-            val lastStreakPoints = if (showAnswers) pObj.optInt("lastStreakPoints", 0).coerceIn(0, 2_000) else 0
 
             players += LocalPlayer(
                 uid = uid,
@@ -222,31 +261,41 @@ object LanProtocolValidator {
                 lastStreakBroken = lastStreakBroken,
                 lastBasePoints = lastBasePoints,
                 lastSpeedPoints = lastSpeedPoints,
-                lastStreakPoints = lastStreakPoints
+                lastStreakPoints = lastStreakPoints,
+                rank = rank,
+                prevRank = prevRank
             )
         }
+        // Ranks are only trusted when they form a permutation of 1..n.
+        val ranked = if (players.isNotEmpty() && players.all { it.rank > 0 } &&
+            players.map { it.rank }.toSet() == (1..players.size).toSet()
+        ) {
+            players
+        } else {
+            players.map { it.copy(rank = 0, prevRank = 0) }
+        }
 
-        val voteCounts = if (status == RoomStatus.REVEAL) {
-            sanitizeVoteCounts(json.optJSONArray("voteCounts")) ?: listOf(0, 0, 0, 0)
+        val voteCounts = if (status == RoomStatus.REVEAL && json.has("voteCounts")) {
+            sanitizeVoteCounts(json.opt("voteCounts") as? JSONArray) ?: return null
         } else {
             listOf(0, 0, 0, 0)
         }
 
-        val answeredCount = if (json.has("answeredCount") && !json.isNull("answeredCount")) {
-            json.optInt("answeredCount", 0).coerceIn(0, MAX_ROOM_PLAYERS)
-        } else {
-            players.count { it.answered }
-        }
-        val activeCount = if (json.has("activeCount") && !json.isNull("activeCount")) {
-            json.optInt("activeCount", players.size).coerceIn(0, MAX_ROOM_PLAYERS)
-        } else {
-            players.count { it.connected }.coerceAtLeast(if (players.isNotEmpty()) 1 else 0)
-        }
+        val answeredCount = boundedInt(json, "answeredCount", 0..MAX_ROOM_PLAYERS, default = players.count { it.answered }) ?: return null
+        val activeCount = boundedInt(
+            json,
+            "activeCount",
+            0..MAX_ROOM_PLAYERS,
+            default = players.count { it.connected }.coerceAtLeast(if (players.isNotEmpty()) 1 else 0)
+        ) ?: return null
 
         val needsQuestion = status == RoomStatus.QUESTION || status == RoomStatus.REVEAL
-        val questionObj = json.optJSONObject("question")
         val displayQuestion = if (needsQuestion) {
-            sanitizeQuestion(questionObj, requireAnswer = status == RoomStatus.REVEAL) ?: return null
+            sanitizeQuestion(
+                json.opt("question") as? JSONObject,
+                requireAnswer = status == RoomStatus.REVEAL,
+                displayId = "lan_${matchGeneration}_$currentQuestionIndex"
+            ) ?: return null
         } else {
             null
         }
@@ -272,7 +321,7 @@ object LanProtocolValidator {
 
         return ValidatedLanSnapshot(
             room = room,
-            players = players,
+            players = ranked,
             remainingMs = remainingMs,
             question = displayQuestion
         )
@@ -281,49 +330,53 @@ object LanProtocolValidator {
     private fun sanitizeVoteCounts(arr: JSONArray?): List<Int>? {
         if (arr == null || arr.length() != 4) return null
         return List(4) { i ->
-            val v = arr.optInt(i, -1)
+            val raw = arr.opt(i)
+            val v = when (raw) {
+                is Int -> raw
+                is Long -> raw.toInt().takeIf { it.toLong() == raw } ?: return null
+                is Double -> if (raw % 1.0 == 0.0) raw.toInt() else return null
+                else -> return null
+            }
             if (v !in 0..MAX_ROOM_PLAYERS) return null
             v
         }
     }
 
-    private fun sanitizeQuestion(qObj: JSONObject?, requireAnswer: Boolean): DisplayQuestion? {
+    /**
+     * Four distinct, non-empty choices that each name a real catalog hero (by a valid id, or by name
+     * for hosts that send no ids). The wire `id` is ignored: clients use the opaque [displayId].
+     */
+    private fun sanitizeQuestion(qObj: JSONObject?, requireAnswer: Boolean, displayId: String): DisplayQuestion? {
         if (qObj == null) return null
-        val quote = peerText(qObj.optString("quote", ""), fallback = "", maxLen = 400)
+        val quote = peerText(qObj.opt("quote") as? String ?: return null, fallback = "", maxLen = 400)
         if (quote.isEmpty()) return null
-        val choicesArr = qObj.optJSONArray("choices") ?: return null
+        val choicesArr = qObj.opt("choices") as? JSONArray ?: return null
         if (choicesArr.length() != 4) return null
 
-        val choiceIdsArr = qObj.optJSONArray("choiceIds")
-        val iconUrlsArr = qObj.optJSONArray("choiceIconUrls")
+        val choiceIdsArr = when {
+            !qObj.has("choiceIds") || qObj.isNull("choiceIds") -> null
+            else -> (qObj.opt("choiceIds") as? JSONArray)?.takeIf { it.length() == 4 } ?: return null
+        }
 
         val choices = mutableListOf<DotaHero>()
         for (i in 0 until 4) {
-            val name = peerText(choicesArr.optString(i, ""), fallback = "", maxLen = 60)
+            val name = peerText(choicesArr.opt(i) as? String ?: return null, fallback = "", maxLen = 60)
             if (name.isEmpty()) return null
-            val rawId = choiceIdsArr?.optString(i, "")?.let { stripUnsafeChars(it).trim() }.orEmpty()
-            val validId = rawId.takeIf { HERO_ID_REGEX.matches(it) }
-            // Validate optional icon URL if provided; ignore unsafe paths safely.
-            val iconUrl = iconUrlsArr?.optString(i, null)
-            val iconHeroId = sanitizeIconUrl(iconUrl)
-                ?.removePrefix("/hero-minimap-icons/")
-                ?.removeSuffix(".png")
-
-            val catalogHero = (validId?.let { heroesById[it] })
-                ?: (iconHeroId?.let { heroesById[it] })
-                ?: heroesByNameLower[name.lowercase()]
-
-            choices += catalogHero?.copy(name = name) ?: DotaHero(
-                id = validId ?: iconHeroId ?: "choice_$i",
-                name = name,
-                title = "",
-                attribute = HeroAttribute.STRENGTH
-            )
+            val catalogHero = if (choiceIdsArr != null) {
+                val rawId = (choiceIdsArr.opt(i) as? String)?.trim() ?: return null
+                if (!HERO_ID_REGEX.matches(rawId)) return null
+                heroesById[rawId] ?: return null
+            } else {
+                heroesByNameLower[name.lowercase()] ?: return null
+            }
+            choices += catalogHero.copy(name = name)
         }
+        if (choices.map { it.id }.toSet().size != 4) return null
 
         if (!requireAnswer) {
+            // Even if a host leaked correctIndex during QUESTION, it is never read here.
             return DisplayQuestion(
-                id = peerText(qObj.optString("id", "remote"), fallback = "remote", maxLen = 80),
+                id = displayId,
                 quote = quote,
                 choices = choices,
                 correctIndex = null,
@@ -331,17 +384,18 @@ object LanProtocolValidator {
             )
         }
 
-        if (!qObj.has("correctIndex") || qObj.isNull("correctIndex")) return null
-        val correctIndex = qObj.optInt("correctIndex", -1)
+        val correctIndex = (LanJson.optStrictInt(qObj, "correctIndex") as? LanJson.Field.Value)?.value ?: return null
         if (correctIndex !in 0..3) return null
 
         val baseCorrect = choices[correctIndex]
-        val correctName = peerText(qObj.optString("correctHeroName", baseCorrect.name), fallback = baseCorrect.name, maxLen = 60)
-        val correctTitle = peerText(qObj.optString("correctHeroTitle", baseCorrect.title), fallback = baseCorrect.title, maxLen = 80)
-        val correctAttr = HeroAttribute.fromKey(qObj.optString("correctHeroAttribute", baseCorrect.attribute.name))
+        val correctName = peerText(qObj.opt("correctHeroName") as? String, fallback = baseCorrect.name, maxLen = 60)
+        val correctTitle = peerText(qObj.opt("correctHeroTitle") as? String, fallback = baseCorrect.title, maxLen = 80)
+        val correctAttr = (qObj.opt("correctHeroAttribute") as? String)
+            ?.let { label -> HeroAttribute.entries.firstOrNull { it.label.equals(label, ignoreCase = true) || it.name.equals(label, ignoreCase = true) } }
+            ?: baseCorrect.attribute
 
         return DisplayQuestion(
-            id = peerText(qObj.optString("id", "remote"), fallback = "remote", maxLen = 80),
+            id = displayId,
             quote = quote,
             choices = choices,
             correctIndex = correctIndex,

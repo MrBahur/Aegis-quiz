@@ -21,12 +21,6 @@ The `website/` folder holds a static, server-less version of the game that runs 
 
 ---
 
-## Play in the Browser (Web Edition)
-
-The `website/` folder holds a static, server-less version of the game that runs from a URL. The host's browser runs the match and players can join from other networks over WebRTC using the room code. Cross-network connections may use the optional Cloudflare TURN relay; it supplies temporary connection credentials and does not host or store the game. Same-network play can work without the relay. The Android app remains local-Wi-Fi only. Solo Practice mode is included. The site deploys to **GitHub Pages** automatically through `.github/workflows/deploy-website.yml` (one-time setup: **Settings → Pages → Source: GitHub Actions**), and it works on Netlify, Cloudflare Pages or Vercel too. See [`website/README.md`](website/README.md).
-
----
-
 ## Complete App Flow
 
 ```
@@ -46,7 +40,7 @@ Arena Hub (ArenaHubScreen)
       1. LOBBY       — Shows Room Code, Local Wi-Fi URL (copy/share), and live Android + Web player roster.
                        Host taps "Start Match" (requires ≥ 1 player in lobby).
       2. GET_READY   — 3-second countdown ("INCOMING HERO LINE").
-                       Host pre-fetches the round's hero voice MP3 URL in the background.
+                       Host resolves the round's bundled hero voice clip in the background.
       3. QUESTION    — Displays the hero quote, live countdown bar, and 2×2 Kahoot answer tiles.
                        Host device automatically plays the hero's voice clip (with Replay & Mute bar).
                        All players lock in an answer; if everyone locks in early, Host auto-advances after 650ms.
@@ -61,19 +55,20 @@ Arena Hub (ArenaHubScreen)
 ## Architecture Overview
 
 ### 1. Local Wi-Fi Networking (`com.example.web` & `assets/web`)
-- **`LocalLanWebServer.kt`**: Embedded `ServerSocket` HTTP server on the Host phone (binds to the first available port in `8080..8090`). Serves both the browser UI and JSON API:
-  - `GET /` — Serves `app/src/main/assets/web/index.html` (auto-prefills active room code on load).
-  - `GET /api/state?code=XXXXXX&playerId=...` — Returns full match state, remaining timer, players, vote counts, and active question (hiding the correct answer until `REVEAL`).
-  - `POST /api/join` — Registers a `WEB` or `ANDROID` player into the Lobby and returns a unique `playerId`.
-  - `POST /api/answer` — Submits a player's round answer to the Host's authoritative scoring engine.
-  - `POST /api/leave` — Cleanly removes a player if they leave during `LOBBY`.
+- **`LocalLanWebServer.kt`**: Embedded `ServerSocket` HTTP server on the Host phone (binds to the first available port in `8080..8090`). Serves both the browser UI and a JSON API (wire protocol 2; the full contract is in [`app/src/main/java/com/example/web/AGENTS.md`](app/src/main/java/com/example/web/AGENTS.md)):
+  - `GET /` — Serves `app/src/main/assets/web/index.html` (prefills the room code from `?code=`).
+  - `GET /api/probe` — Room code, status and player count, so a guest can check the Host before joining.
+  - `GET /api/state?code=XXXXXX` — Match state, timer, players and the active question. The private session token travels only in the `X-Aegis-Token` header. Nothing derived from the answer (correct hero, vote counts, other players' picks, round points, the internal quote id) is sent until `REVEAL`.
+  - `POST /api/join` — Admits a player and returns a public `playerId` plus a private session `token` (used to resume after a dropped connection).
+  - `POST /api/answer` — Submits a pick, bound to its match and round, to the Host's authoritative scoring engine.
+  - `POST /api/leave` — Leaves the room. In the lobby the seat is freed; mid-match the player stays on the scoreboard but no longer counts as active.
 - **`LanRoomDiscovery.kt`**: Uses Android's built-in `NsdManager` (`_aegisquiz._tcp.`) to advertise the Host's room and discover nearby Host rooms on the same Wi-Fi network.
 - **`LocalLanClient.kt`**: Lightweight `HttpURLConnection` client used by joining Android phones to join, poll `/api/state` every 450ms, submit answers, and leave cleanly.
 - **`assets/web/index.html`**: Self-contained single-file dark Dota 2 web client with zero external dependencies, matching the Android app's 2×2 tiles, vote bars, standings, and podium.
 
 ### 2. Hero Voice Audio Pipeline (`com.example.audio`)
-- **`DotaVoiceResolver.kt`**: Queries the public MediaWiki API on **Dota 2 Wiki (`dota2.fandom.com`)** (with **Liquipedia** as fallback) for `<Hero_Name>/Responses`, parses `<sm2>` / `{{sm2|...}}` audio entries, matches the quote text, resolves the direct HTTPS audio URL via `prop=imageinfo`, and caches results in memory for instant replays.
-- **`HostVoicePlayer.kt`**: Streams the resolved audio via Android `MediaPlayer` **on the Host device only** (preventing echo across player phones). Automatically pre-fetches during `GET_READY`, plays on `QUESTION`, supports **Replay** and **Mute/Unmute**, and falls back to on-device Android `TextToSpeech` if offline or if a specific clip fails to load.
+- **`DotaVoiceResolver.kt`**: Resolves each quote to its recorded clip from the `quiz-voices.json` manifest. The APK bundles the manifest and every referenced MP3 under `assets/quiz-voices/`, so voices play offline on a hotspot; the GitHub Pages copy of the same manifest is only a fallback for a missing bundled clip. Heroes without recordings (Kez, Ringmaster) resolve to nothing and use the spoken fallback.
+- **`HostVoicePlayer.kt`**: Plays the clip via Android `MediaPlayer` **on the Host device (and in Solo) only**, so the room shares one speaker. Resolves the round's clip during `GET_READY`, plays on `QUESTION`, stops on `LEADERBOARD`/`FINISHED`, supports **Replay** and **Mute/Unmute**, and falls back to on-device `TextToSpeech` when a quote has no clip or playback fails.
 
 ### 3. Quiz Engine & Curated Vault (`com.example.data.dota`)
 - **`DotaHeroCatalogPart1.kt` & `DotaHeroCatalogPart2.kt`**: Static in-app catalog of all 126 Dota 2 heroes and 378 authentic hero lines.

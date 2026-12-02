@@ -107,6 +107,7 @@ private sealed class JoinProbeUiState {
     data class Full(val info: RoomProbeInfo) : JoinProbeUiState()
     data class InProgress(val info: RoomProbeInfo, val canRejoin: Boolean) : JoinProbeUiState()
     data class WrongRoom(val message: String) : JoinProbeUiState()
+    data object LegacyHost : JoinProbeUiState()
     data class Unreachable(val message: String) : JoinProbeUiState()
 }
 
@@ -171,7 +172,7 @@ fun ArenaHubScreen(
                     PrimaryActionCard(
                         title = stringResource(R.string.hub_solo_title),
                         subtitle = stringResource(R.string.hub_solo_subtitle),
-                        badge = "OFFLINE SOLO",
+                        badge = stringResource(R.string.hub_solo_badge),
                         accent = AttrUniversal,
                         icon = Icons.Filled.Headphones,
                         testTag = "solo_practice_button",
@@ -195,7 +196,7 @@ fun ArenaHubScreen(
                             color = IvoryPrimary
                         )
                         Text(
-                            text = "${DotaQuizEngine.allHeroes.size} Heroes • ${DotaQuizEngine.allQuotes.size} Authentic Lines",
+                            text = stringResource(R.string.hub_catalog_counts, DotaQuizEngine.allHeroes.size, DotaQuizEngine.allQuotes.size),
                             style = MaterialTheme.typography.labelSmall,
                             color = MistSecondary
                         )
@@ -317,7 +318,8 @@ fun ArenaHubScreen(
                 onStartSession(
                     RoomSessionConfig.JoinSession(
                         serverBaseUrl = rawAddress,
-                        roomCode = extractedCode ?: joinTarget?.roomCode,
+                        // Resolved by the sheet for the exact address being joined; never a stale pick.
+                        roomCode = extractedCode,
                         playerName = name,
                         playerAvatar = avatar
                     )
@@ -338,7 +340,7 @@ private fun ArenaHeroHeader() {
         Box(modifier = Modifier.height(168.dp)) {
             Image(
                 painter = painterResource(id = R.drawable.img_arena_hero_banner_1796137479953),
-                contentDescription = "Aegis Arena banner",
+                contentDescription = stringResource(R.string.hub_banner_cd),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
@@ -366,7 +368,7 @@ private fun ArenaHeroHeader() {
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_aegis_icon_1796137478561),
-                        contentDescription = "Aegis Quiz emblem",
+                        contentDescription = stringResource(R.string.hub_emblem_cd),
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
@@ -392,7 +394,7 @@ private fun ArenaHeroHeader() {
                     SectionPill(text = stringResource(R.string.hub_catalog_badge))
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Hear the Line. Name the Hero.",
+                        text = stringResource(R.string.hub_tagline),
                         style = MaterialTheme.typography.headlineSmall,
                         color = IvoryPrimary
                     )
@@ -729,27 +731,46 @@ private fun JoinRoomModalSheet(
     var nickname by remember { mutableStateOf(defaultName.take(24)) }
     var selectedAvatar by remember { mutableStateOf(defaultCrest) }
     var probeState by remember { mutableStateOf<JoinProbeUiState>(JoinProbeUiState.Idle) }
+    // The target the current probeState belongs to; results for any other target are ignored.
+    var probedTarget by remember { mutableStateOf<Pair<String, String?>?>(null) }
     var probeTrigger by remember { mutableIntStateOf(0) }
 
     val parsedTarget = remember(hostAddress) { LanProtocolValidator.parseLanAddress(hostAddress) }
-    val expectedCode = parsedTarget?.roomCode ?: prefilledRoom?.roomCode
+    // A code in the pasted link wins. A discovered room's code only applies while the address still
+    // points at that same host.
+    val prefilledCodeForTarget = prefilledRoom?.roomCode?.takeIf {
+        parsedTarget != null &&
+            LanProtocolValidator.parseLanAddress(prefilledRoom.baseUrl)?.baseUrl == parsedTarget.baseUrl
+    }
+    val expectedCode = parsedTarget?.roomCode ?: prefilledCodeForTarget
+    val currentTarget = parsedTarget?.let { it.baseUrl to expectedCode }
+    val probeForCurrent = probeState.takeIf { probedTarget == currentTarget } ?: JoinProbeUiState.Idle
+    val resolvedCode = expectedCode ?: when (probeForCurrent) {
+        is JoinProbeUiState.Open -> probeForCurrent.info.code
+        is JoinProbeUiState.Full -> probeForCurrent.info.code
+        is JoinProbeUiState.InProgress -> probeForCurrent.info.code
+        else -> null
+    }
 
     // Debounced live room probe; cancels automatically when input changes or sheet dismisses
-    LaunchedEffect(parsedTarget?.baseUrl, expectedCode, probeTrigger) {
-        val target = parsedTarget
+    LaunchedEffect(currentTarget, probeTrigger) {
+        val target = currentTarget
         if (target == null) {
             probeState = JoinProbeUiState.Idle
+            probedTarget = null
             return@LaunchedEffect
         }
         delay(350L)
         probeState = JoinProbeUiState.Checking
-        val result = LocalLanClient.probeRoom(target.baseUrl, expectedCode)
+        probedTarget = target
+        val (baseUrl, code) = target
+        val result = LocalLanClient.probeRoom(baseUrl, code)
         probeState = result.fold(
             onSuccess = { info ->
                 when {
                     !info.isLobby -> JoinProbeUiState.InProgress(
                         info = info,
-                        canRejoin = hasResumeToken(target.baseUrl, info.code)
+                        canRejoin = hasResumeToken(baseUrl, info.code)
                     )
                     info.isFull -> JoinProbeUiState.Full(info)
                     else -> JoinProbeUiState.Open(info)
@@ -760,12 +781,12 @@ private fun JoinRoomModalSheet(
                 when (clientErr) {
                     is LanClientError.WrongRoom -> JoinProbeUiState.WrongRoom(clientErr.userMessage)
                     is LanClientError.RoomClosed -> JoinProbeUiState.WrongRoom(clientErr.userMessage)
-                    else -> JoinProbeUiState.Unreachable(
-                        clientErr?.userMessage ?: "Could not reach host yet."
-                    )
+                    is LanClientError.ProbeUnsupported -> JoinProbeUiState.LegacyHost
+                    else -> JoinProbeUiState.Unreachable(clientErr?.userMessage.orEmpty())
                 }
             }
         )
+        probedTarget = target
     }
 
     ModalBottomSheet(
@@ -801,7 +822,7 @@ private fun JoinRoomModalSheet(
             )
 
             JoinProbeBanner(
-                state = probeState,
+                state = probeForCurrent,
                 onRetry = { probeTrigger++ }
             )
 
@@ -819,7 +840,7 @@ private fun JoinRoomModalSheet(
             CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
 
             Button(
-                onClick = { onConfirm(hostAddress, expectedCode, nickname, selectedAvatar) },
+                onClick = { onConfirm(hostAddress, resolvedCode, nickname, selectedAvatar) },
                 enabled = hostAddress.trim().isNotEmpty(),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -876,6 +897,7 @@ private fun JoinProbeBanner(
         )
         is JoinProbeUiState.WrongRoom -> Triple(state.message, DireEmber, true)
         is JoinProbeUiState.Unreachable -> Triple(stringResource(R.string.join_probe_unreachable), MistSecondary, true)
+        JoinProbeUiState.LegacyHost -> Triple(stringResource(R.string.join_probe_legacy_host), MistSecondary, false)
         JoinProbeUiState.Idle -> return
     }
 

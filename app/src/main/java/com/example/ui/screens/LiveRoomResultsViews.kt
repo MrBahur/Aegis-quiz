@@ -86,15 +86,16 @@ internal fun RevealPhaseView(
     val question = data.currentQuestion ?: return
     val correctHero = question.correctHero ?: return
     val correctIndex = question.correctIndex ?: return
-    val sorted = remember(data.players) { PlayerRanking.sortPlayers(data.players) }
-    val prevRanks = remember(sorted) { PlayerRanking.previousRanks(sorted) }
+    // Host-ranked order and pre-round ranks, so every client shows the same standings.
+    val sorted = remember(data.players) { PlayerRanking.standings(data.players) }
+    val moves = remember(data.players) { PlayerRanking.moves(data.players) }
 
     val roundIdx = data.room.currentQuestionIndex
     val me = data.myPlayer
     val answeredThisRound = me != null && me.lastRoundIndex == roundIdx && me.lastAnswerIndex in 0..3
     val myCorrect = answeredThisRound && me.lastAnswerCorrect
     val myRank = if (me != null) sorted.indexOfFirst { it.uid == me.uid } + 1 else 0
-    val myMove = if (me != null && myRank > 0) (prevRanks[me.uid] ?: myRank) - myRank else 0
+    val myMove = if (me != null && myRank > 0) moves[me.uid] ?: 0 else 0
     val isLastRound = roundIdx + 1 >= data.room.questionIds.size
 
     val voteCounts = if (data.room.voteCounts.sum() > 0) {
@@ -143,7 +144,7 @@ internal fun RevealPhaseView(
                             question = question,
                             correctHero = correctHero,
                             gotItCount = voteCounts.getOrElse(correctIndex) { 0 },
-                            totalPlayers = data.players.size,
+                            totalPlayers = data.room.activeCount.takeIf { it > 0 } ?: data.players.size,
                             isSolo = data.isSolo
                         )
                     }
@@ -186,7 +187,7 @@ internal fun RevealPhaseView(
                     question = question,
                     correctHero = correctHero,
                     gotItCount = voteCounts.getOrElse(correctIndex) { 0 },
-                    totalPlayers = data.players.size,
+                    totalPlayers = data.room.activeCount.takeIf { it > 0 } ?: data.players.size,
                     isSolo = data.isSolo
                 )
                 if (!data.isSolo) {
@@ -261,7 +262,7 @@ private fun RevealVerdictCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Rank #$myRank",
+                            text = stringResource(R.string.phase_rank_label, myRank),
                             style = MaterialTheme.typography.labelLarge,
                             color = IvoryPrimary,
                             fontWeight = FontWeight.Bold
@@ -577,8 +578,8 @@ internal fun LeaderboardPhaseView(
     data: LiveRoomUiData,
     onHostNextRound: () -> Unit
 ) {
-    val sorted = remember(data.players) { PlayerRanking.sortPlayers(data.players) }
-    val prevRanks = remember(sorted) { PlayerRanking.previousRanks(sorted) }
+    val sorted = remember(data.players) { PlayerRanking.standings(data.players) }
+    val moves = remember(data.players) { PlayerRanking.moves(data.players) }
 
     Column(
         modifier = Modifier
@@ -599,7 +600,7 @@ internal fun LeaderboardPhaseView(
         ) {
             itemsIndexed(sorted, key = { _, p -> p.uid }) { idx, player ->
                 val rank = idx + 1
-                val move = (prevRanks[player.uid] ?: rank) - rank
+                val move = moves[player.uid] ?: 0
                 val isMe = player.uid == data.myPlayer?.uid
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -644,12 +645,12 @@ internal fun LeaderboardPhaseView(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Filled.LocalFireDepartment,
-                                            contentDescription = "Streak",
+                                            contentDescription = stringResource(R.string.phase_streak_cd),
                                             tint = DireEmber,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = "${player.streak}x streak",
+                                            text = stringResource(R.string.phase_streak_count, player.streak),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = AegisGoldBright
                                         )
@@ -659,7 +660,7 @@ internal fun LeaderboardPhaseView(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "${player.score} pts",
+                                text = stringResource(R.string.phase_points_value, player.score),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = AegisGoldBright,
                                 fontWeight = FontWeight.Bold
@@ -720,7 +721,7 @@ internal fun PodiumPhaseView(
     onRematch: () -> Unit,
     onReturnHub: () -> Unit
 ) {
-    val sorted = remember(data.players) { PlayerRanking.sortPlayers(data.players) }
+    val sorted = remember(data.players) { PlayerRanking.standings(data.players) }
     val me = data.myPlayer
 
     if (data.isSolo) {
@@ -737,13 +738,13 @@ internal fun PodiumPhaseView(
                 Spacer(modifier = Modifier.height(16.dp))
                 Icon(
                     imageVector = Icons.Filled.EmojiEvents,
-                    contentDescription = "Aegis trophy",
+                    contentDescription = stringResource(R.string.phase_trophy_cd),
                     tint = AegisGold,
                     modifier = Modifier.size(56.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "${me?.correctCount ?: 0} / ${data.room.questionIds.size}",
+                    text = stringResource(R.string.phase_solo_score, me?.correctCount ?: 0, data.room.questionIds.size),
                     style = MaterialTheme.typography.displayLarge,
                     color = AegisGoldBright,
                     fontWeight = FontWeight.Bold,
@@ -818,7 +819,7 @@ internal fun PodiumPhaseView(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.EmojiEvents,
-                        contentDescription = "Aegis trophy",
+                        contentDescription = stringResource(R.string.phase_trophy_cd),
                         tint = AegisGold,
                         modifier = Modifier.size(44.dp)
                     )
@@ -831,7 +832,7 @@ internal fun PodiumPhaseView(
                     )
                     if (first != null) {
                         Text(
-                            text = "${first.score} pts • ${first.correctCount}/${data.room.questionIds.size} correct",
+                            text = stringResource(R.string.phase_podium_winner_line, first.score, first.correctCount, data.room.questionIds.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MistSecondary
                         )
@@ -901,14 +902,14 @@ internal fun PodiumPhaseView(
                                 Column {
                                     Text(player.displayName, style = MaterialTheme.typography.titleSmall, color = IvoryPrimary)
                                     Text(
-                                        text = "${player.correctCount}/${data.room.questionIds.size} correct • Best streak ${player.bestStreak}x",
+                                        text = stringResource(R.string.phase_board_player_line, player.correctCount, data.room.questionIds.size, player.bestStreak),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MistSecondary
                                     )
                                 }
                             }
                             Text(
-                                text = "${player.score} pts",
+                                text = stringResource(R.string.phase_points_value, player.score),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = AegisGoldBright,
                                 fontWeight = FontWeight.Bold

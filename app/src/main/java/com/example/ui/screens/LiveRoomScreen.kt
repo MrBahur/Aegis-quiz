@@ -243,9 +243,13 @@ fun LiveRoomScreen(
                                 isSolo = data.isSolo,
                                 status = data.room.status,
                                 roundText = if (data.room.status == RoomStatus.LOBBY || data.room.status == RoomStatus.FINISHED) {
-                                    if (data.isSolo) "${data.room.roundCount} Rounds" else "${data.players.size} Heroes"
+                                    if (data.isSolo) {
+                                        stringResource(R.string.room_pill_rounds, data.room.roundCount)
+                                    } else {
+                                        stringResource(R.string.room_pill_heroes, data.players.size)
+                                    }
                                 } else {
-                                    "Round ${data.room.currentQuestionIndex + 1}/${data.room.questionIds.size}"
+                                    stringResource(R.string.room_pill_round, data.room.currentQuestionIndex + 1, data.room.questionIds.size)
                                 },
                                 onBackClick = {
                                     if (data.room.status == RoomStatus.FINISHED) {
@@ -398,7 +402,7 @@ private fun LiveRoomTopBar(
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Leave room",
+                contentDescription = stringResource(R.string.room_leave_cd),
                 tint = IvoryPrimary
             )
         }
@@ -407,7 +411,7 @@ private fun LiveRoomTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             SectionPill(
-                text = if (isSolo) "SOLO PRACTICE" else "ROOM $roomCode",
+                text = if (isSolo) stringResource(R.string.room_pill_solo) else stringResource(R.string.room_pill_code, roomCode),
                 color = if (isSolo) AttrUniversal else AegisGold
             )
             SectionPill(

@@ -89,10 +89,9 @@ internal object DotaVoiceResolver {
         }
     }
 
-    private suspend fun loadBundledManifest(context: Context): JSONObject? = manifestMutex.withLock {
-        if (bundledAttempted) return@withLock bundledManifest
-        bundledAttempted = true
-        val loaded = withContext(Dispatchers.IO) {
+    /** Reads the bundled manifest. Replaceable in tests to simulate a slow or cancelled load. */
+    internal var bundledManifestLoader: suspend (Context) -> JSONObject? = { context ->
+        withContext(Dispatchers.IO) {
             try {
                 context.assets.open(BUNDLED_MANIFEST).bufferedReader(Charsets.UTF_8).use {
                     JSONObject(it.readText())
@@ -105,7 +104,15 @@ internal object DotaVoiceResolver {
                 null
             }
         }
+    }
+
+    private suspend fun loadBundledManifest(context: Context): JSONObject? = manifestMutex.withLock {
+        if (bundledAttempted) return@withLock bundledManifest
+        // Commit the one-time flag only after the attempt finishes: a cancelled load (the session
+        // closed mid-read) throws here and leaves the next session free to try again.
+        val loaded = bundledManifestLoader(context)
         bundledManifest = loaded
+        bundledAttempted = true
         loaded
     }
 
