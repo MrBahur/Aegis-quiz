@@ -1,0 +1,42 @@
+name: Website Checks
+
+# Fast, secret-free checks for the web edition on every pull request and push
+# that touches it: JavaScript syntax, the peer-data validation and safe-rendering
+# regression tests, and the Content Security Policy. The deploy workflows run the
+# same tests before publishing.
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - ".github/workflows/website-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/website-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Check JavaScript syntax
+        run: |
+          for f in website/*.js website/scripts/*.mjs website/tests/*.mjs; do
+            node --check "$f"
+          done
+
+      - name: Run web edition tests
+        run: node --test website/tests/*.test.mjs
+
+      - name: Check the Content Security Policy
+        run: node website/scripts/pin-csp.mjs --check

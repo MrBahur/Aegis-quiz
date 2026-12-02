@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!--
+    Content Security Policy (defense in depth; peer data is also validated in peer-schema.js).
+    Scripts run only from this site plus the pinned PeerJS file, never inline. connect-src
+    allows the PeerJS broker and the TURN proxy. The deploy workflows narrow the
+    *.workers.dev and localhost entries to the configured TURN proxy origin
+    (website/scripts/pin-csp.mjs). Inline style attributes stay allowed because the
+    renderer sets CSS variables with them.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' data:; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com https://*.workers.dev http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <!-- The Dota 2 Wiki CDN rejects hotlinked audio that carries a foreign Referer header. -->
   <meta name="theme-color" content="#090C11" />
@@ -29,6 +38,7 @@
   <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- Deploy-time settings; the Pages workflow fills in config.js from a repository variable. -->
   <script src="config.js"></script>
+  <script src="peer-schema.js"></script>
   <script src="heroes.js"></script>
   <script src="hero-icons.js"></script>
   <script src="assets/qr/qr-encoder.js"></script>

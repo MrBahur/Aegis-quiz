@@ -27,6 +27,7 @@ Sub-module guides with domain-specific details:
    - `website/heroes.js` is generated from the Kotlin catalog. Re-run `node website/scripts/build-catalog.mjs` after any catalog change (the Pages deploy fails if it is stale).
    - After a catalog change, also run `python3 scripts/download-voice-audio.py` and `node website/scripts/verify-voice-audio.mjs`. The Pages deploy fails if any quote lacks a valid clip.
    - The web host must never send `correctIndex`, other players' picks, or score changes while `status == QUESTION`, and only the host tab plays voice audio.
+   - Web players treat the host as untrusted: every host message passes `website/peer-schema.js` before it is stored or rendered, and peer text is rendered escaped (never raw into `innerHTML`). If you change what the host sends, update `peer-schema.js` and run `node --test website/tests/*.test.mjs`. A new external script or service must be added to the CSP in `website/index.html`.
 
 6. **Local Hero Minimap Icons:**
    - Hero choices show the hero's Dota 2 Wiki minimap icon (a custom icon when the Wiki has one), never geometric shapes. Liquipedia (`LIQUIPEDIA_FILES` in the importer) is used only when the Wiki has no icon, currently for Ringmaster. Unknown heroes, and heroes without an icon, show initials.
