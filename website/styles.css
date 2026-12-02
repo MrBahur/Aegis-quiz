@@ -285,6 +285,12 @@ body[data-scene="final"] { background-color: #0C0B08; background-image: radial-g
 .player-chip.off { opacity: .5; }
 .player-chip.off .dot { background: var(--text-mute); }
 .player-chip.me { background: var(--radiant-deep); border-color: var(--radiant-line); }
+.player-chip .chip-kick {
+  flex: none; width: 44px; height: 44px; margin: -12px -8px -12px 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 0; color: var(--text-mute); font: inherit; font-size: 16px; cursor: pointer;
+}
+.player-chip .chip-kick:hover, .player-chip .chip-kick:focus-visible { color: var(--dire); }
 .player-chip .tag { padding: 2px 6px; font-size: 11px; }
 .player-flow { display: flex; flex-wrap: wrap; gap: 6px; }
 .player-flow .player-chip { padding: 7px 10px; font-size: 14px; }

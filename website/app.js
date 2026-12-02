@@ -561,6 +561,21 @@ class HostSession {
     this.changed();
   }
 
+  kick(uid) {
+    if (this.closed || this.room.status !== "LOBBY" || uid === this.myId) return;
+    if (!this.players.some((p) => p.uid === uid)) return;
+    this.players = this.players.filter((p) => p.uid !== uid);
+    for (const [token, tokenUid] of this.tokens) if (tokenUid === uid) this.tokens.delete(token);
+    const conn = this.conns.get(uid);
+    this.conns.delete(uid);
+    if (conn) {
+      conn.__uid = null;
+      this.send(conn, { type: "error", error: "The host removed you from the room." });
+      setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
+    }
+    this.changed();
+  }
+
   onDrop(conn, explicitLeave = false) {
     const uid = conn.__uid;
     if (!uid || this.conns.get(uid) !== conn) return;
@@ -1311,13 +1326,16 @@ function freshPlayers(players) {
   return fresh;
 }
 
-function playerChip(p, session, fresh) {
+function playerChip(p, session, fresh, n) {
   const cls = [
     p.uid === session.myId ? "me" : "",
     p.connected === false ? "off" : "",
     fresh.has(p.uid) ? "is-new" : ""
   ].join(" ");
-  return `<div class="player-chip ${cls}"><span class="dot"></span><span class="name">${escapeHtml(p.displayName)}</span>${hostTag(p)}</div>`;
+  const kick = session.isHost && !session.solo && p.uid !== session.myId
+    ? `<button type="button" class="chip-kick" data-action="kick" data-uid="${escapeHtml(p.uid)}" id="kick_player_${n}" aria-label="Remove ${escapeHtml(p.displayName)}">✕</button>`
+    : "";
+  return `<div class="player-chip ${cls}"><span class="dot"></span><span class="name">${escapeHtml(p.displayName)}</span>${hostTag(p)}${kick}</div>`;
 }
 
 function footRow(text, session) {
@@ -1327,7 +1345,7 @@ function footRow(text, session) {
 function renderLobby(st, session) {
   const players = st.players || [];
   const fresh = freshPlayers(players);
-  const chips = players.map((p) => playerChip(p, session, fresh)).join("");
+  const chips = players.map((p, i) => playerChip(p, session, fresh, i)).join("");
 
   if (!session.isHost) {
     const me = myPlayer(st, session);
@@ -2046,6 +2064,7 @@ viewEl.addEventListener("click", (e) => {
       ui.showBoard = !ui.showBoard;
       render();
       break;
+    case "kick": if (s?.isHost) s.kick(el.dataset.uid); break;
     case "rejoin": s?.rejoin(); break;
     case "leave": leaveRoom(); break;
     case "leave-confirm": if (confirmLeave()) leaveRoom(); break;
