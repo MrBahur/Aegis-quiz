@@ -65,6 +65,9 @@ class HostVoicePlayer(
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var mediaPlayer: MediaPlayer? = null
+
+    /** Killstreak cue. Kept apart from [mediaPlayer] so muting hero voices never cuts it. */
+    private var announcerPlayer: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingTts: Pair<Int, String>? = null
@@ -155,6 +158,7 @@ class HostVoicePlayer(
         lastQuoteText = quoteText
         val gen = ++generation
         stopActiveMedia()
+        releaseAnnouncerPlayer()
         activePlaybackJob?.cancel()
 
         if (_state.value.isMuted) {
@@ -183,6 +187,10 @@ class HostVoicePlayer(
         }
     }
 
+    /**
+     * The Mute control silences hero voice lines only, so cues still play while muted. A silent
+     * match ([soundOff]) plays none.
+     */
     fun playKillstreak(streak: Int) = onMain {
         val clip = when (streak) {
             2 -> R.raw.double_kill
@@ -196,18 +204,17 @@ class HostVoicePlayer(
             10 -> R.raw.beyond_godlike
             else -> return@onMain
         }
-        if (released || _state.value.isMuted) return@onMain
+        if (released || soundOff) return@onMain
 
         stopNow()
-        val gen = generation
         try {
             val player = MediaPlayer.create(appContext, clip) ?: return@onMain
-            mediaPlayer = player
-            player.setOnCompletionListener { if (isCurrent(gen) && mediaPlayer === it) releaseMediaPlayerOnly() }
+            announcerPlayer = player
+            player.setOnCompletionListener { if (announcerPlayer === it) releaseAnnouncerPlayer() }
             player.start()
         } catch (e: Exception) {
             Log.w(TAG, "Unable to play announcer cue for streak $streak", e)
-            releaseMediaPlayerOnly()
+            releaseAnnouncerPlayer()
         }
     }
 
@@ -247,6 +254,7 @@ class HostVoicePlayer(
         activePlaybackJob?.cancel()
         activePlaybackJob = null
         stopActiveMedia()
+        releaseAnnouncerPlayer()
         _state.value = _state.value.copy(
             status = if (_state.value.isMuted) VoicePlaybackStatus.MUTED else VoicePlaybackStatus.IDLE
         )
@@ -419,6 +427,16 @@ class HostVoicePlayer(
     private fun releaseMediaPlayerOnly() {
         val mp = mediaPlayer
         mediaPlayer = null
+        releasePlayer(mp)
+    }
+
+    private fun releaseAnnouncerPlayer() {
+        val mp = announcerPlayer
+        announcerPlayer = null
+        releasePlayer(mp)
+    }
+
+    private fun releasePlayer(mp: MediaPlayer?) {
         try {
             mp?.let {
                 if (it.isPlaying) it.stop()

@@ -334,7 +334,10 @@ class VoicePlayer {
     this.current = null;
     this.token = 0;
     this.audioActive = false;
+    // An announcer cue is on the media element. Mute leaves it alone; only hero lines are muted.
+    this.cueActive = false;
     this.audio.addEventListener("ended", () => {
+      this.cueActive = false;
       if (this.audioActive) { this.audioActive = false; this.set("READY"); }
     });
     this.audio.addEventListener("error", () => {
@@ -387,13 +390,15 @@ class VoicePlayer {
     }
   }
 
+  // Mute only silences hero lines, so the announcer still plays; a silent match (soundOff) skips it.
   playKillstreak(streak) {
     const clip = KILLSTREAK_CLIPS[streak - 2];
-    if (!clip || this.muted) return;
+    if (!clip || this.soundOff) return;
     this.stop();
     // Reuse the media element unlocked by the host's Start or Next click.
+    this.cueActive = true;
     this.audio.src = `assets/audio/announcer/${clip}.mp3`;
-    this.audio.play().catch(() => {});
+    this.audio.play().catch(() => { this.cueActive = false; });
   }
 
   speak(q, token) {
@@ -417,6 +422,7 @@ class VoicePlayer {
 
   stopOutput() {
     this.audioActive = false;
+    this.cueActive = false;
     try { this.audio.pause(); } catch (_) { /* ignore */ }
     try { window.speechSynthesis?.cancel(); } catch (_) { /* ignore */ }
   }
@@ -438,7 +444,7 @@ class VoicePlayer {
     this.muted = !this.muted;
     if (this.muted) {
       this.token++;
-      this.stopOutput();
+      if (!this.cueActive) this.stopOutput();
       this.set("MUTED");
     } else {
       this.set("READY");
