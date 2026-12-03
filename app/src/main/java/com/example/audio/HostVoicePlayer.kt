@@ -81,9 +81,6 @@ class HostVoicePlayer(
     @Volatile
     private var released = false
 
-    /** Current playback generation, for tests. */
-    internal val currentGeneration: Int get() = generation
-
     private fun onMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else mainHandler.post(block)
     }

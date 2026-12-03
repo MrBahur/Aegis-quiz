@@ -417,9 +417,12 @@ class LocalLanWebServer(
         writeJson(output, 200, payload)
     }
 
+    private fun headerToken(request: LanHttpRequest): String? =
+        request.headers[TOKEN_HEADER]?.trim()?.takeIf { it.isNotEmpty() }
+
     private suspend fun handleState(request: LanHttpRequest, output: OutputStream) {
         val requestedCode = request.query["code"]
-        val headerToken = request.headers[TOKEN_HEADER]?.trim()?.takeIf { it.isNotEmpty() }
+        val headerToken = headerToken(request)
         // Protocol 1 (older APKs) identifies itself with ?playerId=, which for them is the private token
         // the host issued at join. It is only ever looked up as a token, never as a public roster id.
         val legacyToken = if (headerToken == null) {
@@ -456,8 +459,7 @@ class LocalLanWebServer(
         val avatar = HeroAttribute.fromKey(LanJson.optString(json, "avatarKey").ifEmpty { "STRENGTH" })
         val explicitClientType = LanJson.optString(json, "clientType").trim()
         val isLegacy = protocol is LanJson.Field.Missing && explicitClientType.equals("ANDROID", ignoreCase = true)
-        val resumeToken = request.headers[TOKEN_HEADER]?.trim()?.takeIf { it.isNotEmpty() }
-            ?: LanJson.optString(json, "token").trim().takeIf { it.isNotEmpty() }
+        val resumeToken = headerToken(request) ?: bodyToken(json)
         val isBrowser = explicitClientType.equals("WEB", ignoreCase = true) ||
             (explicitClientType.isEmpty() && request.headers["origin"] != null)
         val clientType = if (isBrowser) ClientType.WEB else ClientType.APP
@@ -486,27 +488,45 @@ class LocalLanWebServer(
         }
     }
 
+    private fun bodyToken(json: JSONObject): String? =
+        LanJson.optString(json, "token").trim().takeIf { it.isNotEmpty() }
+
     /** Private token from the header, then the body. Protocol 1 sends its token as `playerId`. */
     private fun requestToken(request: LanHttpRequest, json: JSONObject): String? =
-        request.headers[TOKEN_HEADER]?.trim()?.takeIf { it.isNotEmpty() }
-            ?: LanJson.optString(json, "token").trim().takeIf { it.isNotEmpty() }
+        headerToken(request)
+            ?: bodyToken(json)
             ?: if (!json.has("protocol")) LanJson.optString(json, "playerId").trim().takeIf { it.isNotEmpty() } else null
 
-    private suspend fun handleAnswer(request: LanHttpRequest, output: OutputStream) {
+    /** A parsed, authenticated `/api/answer` or `/api/leave` body. */
+    private data class SessionRequest(val json: JSONObject, val code: String, val token: String)
+
+    /**
+     * Parses a session-bound POST body and its token, or writes the 400/401 refusal and returns
+     * null. [invalidMessage] is the error for a body that isn't a JSON object.
+     */
+    private fun readSessionRequest(
+        request: LanHttpRequest,
+        output: OutputStream,
+        invalidMessage: String
+    ): SessionRequest? {
         val json = parseJsonObject(request.body) ?: run {
-            writeJson(output, 400, errorJson("Invalid answer request."))
-            return
+            writeJson(output, 400, errorJson(invalidMessage))
+            return null
         }
         if (LanJson.optStrictInt(json, "protocol") is LanJson.Field.Invalid) {
             writeJson(output, 400, errorJson("Invalid protocol version.", reason = "invalid"))
-            return
+            return null
         }
         val code = LanJson.optString(json, "code").trim().uppercase()
-        val token = requestToken(request, json)
-        if (token == null) {
+        val token = requestToken(request, json) ?: run {
             writeJson(output, 401, errorJson("Session token required.", reason = "unauthorized"))
-            return
+            return null
         }
+        return SessionRequest(json, code, token)
+    }
+
+    private suspend fun handleAnswer(request: LanHttpRequest, output: OutputStream) {
+        val (json, code, token) = readSessionRequest(request, output, "Invalid answer request.") ?: return
         val roundIndex = (LanJson.optStrictInt(json, "roundIndex") as? LanJson.Field.Value)?.value
         val answerIndex = (LanJson.optStrictInt(json, "answerIndex") as? LanJson.Field.Value)?.value
         val matchGeneration = when (val gen = LanJson.optStrictInt(json, "matchGeneration")) {
@@ -530,21 +550,8 @@ class LocalLanWebServer(
     }
 
     private suspend fun handleLeave(request: LanHttpRequest, output: OutputStream) {
-        val json = parseJsonObject(request.body) ?: run {
-            writeJson(output, 400, errorJson("Invalid leave request."))
-            return
-        }
-        if (LanJson.optStrictInt(json, "protocol") is LanJson.Field.Invalid) {
-            writeJson(output, 400, errorJson("Invalid protocol version.", reason = "invalid"))
-            return
-        }
-        val code = LanJson.optString(json, "code").trim().uppercase()
-        val token = requestToken(request, json)
-        if (token == null) {
-            writeJson(output, 401, errorJson("Session token required.", reason = "unauthorized"))
-            return
-        }
-        delegate.onRemotePlayerLeave(code, token)
+        val session = readSessionRequest(request, output, "Invalid leave request.") ?: return
+        delegate.onRemotePlayerLeave(session.code, session.token)
         writeJson(output, 200, """{"ok":true}""")
     }
 
@@ -583,9 +590,7 @@ class LocalLanWebServer(
      */
     internal fun buildStateJson(snapshot: LanStateSnapshot, requesterAlias: String? = null): String {
         val room = snapshot.room
-        val showAnswers = room.status == RoomStatus.REVEAL ||
-            room.status == RoomStatus.LEADERBOARD ||
-            room.status == RoomStatus.FINISHED
+        val showAnswers = room.status.showsResults
 
         val root = JSONObject()
         root.put("ok", true)
@@ -658,7 +663,7 @@ class LocalLanWebServer(
         }
 
         val q = snapshot.question
-        if (q != null && (room.status == RoomStatus.QUESTION || room.status == RoomStatus.REVEAL)) {
+        if (q != null && room.status.showsQuestion) {
             val qObj = JSONObject().apply {
                 put("quote", q.quote)
                 put("choices", JSONArray(q.choices.map { it.name }))
@@ -743,7 +748,7 @@ class LocalLanWebServer(
         const val TOKEN_HEADER = "x-aegis-token"
         private const val HERO_MINIMAP_ICON_PREFIX = "/hero-minimap-icons/"
         private val HERO_MINIMAP_ICON_FILENAME = Regex("^[a-z0-9_]{1,48}\\.png$")
-        private val DEFAULT_PORTS = 8080..8090
+        internal val DEFAULT_PORTS = 8080..8090
         const val DEFAULT_PROBE_MAX = 20
         const val DEFAULT_PROBE_WINDOW_MS = 10_000L
         private const val ACCEPT_RETRY_DELAY_MS = 50L
@@ -832,17 +837,15 @@ object LanJson {
     fun optString(json: JSONObject, key: String): String =
         (json.opt(key) as? String).orEmpty()
 
+    /** True only for a reply whose `ok` is the JSON boolean `true`. */
+    fun isOk(json: JSONObject): Boolean = optStrictBoolean(json, "ok") == Field.Value(true)
+
     /** An integral JSON number in Int range. `"3"`, `3.5`, `true` and `null` are [Field.Invalid]. */
     fun optStrictInt(json: JSONObject, key: String): Field<Int> {
         if (!json.has(key)) return Field.Missing
         return when (val raw = json.opt(key)) {
             is Int -> Field.Value(raw)
             is Long -> if (raw in Int.MIN_VALUE..Int.MAX_VALUE) Field.Value(raw.toInt()) else Field.Invalid
-            is Double -> if (raw % 1.0 == 0.0 && raw >= Int.MIN_VALUE && raw <= Int.MAX_VALUE) {
-                Field.Value(raw.toInt())
-            } else {
-                Field.Invalid
-            }
             is Number -> {
                 val d = raw.toDouble()
                 if (d % 1.0 == 0.0 && d >= Int.MIN_VALUE && d <= Int.MAX_VALUE) Field.Value(d.toInt()) else Field.Invalid

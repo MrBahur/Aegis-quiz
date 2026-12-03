@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -51,6 +50,7 @@ import com.example.data.dota.KahootScoring
 import com.example.data.local.DisplayQuestion
 import com.example.data.local.LocalPlayer
 import com.example.data.local.PlayerRanking
+import com.example.ui.components.ANSWER_HOTKEYS
 import com.example.ui.components.AttributeCrestBadge
 import com.example.ui.components.HeroMinimapIcon
 import com.example.ui.components.HostAutoAdvanceButton
@@ -74,7 +74,6 @@ import com.example.ui.theme.TileEmerald
 import com.example.viewmodel.LiveRoomUiData
 import java.util.Locale
 
-private val HOTKEYS = listOf("Q", "W", "E", "R")
 
 @Composable
 internal fun RevealPhaseView(
@@ -496,7 +495,7 @@ private fun RoomPicksCard(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = HOTKEYS.getOrElse(idx) { "" },
+                                text = ANSWER_HOTKEYS.getOrElse(idx) { "" },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MistSecondary,
                                 fontWeight = FontWeight.Bold

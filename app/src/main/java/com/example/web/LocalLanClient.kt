@@ -120,7 +120,7 @@ object LocalLanClient {
             }
             val (httpCode, body) = postJsonRaw("$normalized/api/join", payload, token = resumeToken)
             val json = parseJson(body)
-            if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) {
+            if (!LanJson.isOk(json)) {
                 throw classifyErrorResponse(httpCode, json, fallback = "Unable to join Host room.")
             }
             parseJoinResponse(json, expectedCode)
@@ -165,7 +165,7 @@ object LocalLanClient {
             val encodedCode = URLEncoder.encode(roomCode, "UTF-8")
             val (httpCode, body) = getRaw("$normalized/api/state?code=$encodedCode", token = token)
             val json = parseJson(body)
-            if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) {
+            if (!LanJson.isOk(json)) {
                 if (httpCode == 200 && LanJson.optString(json, "reason").isBlank()) {
                     // Hosts before protocol 2 answer a closed or replaced room with a bare ok:false.
                     val msg = LanProtocolValidator.peerText(LanJson.optString(json, "error"), "The host closed this room.")
@@ -200,7 +200,7 @@ object LocalLanClient {
             }
             val (httpCode, body) = postJsonRaw("$normalized/api/answer", payload, token = token)
             val json = parseJson(body)
-            if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) {
+            if (!LanJson.isOk(json)) {
                 throw classifyErrorResponse(httpCode, json, fallback = "Answer not accepted.")
             }
         }.recoverCatching { throw mapThrowable(it) }
@@ -234,17 +234,17 @@ object LocalLanClient {
     ): LanClientException {
         val reason = LanJson.optString(json, "reason").trim().lowercase()
         val message = LanProtocolValidator.peerText(LanJson.optString(json, "error"), fallback)
-        return when {
-            reason == "removed" || (httpCode == 403 && reason.isEmpty()) -> LanClientException(LanClientError.RemovedByHost(message))
-            reason == "closed" -> LanClientException(LanClientError.RoomClosed(message))
-            reason == "wrong_room" -> LanClientException(LanClientError.WrongRoom(message))
-            reason == "session_expired" || (httpCode == 401 && reason != "unauthorized") ->
-                LanClientException(LanClientError.SessionExpired(message))
-            reason == "unauthorized" -> LanClientException(LanClientError.SessionExpired(message))
-            reason == "busy" || httpCode == 503 -> LanClientException(LanClientError.Unreachable(message))
-            httpCode == 404 -> LanClientException(LanClientError.RoomClosed(message))
-            else -> LanClientException(LanClientError.Rejected(message, reason.ifEmpty { "rejected" }))
+        val error = when {
+            reason == "removed" || (httpCode == 403 && reason.isEmpty()) -> LanClientError.RemovedByHost(message)
+            reason == "closed" -> LanClientError.RoomClosed(message)
+            reason == "wrong_room" -> LanClientError.WrongRoom(message)
+            reason == "session_expired" || reason == "unauthorized" || httpCode == 401 ->
+                LanClientError.SessionExpired(message)
+            reason == "busy" || httpCode == 503 -> LanClientError.Unreachable(message)
+            httpCode == 404 -> LanClientError.RoomClosed(message)
+            else -> LanClientError.Rejected(message, reason.ifEmpty { "rejected" })
         }
+        return LanClientException(error)
     }
 
     private fun mapThrowable(t: Throwable): Throwable = when (t) {
@@ -286,9 +286,7 @@ object LocalLanClient {
             }
         }
         return try {
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            code to readBounded(stream, conn.contentLengthLong)
+            readResponse(conn)
         } finally {
             conn.disconnect()
         }
@@ -315,11 +313,16 @@ object LocalLanClient {
         }
         return try {
             conn.outputStream.use { it.write(bytes) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            code to readBounded(stream, conn.contentLengthLong)
+            readResponse(conn)
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** Status code and bounded body; error replies are read from the error stream. */
+    private fun readResponse(conn: HttpURLConnection): Pair<Int, String> {
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+        return code to readBounded(stream, conn.contentLengthLong)
     }
 }
