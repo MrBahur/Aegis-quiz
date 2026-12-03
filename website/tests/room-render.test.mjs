@@ -104,7 +104,7 @@ test("every real host snapshot passes validation and renders safely in every pha
   assert.ok(rematch.players.every((p) => p.score === 0));
 
   assert.deepEqual([...seen].sort(), ["FINISHED", "GET_READY", "LEADERBOARD", "LOBBY", "QUESTION", "REVEAL"]);
-  // Host-only voice: the player session never creates an audio element.
+  // Host-only hero voices: past its own streak announcer, the player session creates no audio element.
   assert.equal(counters.audio, audioBefore);
   assert.equal(client.voice, undefined);
 });

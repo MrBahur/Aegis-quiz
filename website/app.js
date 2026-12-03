@@ -298,6 +298,12 @@ const KILLSTREAK_CLIPS = [
 ];
 let voiceManifest;
 
+/** The announcer clip for a new streak of 2..10, or null. */
+function killstreakClipUrl(streak) {
+  const clip = KILLSTREAK_CLIPS[streak - 2];
+  return clip ? `assets/audio/announcer/${clip}.mp3` : null;
+}
+
 function loadVoiceManifest() {
   if (!voiceManifest) {
     const controller = new AbortController();
@@ -321,7 +327,8 @@ async function resolveQuoteAudio(q) {
   return entry?.quote === q.quote ? entry.path : null;
 }
 
-// Host-only audio. Players' devices never play voices, so a room doesn't echo.
+// Host-only hero voices. Players' devices never play them, so a room doesn't echo.
+// The host's announcer cue here is only for the host's own streak (see applyRoundResults).
 class VoicePlayer {
   // soundOff locks the player silent for the whole match: Replay and Unmute do nothing.
   constructor(onChange, { soundOff = false } = {}) {
@@ -392,12 +399,12 @@ class VoicePlayer {
 
   // Mute only silences hero lines, so the announcer still plays; a silent match (soundOff) skips it.
   playKillstreak(streak) {
-    const clip = KILLSTREAK_CLIPS[streak - 2];
-    if (!clip || this.soundOff) return;
+    const url = killstreakClipUrl(streak);
+    if (!url || this.soundOff) return;
     this.stop();
     // Reuse the media element unlocked by the host's Start or Next click.
     this.cueActive = true;
-    this.audio.src = `assets/audio/announcer/${clip}.mp3`;
+    this.audio.src = url;
     this.audio.play().catch(() => { this.cueActive = false; });
   }
 
@@ -449,6 +456,39 @@ class VoicePlayer {
     } else {
       this.set("READY");
     }
+  }
+}
+
+// A joined player's own streak cue, played on that player's device at the reveal.
+// Each player hears only their own streak; hero voice lines stay on the host.
+class StreakAnnouncer {
+  constructor() {
+    this.audio = new Audio();
+    this.audio.preload = "auto";
+    this.unlocked = false;
+  }
+
+  /** Must be called from a user gesture (Join or an answer tap) so the reveal cue may autoplay. */
+  unlock() {
+    if (this.unlocked) return;
+    try {
+      this.audio.src = SILENT_WAV;
+      // Only a play the browser allowed counts: a rejoin on page load has no gesture.
+      this.audio.play().then(() => { this.unlocked = true; }, () => {});
+    } catch (_) { /* ignore */ }
+  }
+
+  play(streak) {
+    const url = killstreakClipUrl(streak);
+    if (!url) return;
+    try {
+      this.audio.src = url;
+      this.audio.play().catch(() => {});
+    } catch (_) { /* ignore */ }
+  }
+
+  stop() {
+    try { this.audio.pause(); } catch (_) { /* ignore */ }
   }
 }
 
@@ -761,11 +801,13 @@ class HostSession {
   }
 
   // Points are applied at REVEAL so nothing broadcast during QUESTION hints at the answer.
+  // Returns the host's own new streak milestone (2..10) for this device's announcer, or 0.
+  // Joined players hear their own streak on their own device; a spectating host hears none.
   applyRoundResults() {
     const cur = this.room.currentQuestionIndex;
     if (this.room.appliedRound === cur) return 0;
     this.room.appliedRound = cur;
-    let highestMilestone = 0;
+    let hostMilestone = 0;
     for (const p of this.players) {
       const r = p.pending;
       // Computed before the streak is reset: a wrong or missing answer ends a streak of 2+.
@@ -778,8 +820,8 @@ class HostSession {
         p.correctCount += r.correct ? 1 : 0;
         p.lastAnswerCorrect = r.correct;
         p.lastRoundPoints = r.points;
-        if (r.correct && r.newStreak >= 2 && r.newStreak <= 10) {
-          highestMilestone = Math.max(highestMilestone, r.newStreak);
+        if (p.uid === this.myId && r.correct && r.newStreak >= 2 && r.newStreak <= 10) {
+          hostMilestone = r.newStreak;
         }
       } else {
         p.streak = 0;
@@ -790,7 +832,7 @@ class HostSession {
       }
       p.pending = null;
     }
-    return highestMilestone;
+    return hostMilestone;
   }
 
   submitAnswer(uid, roundIndex, answerIndex) {
@@ -927,6 +969,8 @@ class HostSession {
       timeLimitSec: room.timeLimitSec,
       attributeFilter: room.attributeFilter,
       hostParticipating: room.hostParticipating,
+      // False in a silent match: players' devices skip their streak cues too.
+      soundOn: !this.voice.soundOff,
       currentQuestionIndex: cur,
       remainingMs: this.remainingMs(),
       phaseMs: this.phaseMs,
@@ -984,6 +1028,7 @@ class ClientSession {
     this.attempt = 0;
     this.closed = false;
     this.onChange = null;
+    this.announcer = new StreakAnnouncer();
 
     const tokenKey = `aegis-token-${code}`;
     this.token = store.sessionGet(tokenKey) || randomId(24);
@@ -1134,7 +1179,9 @@ class ClientSession {
           return null;
         }
         this.invalidStates = 0;
+        const prev = this.state;
         this.state = s;
+        this.announceStreak(prev, s);
         this.localEndsAt = performance.now() + s.remainingMs;
         if (this.pending && (s.status !== "QUESTION" || s.currentQuestionIndex !== this.pending.round)) this.pending = null;
         this.emit();
@@ -1169,6 +1216,15 @@ class ClientSession {
     }
   }
 
+  // On entering a round's reveal, play this player's own new streak milestone. A player
+  // who joins or reconnects during the reveal hears nothing for that round.
+  announceStreak(prev, s) {
+    if (s.status !== "REVEAL" || !s.soundOn || !prev) return;
+    if (prev.status === "REVEAL" || prev.currentQuestionIndex !== s.currentQuestionIndex) return;
+    const me = s.players.find((p) => p.uid === this.myId);
+    if (me && me.lastAnswerCorrect) this.announcer.play(me.streak);
+  }
+
   remainingMs() {
     return this.state ? Math.max(0, this.localEndsAt - performance.now()) : 0;
   }
@@ -1177,6 +1233,8 @@ class ClientSession {
   snapshot() { return this.state; }
 
   answer(roundIndex, answerIndex) {
+    // Called from the answer tap, so the reveal's streak cue is allowed to play.
+    this.announcer.unlock();
     if (this.pending) return;
     this.pending = { round: roundIndex, answerIndex };
     this.sendMsg({ type: "answer", roundIndex, answerIndex });
@@ -1187,6 +1245,7 @@ class ClientSession {
     if (this.closed) return;
     this.sendMsg({ type: "leave" });
     this.closed = true;
+    this.announcer.stop();
     clearInterval(this.pingTimer);
     const peer = this.peer;
     this.peer = null;
@@ -2302,7 +2361,9 @@ function hostSessionFromForm(name, { solo, hostPlays }) {
 function startJoin(code, name, avatar) {
   store.sessionSet("aegis-active-join", JSON.stringify({ code, name, avatar }));
   setUrlCode(code);
-  enterRoom(new ClientSession({ code, name, avatar }));
+  const session = new ClientSession({ code, name, avatar });
+  session.announcer.unlock();
+  enterRoom(session);
 }
 
 // ---- Join-screen room probe --------------------------------------------------

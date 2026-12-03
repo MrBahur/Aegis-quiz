@@ -299,7 +299,9 @@
         const phaseMs = raw.phaseMs === null ? 0 : intField(raw, "phaseMs", 0, 600000, 0);
         const matchGeneration = intField(raw, "matchGeneration", 1, 2147483647, 1);
         const hostName = strField(raw, "hostName", "");
-        if ([currentQuestionIndex, remainingMs, phaseMs, matchGeneration, hostName].includes(BAD)) return null;
+        // Older hosts don't send it: their matches have sound.
+        const soundOn = boolField(raw, "soundOn", true);
+        if ([currentQuestionIndex, remainingMs, phaseMs, matchGeneration, hostName, soundOn].includes(BAD)) return null;
 
         if (!Array.isArray(raw.players) || raw.players.length > MAX_PLAYERS) return null;
         const status = raw.status;
@@ -388,6 +390,7 @@
           timeLimitSec,
           currentQuestionIndex,
           matchGeneration,
+          soundOn,
           remainingMs,
           phaseMs,
           answeredCount,
@@ -490,6 +493,54 @@
       function killstreakLabel(streak) {
         if (streak >= 10) return "BEYOND GODLIKE!";
         return [null, null, "DOUBLE KILL!", "KILLING SPREE!", "DOMINATING!", "MEGA KILL!", "UNSTOPPABLE!", "WICKED SICK!", "MONSTER KILL!", "GODLIKE!"][streak] || null;
+      }
+
+      // ---- Streak announcer: this player's own streak, on this device ----------------------------
+      // Hero voice lines play only on the Host. Each player hears their own streak cue at the reveal.
+      const KILLSTREAK_CLIPS = ["double_kill", "triple_kill_killing_spree", "ultra_kill_dominating", "rampage_mega_kill",
+        "unstoppable", "wicked_sick", "monster_kill", "godlike", "beyond_godlike"];
+      const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+      const announcer = {
+        audio: null,
+        unlocked: false,
+        element() {
+          if (!this.audio && typeof Audio === "function") {
+            try { this.audio = new Audio(); this.audio.preload = "auto"; } catch (_) { this.audio = null; }
+          }
+          return this.audio;
+        },
+        // Called from a tap (Join, Retry, an answer) so the reveal cue may autoplay later.
+        unlock() {
+          const a = this.element();
+          if (!a || this.unlocked) return;
+          try {
+            a.src = SILENT_WAV;
+            const p = a.play();
+            if (p && typeof p.then === "function") p.then(() => { this.unlocked = true; }, () => {});
+          } catch (_) { /* ignore */ }
+        },
+        play(streak) {
+          const clip = KILLSTREAK_CLIPS[streak - 2];
+          const a = clip && this.element();
+          if (!a) return;
+          try {
+            a.src = `/announcer/${clip}.mp3`;
+            const p = a.play();
+            if (p && typeof p.catch === "function") p.catch(() => {});
+          } catch (_) { /* ignore */ }
+        },
+        stop() {
+          try { if (this.audio) this.audio.pause(); } catch (_) { /* ignore */ }
+        }
+      };
+
+      // On entering a round's reveal, play my new streak milestone. Nothing for a player who joins
+      // or reconnects during the reveal, and nothing in a silent match.
+      function announceStreak(prev, snap, me) {
+        if (snap.status !== "REVEAL" || !snap.soundOn || !prev) return;
+        if (prev.status === "REVEAL" || prev.currentQuestionIndex !== snap.currentQuestionIndex ||
+          prev.matchGeneration !== snap.matchGeneration) return;
+        if (me.lastAnswerCorrect) announcer.play(me.streak);
       }
 
       // ---- Network: same-origin, bounded in time and size --------------------------------------
@@ -934,6 +985,7 @@
         if (lp && (snap.status !== "QUESTION" || lp.round !== snap.currentQuestionIndex || lp.gen !== snap.matchGeneration)) {
           state.localPick = null;
         }
+        announceStreak(state.snapshot, snap, me);
         state.snapshot = snap;
         state.localEndsAt = performance.now() + snap.remainingMs;
         render();
@@ -1334,6 +1386,7 @@
         const t = e.target;
         if (e.key === "Enter" && t && (t.id === "nameInput" || t.id === "codeInput")) {
           e.preventDefault();
+          announcer.unlock();
           joinRoom();
         }
       });
@@ -1350,13 +1403,15 @@
         }
         const ans = target.closest("[data-answer]");
         if (ans && !ans.disabled) {
+          announcer.unlock();
           submitAnswer(Number(ans.dataset.answer));
           return;
         }
-        if (target.closest("#joinBtn")) { joinRoom(); return; }
-        if (target.closest("#leaveBtn")) { leaveRoom(); return; }
+        if (target.closest("#joinBtn")) { announcer.unlock(); joinRoom(); return; }
+        if (target.closest("#leaveBtn")) { announcer.stop(); leaveRoom(); return; }
         if (target.closest("#backJoinBtn")) { backToForm(); return; }
         if (target.closest("#retryBtn")) {
+          announcer.unlock();
           joinRoom({ code: state.roomCode || state.draftCode, resumeToken: savedTokenFor(state.roomCode) });
           return;
         }
@@ -1380,12 +1435,13 @@
         const btn = document.getElementById(`answer_tile_${idx}`);
         if (btn && !btn.disabled) {
           e.preventDefault();
+          announcer.unlock();
           submitAnswer(idx);
         }
       });
 
       if (window.__AEGIS_LAN_TEST__) {
-        window.__aegisLan = { state, sanitizeSnapshot, parseJoinReply, standings, rankMoves, classify, joinRoom, leaveRoom, submitAnswer, probeHost, pollOnce, render };
+        window.__aegisLan = { state, announcer, sanitizeSnapshot, parseJoinReply, standings, rankMoves, classify, joinRoom, leaveRoom, submitAnswer, probeHost, pollOnce, render };
       }
 
       // Boot: resume this room's seat after a refresh when the tab still holds its token.

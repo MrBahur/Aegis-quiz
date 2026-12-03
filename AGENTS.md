@@ -18,15 +18,16 @@ Sub-module guides with domain-specific details:
    - `DotaHeroCatalogPart1.kt` and `DotaHeroCatalogPart2.kt` cover all 126 Dota 2 heroes with authentic hero voice lines only.
    - Each line must be the verbatim Dota 2 Wiki transcript of one of that hero's own `Vo_*` recordings, so it maps to a hosted clip. Paraphrased or invented lines have no clip and fall back to text-to-speech. Kez and Ringmaster are the only exception, because the Wiki has no recordings for them.
    - Never add Dota Plus chat wheel lines or AI-generated quotes.
-3. **Host-Only Audio Playback:**
-   - Hero voice clips (`HostVoicePlayer`) must play **only on the Host device** (`isHost == true`) when entering `RoomStatus.QUESTION` (pre-fetched during `RoomStatus.GET_READY`). Never trigger auto-playback on client phones or browsers (causes room echo).
+3. **Host-Only Hero Voices, Per-Player Streak Announcer:**
+   - Hero voice clips (`HostVoicePlayer`) must play **only on the Host device** (`isHost == true`) when entering `RoomStatus.QUESTION` (pre-fetched during `RoomStatus.GET_READY`). Never play hero voice lines on client phones or browsers (causes room echo).
+   - Streak announcer cues are per player: at `RoomStatus.REVEAL`, each device plays only the streak of the player using it (`KillstreakAnnouncer` on Android clients, `/announcer/*.mp3` on the LAN browser page, `StreakAnnouncer` on web players). The Host plays its own streak only when the host is playing, never another player's. A silent match (`soundOn == false`) plays no cue on any device.
 4. **Browser Parity:**
    - Any change to game phases, scoring, or `/api/*` JSON fields in `LocalLanWebServer.kt` must remain compatible with **both** `LocalLanClient.kt` (Android clients) and `app/src/main/assets/web/index.html` (browser players).
 
 5. **Web Edition Parity:**
    - `website/heroes.js` is generated from the Kotlin catalog. Re-run `node website/scripts/build-catalog.mjs` after any catalog change (the Pages deploy fails if it is stale).
    - After a catalog change, also run `python3 scripts/download-voice-audio.py` and `node website/scripts/verify-voice-audio.mjs`. The Pages deploy fails if any quote lacks a valid clip.
-   - The web host must never send `correctIndex`, other players' picks, or score changes while `status == QUESTION`, and only the host tab plays voice audio.
+   - The web host must never send `correctIndex`, other players' picks, or score changes while `status == QUESTION`, and only the host tab plays hero voice audio. Each player tab plays only its own streak cue.
    - Web players treat the host as untrusted: every host message passes `website/peer-schema.js` before it is stored or rendered, and peer text is rendered escaped (never raw into `innerHTML`). If you change what the host sends, update `peer-schema.js` and run `node --test website/tests/*.test.mjs`. A new external script or service must be added to the CSP in `website/index.html`.
 
 6. **Local Hero Minimap Icons:**

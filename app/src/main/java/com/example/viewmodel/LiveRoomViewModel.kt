@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.audio.HostVoicePlayer
 import com.example.audio.HostVoiceUiState
+import com.example.audio.KillstreakAnnouncer
 import com.example.data.dota.AttributeFilter
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
@@ -97,7 +98,9 @@ class LiveRoomViewModel(
     private val enableDiscovery: Boolean = true,
     private val lanPortRange: IntRange? = null,
     private val lanAddressProvider: () -> String? = LocalLanWebServer::detectLocalLanIp,
-    private val clientPollIntervalMs: Long = CLIENT_POLL_MS
+    private val clientPollIntervalMs: Long = CLIENT_POLL_MS,
+    /** Told each streak (2..10) this device announces, even with [enableAudio] off. For tests. */
+    private val streakCueObserver: (streak: Int) -> Unit = {}
 ) : ViewModel() {
 
     private val app = appContext.applicationContext
@@ -116,6 +119,10 @@ class LiveRoomViewModel(
             HostVoicePlayer(app, viewModelScope, soundOff = !sessionConfig.soundEnabled)
         else -> null
     }
+
+    /** A joined phone's own streak cue at the reveal. Hero voices stay on the Host. */
+    private val clientAnnouncer: KillstreakAnnouncer? =
+        if (enableAudio && sessionConfig is RoomSessionConfig.JoinSession) KillstreakAnnouncer(app) else null
 
     // ---- Authoritative Host / Solo state (mutated only under stateMutex) ----
     private var hostRoom: LocalRoomState? = null
@@ -361,6 +368,7 @@ class LiveRoomViewModel(
                     hostUid = hostUid,
                     hostName = cleanHostName,
                     hostParticipating = config.hostParticipating,
+                    soundOn = config.soundEnabled,
                     isSolo = false,
                     roundCount = config.roundCount,
                     timeLimitSec = config.timeLimitSec,
@@ -431,6 +439,7 @@ class LiveRoomViewModel(
                     hostUid = soloUid,
                     hostName = cleanName,
                     hostParticipating = true,
+                    soundOn = config.soundEnabled,
                     isSolo = true,
                     roundCount = config.roundCount,
                     timeLimitSec = config.timeLimitSec,
@@ -457,6 +466,7 @@ class LiveRoomViewModel(
         hostUid: String,
         hostName: String,
         hostParticipating: Boolean,
+        soundOn: Boolean,
         isSolo: Boolean,
         roundCount: Int,
         timeLimitSec: Int,
@@ -473,6 +483,7 @@ class LiveRoomViewModel(
             hostUid = hostUid,
             hostName = hostName,
             hostParticipating = hostParticipating,
+            soundOn = soundOn,
             isSolo = isSolo,
             status = RoomStatus.LOBBY,
             roundCount = sampled.size,
@@ -731,6 +742,7 @@ class LiveRoomViewModel(
             clientLocalPickIndex
         }
         val prev = (_uiState.value as? UiState.Success)?.data
+        announceClientStreak(prev?.room, room, me)
         _uiState.value = UiState.Success(
             LiveRoomUiData(
                 room = room,
@@ -747,6 +759,25 @@ class LiveRoomViewModel(
                 actionError = prev?.actionError
             )
         )
+    }
+
+    /**
+     * On entering a round's reveal, plays this player's own new streak milestone (2..10) on this phone.
+     * A player who joins or reconnects during the reveal hears nothing for that round, and a silent
+     * match plays nothing.
+     */
+    private fun announceClientStreak(prev: LocalRoomState?, room: LocalRoomState, me: LocalPlayer) {
+        if (room.status != RoomStatus.REVEAL || !room.soundOn || prev == null) return
+        if (prev.status == RoomStatus.REVEAL ||
+            prev.currentQuestionIndex != room.currentQuestionIndex ||
+            prev.matchGeneration != room.matchGeneration
+        ) {
+            return
+        }
+        if (me.lastAnswerCorrect && me.streak in 2..10) {
+            streakCueObserver(me.streak)
+            clientAnnouncer?.play(me.streak)
+        }
     }
 
     // =========================================================================
@@ -1032,6 +1063,7 @@ class LiveRoomViewModel(
         lanServer?.stop()
         lanServer = null
         voicePlayer?.release()
+        clientAnnouncer?.release()
     }
 
     /** Port the host is listening on, for tests. */
@@ -1265,7 +1297,8 @@ class LiveRoomViewModel(
     /**
      * Applies queued answers for [roundIndex] exactly once, breaking streaks on wrong or missed answers,
      * computing vote counts, ranking with the shared tie policy (capturing pre-round ranks first), and
-     * triggering the highest newly reached killstreak announcer milestone (2..10).
+     * playing the host's own newly reached killstreak milestone (2..10) on this device. Joined players
+     * hear their own streak on their own device, and a spectating host hears none.
      */
     private fun applyRoundResultsOnceLocked(roundIndex: Int) {
         if (hostAppliedRoundIndex == roundIndex) return
@@ -1274,15 +1307,16 @@ class LiveRoomViewModel(
         // Standings before this round, with the same tie policy the clients display.
         val previousRanks = PlayerRanking.ranksOf(hostPlayers)
         val counts = IntArray(4)
-        var highestMilestone = 0
+        val hostUid = hostRoom?.takeIf { it.hostParticipating }?.hostUid
+        var hostMilestone = 0
 
         val updated = hostPlayers.map { player ->
             val pending = pendingAnswers[player.uid]?.takeIf { it.roundIndex == roundIndex }
             if (pending != null) {
                 if (pending.answerIndex in 0..3) counts[pending.answerIndex]++
                 if (pending.isCorrect) {
-                    if (pending.newStreak in 2..10 && pending.newStreak > highestMilestone) {
-                        highestMilestone = pending.newStreak
+                    if (player.uid == hostUid && pending.newStreak in 2..10) {
+                        hostMilestone = pending.newStreak
                     }
                     player.copy(
                         score = player.score + pending.totalPoints,
@@ -1337,8 +1371,9 @@ class LiveRoomViewModel(
         hostVoteCounts = counts.toList()
         pendingAnswers.clear()
 
-        if (highestMilestone >= 2) {
-            voicePlayer?.playKillstreak(highestMilestone)
+        if (hostMilestone >= 2 && hostRoom?.soundOn == true) {
+            streakCueObserver(hostMilestone)
+            voicePlayer?.playKillstreak(hostMilestone)
         }
     }
 

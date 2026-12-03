@@ -188,6 +188,8 @@ object LanProtocolValidator {
         val hostUid = optionalString(json, "hostUid", "")?.trim() ?: return null
         if (hostUid.isNotEmpty() && !SAFE_ID_REGEX.matches(hostUid)) return null
         val hostParticipating = strictBoolean(json, "hostParticipating", default = true) ?: return null
+        // Older hosts don't send it: their matches have sound.
+        val soundOn = strictBoolean(json, "soundOn", default = true) ?: return null
         val attributeFilter = AttributeFilter.fromKey(optionalString(json, "attributeFilter", "ALL") ?: return null)
 
         val playersArr = json.opt("players") as? JSONArray ?: return null
@@ -303,6 +305,7 @@ object LanProtocolValidator {
             hostUid = hostUid,
             hostName = hostName,
             hostParticipating = hostParticipating,
+            soundOn = soundOn,
             isSolo = false,
             status = status,
             roundCount = roundCount,

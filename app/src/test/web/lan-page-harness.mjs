@@ -38,8 +38,9 @@ export const flush = async (rounds = 8) => {
  * @param {string} [opts.search] location.search
  * @param {object} [opts.session] sessionStorage seed
  * @param {object} [opts.local] localStorage seed
+ * @param {string[]} [opts.played] when given, a fake Audio that records every src it plays
  */
-export function loadPage({ handler, search = "", session = {}, local = {}, host = "192.168.1.20:8080" } = {}) {
+export function loadPage({ handler, search = "", session = {}, local = {}, host = "192.168.1.20:8080", played } = {}) {
   let now = 1000;
   let timerSeq = 0;
   const timers = new Map();
@@ -94,6 +95,13 @@ export function loadPage({ handler, search = "", session = {}, local = {}, host 
       return { status: res.status ?? 200, text: async () => text };
     }
   };
+  if (played) {
+    ctx.Audio = class {
+      constructor() { this.src = ""; this.preload = ""; }
+      play() { played.push(this.src); return Promise.resolve(); }
+      pause() {}
+    };
+  }
   ctx.window = ctx;
   vm.createContext(ctx);
   vm.runInContext(pageScript(), ctx, { filename: "index.html" });

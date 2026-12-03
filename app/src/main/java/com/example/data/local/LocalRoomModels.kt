@@ -104,6 +104,8 @@ data class LocalRoomState(
     val hostUid: String = "",
     val hostName: String = "Host",
     val hostParticipating: Boolean = true,
+    /** False in a silent match: no hero voices on the Host and no streak cues on any device. */
+    val soundOn: Boolean = true,
     val isSolo: Boolean = false,
     val status: RoomStatus = RoomStatus.LOBBY,
     val roundCount: Int = 10,

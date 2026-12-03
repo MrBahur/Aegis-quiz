@@ -2,6 +2,7 @@ package com.example.web
 
 import android.content.Context
 import android.util.Log
+import com.example.audio.KillstreakAnnouncer
 import com.example.data.dota.HeroAttribute
 import com.example.data.dota.HeroMinimapIcons
 import com.example.data.dota.ResolvedQuestion
@@ -362,6 +363,8 @@ class LocalLanWebServer(
                         "Referrer-Policy: no-referrer",
                         "Content-Security-Policy: default-src 'self'; script-src 'unsafe-inline'; " +
                             "style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; " +
+                            // The streak cue comes from /announcer/; data: is the silent tap-to-unlock clip.
+                            "media-src 'self' data:; " +
                             "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
                     )
                 )
@@ -369,6 +372,10 @@ class LocalLanWebServer(
 
             request.method == "GET" && request.path.startsWith(HERO_MINIMAP_ICON_PREFIX) -> {
                 serveHeroMinimapIcon(request.path.removePrefix(HERO_MINIMAP_ICON_PREFIX), output)
+            }
+
+            request.method == "GET" && request.path.startsWith(ANNOUNCER_PREFIX) -> {
+                serveAnnouncerClip(request.path.removePrefix(ANNOUNCER_PREFIX), request.headers["range"], output)
             }
 
             request.method == "GET" && request.path == "/api/probe" -> handleProbe(output)
@@ -599,6 +606,7 @@ class LocalLanWebServer(
         root.put("hostUid", room.hostUid)
         root.put("hostName", room.hostName)
         root.put("hostParticipating", room.hostParticipating)
+        root.put("soundOn", room.soundOn)
         root.put("status", room.status.name)
         root.put("roundCount", room.questionIds.size.coerceAtLeast(1))
         root.put("timeLimitSec", room.timeLimitSec)
@@ -706,6 +714,32 @@ class LocalLanWebServer(
         )
     }
 
+    /**
+     * Serves a bundled streak announcer cue to the browser page, which plays its own player's streak.
+     * Honors a single `Range: bytes=a-b` request, since Safari only plays media from servers that do.
+     */
+    private fun serveAnnouncerClip(filename: String, rangeHeader: String?, output: OutputStream) {
+        val clip = ANNOUNCER_FILENAME.matchEntire(filename)?.groupValues?.get(1)?.let(KillstreakAnnouncer::clipNamed)
+        val bytes = clip?.let { c -> runCatching { context.resources.openRawResource(c.resId).use { it.readBytes() } }.getOrNull() }
+        if (bytes == null) {
+            writeJson(output, 404, errorJson("Clip not found."))
+            return
+        }
+        val range = parseByteRange(rangeHeader, bytes.size)
+        if (range == null) {
+            writeResponse(output, 200, "audio/mpeg", bytes, ANNOUNCER_CACHE, listOf("Accept-Ranges: bytes"))
+        } else {
+            writeResponse(
+                output,
+                206,
+                "audio/mpeg",
+                bytes.copyOfRange(range.first, range.last + 1),
+                ANNOUNCER_CACHE,
+                listOf("Accept-Ranges: bytes", "Content-Range: bytes ${range.first}-${range.last}/${bytes.size}")
+            )
+        }
+    }
+
     private fun writeJson(
         output: OutputStream,
         statusCode: Int,
@@ -747,6 +781,30 @@ class LocalLanWebServer(
         const val PROTOCOL_VERSION = 2
         const val TOKEN_HEADER = "x-aegis-token"
         private const val HERO_MINIMAP_ICON_PREFIX = "/hero-minimap-icons/"
+        private const val ANNOUNCER_PREFIX = "/announcer/"
+        private val ANNOUNCER_FILENAME = Regex("^([a-z_]{1,40})\\.mp3$")
+        private const val ANNOUNCER_CACHE = "public, max-age=86400"
+        private val BYTE_RANGE = Regex("^bytes=(\\d{0,12})-(\\d{0,12})$")
+
+        /**
+         * One satisfiable range of a [size]-byte body, or null to send the whole body: no header, a
+         * malformed or multi-part one, or a range that can't be satisfied.
+         */
+        internal fun parseByteRange(header: String?, size: Int): IntRange? {
+            val m = BYTE_RANGE.matchEntire(header?.trim() ?: return null) ?: return null
+            val (startRaw, endRaw) = m.destructured
+            if (size <= 0 || (startRaw.isEmpty() && endRaw.isEmpty())) return null
+            val last = size - 1
+            return if (startRaw.isEmpty()) {
+                // Suffix range: the final N bytes.
+                val n = endRaw.toLong().coerceAtMost(size.toLong()).toInt()
+                if (n <= 0) null else (size - n)..last
+            } else {
+                val start = startRaw.toLong()
+                val end = if (endRaw.isEmpty()) last.toLong() else endRaw.toLong().coerceAtMost(last.toLong())
+                if (start > last || end < start) null else start.toInt()..end.toInt()
+            }
+        }
         private val HERO_MINIMAP_ICON_FILENAME = Regex("^[a-z0-9_]{1,48}\\.png$")
         internal val DEFAULT_PORTS = 8080..8090
         const val DEFAULT_PROBE_MAX = 20
@@ -768,6 +826,7 @@ class LocalLanWebServer(
         private fun statusText(status: Int): String = when (status) {
             200 -> "OK"
             204 -> "No Content"
+            206 -> "Partial Content"
             400 -> "Bad Request"
             401 -> "Unauthorized"
             403 -> "Forbidden"

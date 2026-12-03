@@ -17,10 +17,11 @@ All JSON responses include `"ok": true|false`, plus `"error"` and a `"reason"` o
 
 | Method & Path | Consumer | Request | Response |
 | :--- | :--- | :--- | :--- |
-| `GET /` or `/index.html` | Browser | Optional `?code=XXXXXX` | `text/html` with `Content-Security-Policy` (`connect-src 'self'`), `nosniff`, `no-referrer` |
+| `GET /` or `/index.html` | Browser | Optional `?code=XXXXXX` | `text/html` with `Content-Security-Policy` (`connect-src 'self'`, `media-src 'self' data:`), `nosniff`, `no-referrer` |
 | `GET /api/probe` | Android & Browser | none (20 per 10 s) | `{ ok, protocol, code, status: LOBBY\|IN_PROGRESS, playerCount, maxPlayers, hostName }` |
 | `GET /api/state` | Android & Browser | `?code=XXXXXX`; token only in the `X-Aegis-Token` header | see "State snapshot" |
 | `GET /hero-minimap-icons/<heroId>.png` | Browser | none | `image/png` from the APK's `assets/hero-minimap-icons/`; `404` for unknown ids |
+| `GET /announcer/<name>.mp3` | Browser | optional single `Range: bytes=a-b` | `audio/mpeg` streak cue from `res/raw` (`KillstreakAnnouncer` names), `206` for a range; `404` for any other name |
 | `POST /api/join` | Android & Browser | `{ protocol: 2, code, displayName, avatarKey, clientType }`; resume token in `X-Aegis-Token` | `{ ok, protocol, playerId, token, roomCode, matchGeneration }` |
 | `POST /api/answer` | Android & Browser | `{ protocol: 2, code, roundIndex, answerIndex, matchGeneration }` + `X-Aegis-Token` | `{ ok }` |
 | `POST /api/leave` | Android & Browser | `{ protocol: 2, code }` + `X-Aegis-Token` | `{ ok }` |
@@ -32,9 +33,10 @@ All JSON responses include `"ok": true|false`, plus `"error"` and a `"reason"` o
 
 ### State snapshot
 
-`{ ok, protocol, code, hostUid, hostName, hostParticipating, status, roundCount, timeLimitSec, attributeFilter, currentQuestionIndex, matchGeneration, remainingMs, phaseMs, answeredCount, activeCount, maxPlayers, players[], voteCounts?, question? }`
+`{ ok, protocol, code, hostUid, hostName, hostParticipating, soundOn, status, roundCount, timeLimitSec, attributeFilter, currentQuestionIndex, matchGeneration, remainingMs, phaseMs, answeredCount, activeCount, maxPlayers, players[], voteCounts?, question? }`
 
 - `roundCount` is the number of sampled rounds and `currentQuestionIndex` is always `< roundCount`.
+- `soundOn` is `false` in a silent match, and clients then skip their own streak cue. It is optional (older hosts omit it, meaning `true`) but must be a strict boolean when present.
 - Each player: `{ uid, displayName, avatar, avatarKey, clientType, score, streak, bestStreak, correctCount, connected, answered, rank?, prevRank?, lastRoundIndex, lastAnswerIndex, ... }`. `avatarKey` duplicates `avatar` for older clients.
 - **Ranks:** after the first reveal the Host publishes `rank` (1..n) and `prevRank` (rank before the latest reveal) using `PlayerRanking`: score desc, correct answers desc, lowercased name by UTF-16 code unit, then uid. Clients show that order and movement as-is and only fall back to the same policy for older hosts or a rank list that isn't a permutation of 1..n. `app/src/test/resources/fixtures/rank-ties.json` is shared by the Kotlin and browser tests.
 - `answeredCount`/`activeCount` come from one roster: during `QUESTION` the active players (participating host plus connected guests that haven't left); after the reveal, active players plus anyone whose answer was recorded.
