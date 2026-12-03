@@ -162,6 +162,8 @@
       timeLimitSec: int(own(raw, "timeLimitSec"), 1, LIMITS.timeLimitSec),
       attributeFilter: oneOf(own(raw, "attributeFilter"), POOLS),
       hostParticipating: bool(own(raw, "hostParticipating")),
+      // Optional so an older host's snapshots still validate (sound on).
+      soundOn: own(raw, "soundOn") == null ? true : bool(own(raw, "soundOn")),
       currentQuestionIndex: roundCount === null ? null : int(own(raw, "currentQuestionIndex"), 0, roundCount - 1),
       remainingMs: int(own(raw, "remainingMs"), 0, LIMITS.phaseMs),
       // Full length of the timed phase, for the auto-advance progress bars. Optional

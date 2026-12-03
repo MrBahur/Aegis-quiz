@@ -31,9 +31,10 @@ function joinRequests(page) {
   return page.requests.filter((r) => r.url.startsWith("/api/join"));
 }
 
-async function joinedPage(stateBody, extraRoutes = {}) {
+async function joinedPage(stateBody, extraRoutes = {}, { played } = {}) {
   let snap = stateBody;
   const page = loadPage({
+    played,
     handler: routes({
       "/api/probe": () => probeOk(),
       "/api/join": () => joinOk(),
@@ -424,4 +425,69 @@ test("oversized responses are treated as unreadable", async () => {
   });
   await flush();
   assert.equal(page.state.probe.kind, "unavailable");
+});
+
+// Streak cues are per player: this page plays only its own player's streak, at the reveal.
+// Hero voice lines stay on the Host.
+const revealSnap = (round, me, extra = {}) => snapshot({
+  status: "REVEAL",
+  currentQuestionIndex: round,
+  question: { ...QUESTION, correctIndex: 0 },
+  voteCounts: [1, 0, 0, 0],
+  players: [
+    player(ME, { lastRoundIndex: round, lastAnswerIndex: 0, ...me }),
+    player("other", { streak: 5, lastRoundIndex: round, lastAnswerIndex: 0, lastAnswerCorrect: true })
+  ],
+  ...extra
+});
+const questionSnap = (round, extra = {}) => snapshot({ status: "QUESTION", currentQuestionIndex: round, remainingMs: 15000, question: QUESTION, ...extra });
+const cues = (played) => played.filter((src) => src.startsWith("/announcer/"));
+
+test("the page plays its own player's streak cue once, on entering the reveal", async () => {
+  const played = [];
+  const page = await joinedPage(questionSnap(1), {}, { played });
+  await page.advance(500);
+  page.setSnapshot(revealSnap(1, { streak: 2, lastAnswerCorrect: true }));
+  await page.advance(500);
+  await page.advance(500);
+  assert.deepEqual(cues(played), ["/announcer/double_kill.mp3"], "once per reveal, and not the other player's streak");
+
+  page.setSnapshot(questionSnap(2));
+  await page.advance(500);
+  page.setSnapshot(revealSnap(2, { streak: 3, lastAnswerCorrect: true }));
+  await page.advance(500);
+  assert.deepEqual(cues(played), ["/announcer/double_kill.mp3", "/announcer/triple_kill_killing_spree.mp3"]);
+
+  // A wrong answer, or a streak under 2, plays nothing.
+  page.setSnapshot(questionSnap(3));
+  await page.advance(500);
+  page.setSnapshot(revealSnap(3, { streak: 0, lastAnswerCorrect: false, lastStreakBroken: true }));
+  await page.advance(500);
+  page.setSnapshot(questionSnap(4));
+  await page.advance(500);
+  page.setSnapshot(revealSnap(4, { streak: 1, lastAnswerCorrect: true }));
+  await page.advance(500);
+  assert.equal(cues(played).length, 2);
+});
+
+test("no streak cue in a silent match or for a page that arrives mid-reveal", async () => {
+  const played = [];
+  const silent = await joinedPage(questionSnap(1, { soundOn: false }), {}, { played });
+  await silent.advance(500);
+  silent.setSnapshot(revealSnap(1, { streak: 2, lastAnswerCorrect: true }, { soundOn: false }));
+  await silent.advance(500);
+  assert.equal(silent.state.snapshot.soundOn, false);
+  assert.deepEqual(cues(played), []);
+
+  const late = await joinedPage(revealSnap(1, { streak: 2, lastAnswerCorrect: true }), {}, { played });
+  await late.advance(500);
+  assert.equal(late.state.snapshot.status, "REVEAL");
+  assert.deepEqual(cues(played), []);
+});
+
+test("soundOn is optional for older hosts but must be a boolean", () => {
+  const page = loadPage({ handler: () => ({ status: 404, body: {} }) });
+  assert.equal(page.api.sanitizeSnapshot(snapshot(), ME, CODE).soundOn, true);
+  assert.equal(page.api.sanitizeSnapshot(snapshot({ soundOn: false }), ME, CODE).soundOn, false);
+  assert.equal(page.api.sanitizeSnapshot(snapshot({ soundOn: "false" }), ME, CODE), null);
 });

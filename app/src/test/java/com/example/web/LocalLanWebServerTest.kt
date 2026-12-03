@@ -130,6 +130,47 @@ class LocalLanWebServerTest {
     }
 
     @Test
+    fun `serves streak announcer clips to the browser page, with byte ranges`() {
+        startServer()
+        val full = raw("GET /announcer/double_kill.mp3 HTTP/1.1\r\nHost: x\r\n\r\n")
+        assertEquals(200, statusOf(full))
+        assertTrue(full.contains("Content-Type: audio/mpeg"))
+        assertTrue(full.contains("Accept-Ranges: bytes"))
+        val size = Regex("Content-Length: (\\d+)").find(full)!!.groupValues[1].toInt()
+        assertTrue(size > 1_000)
+
+        val part = raw("GET /announcer/double_kill.mp3 HTTP/1.1\r\nHost: x\r\nRange: bytes=0-1\r\n\r\n")
+        assertEquals(206, statusOf(part))
+        assertTrue(part.contains("Content-Range: bytes 0-1/$size"))
+        assertTrue(part.contains("Content-Length: 2\r\n"))
+
+        for (path in listOf("/announcer/dota_plus.mp3", "/announcer/../index.html", "/announcer/Double_Kill.mp3")) {
+            assertEquals(path, 404, statusOf(raw("GET $path HTTP/1.1\r\nHost: x\r\n\r\n")))
+        }
+        val page = raw("GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+        assertTrue(page.contains("media-src 'self' data:"))
+        assertHealthy()
+    }
+
+    @Test
+    fun `byte range parsing accepts one satisfiable range only`() {
+        assertEquals(0..1, LocalLanWebServer.parseByteRange("bytes=0-1", 10))
+        assertEquals(5..9, LocalLanWebServer.parseByteRange("bytes=5-", 10))
+        assertEquals(7..9, LocalLanWebServer.parseByteRange("bytes=-3", 10))
+        assertEquals(0..9, LocalLanWebServer.parseByteRange("bytes=-30", 10))
+        assertEquals(2..9, LocalLanWebServer.parseByteRange("bytes=2-99", 10))
+        for (bad in listOf(null, "", "bytes=10-12", "bytes=5-2", "bytes=-0", "bytes=-", "bytes=0-1,3-4", "items=0-1")) {
+            assertNull(bad, LocalLanWebServer.parseByteRange(bad, 10))
+        }
+    }
+
+    @Test
+    fun `state snapshot carries soundOn`() {
+        startServer()
+        assertEquals(true, stateFor().getBoolean("soundOn"))
+    }
+
+    @Test
     fun `android client can probe, join, poll, and answer with private token`() = runBlocking {
         startServer()
         val probe = LocalLanClient.probeRoom(baseUrl, "ABC123").getOrThrow()

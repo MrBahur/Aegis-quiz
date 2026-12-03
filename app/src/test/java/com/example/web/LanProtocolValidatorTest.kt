@@ -66,6 +66,15 @@ class LanProtocolValidatorTest {
     }
 
     @Test
+    fun `soundOn defaults to on for older hosts and must be a strict boolean`() {
+        assertEquals(true, LanProtocolValidator.sanitizeSnapshot(baseStateJson("LOBBY"), "app_me")!!.room.soundOn)
+        val silent = baseStateJson("LOBBY").apply { put("soundOn", false) }
+        assertEquals(false, LanProtocolValidator.sanitizeSnapshot(silent, "app_me")!!.room.soundOn)
+        val bad = baseStateJson("LOBBY").apply { put("soundOn", "false") }
+        assertNull(LanProtocolValidator.sanitizeSnapshot(bad, "app_me"))
+    }
+
+    @Test
     fun `sanitizes question snapshot, strips bidi and hides leaked answers`() {
         val raw = baseStateJson("QUESTION").apply {
             getJSONObject("question").put("correctIndex", 0) // Simulate older/leaky host

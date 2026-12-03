@@ -39,9 +39,10 @@ data class HostVoiceUiState(
 )
 
 /**
- * Plays bundled offline hero voice recordings during questions and classic Dota 2 announcer cues at
- * reveal. Unrecorded heroes (e.g. Kez, Ringmaster) fall back to on-device TextToSpeech with a
- * distinct status. Used only on the Host and in Solo Practice.
+ * Plays bundled offline hero voice recordings during questions and, at the reveal, the classic Dota 2
+ * announcer cue for the host's own streak (joined players hear theirs on their own device). Unrecorded
+ * heroes (e.g. Kez, Ringmaster) fall back to on-device TextToSpeech with a distinct status. Used only
+ * on the Host and in Solo Practice.
  *
  * Every playback request gets a generation number. MediaPlayer and TTS callbacks carry the
  * generation they were started with and are ignored once [stop], a newer request or [release] has
@@ -67,7 +68,7 @@ class HostVoicePlayer(
     private var mediaPlayer: MediaPlayer? = null
 
     /** Killstreak cue. Kept apart from [mediaPlayer] so muting hero voices never cuts it. */
-    private var announcerPlayer: MediaPlayer? = null
+    private val announcer = KillstreakAnnouncer(appContext)
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var pendingTts: Pair<Int, String>? = null
@@ -158,7 +159,7 @@ class HostVoicePlayer(
         lastQuoteText = quoteText
         val gen = ++generation
         stopActiveMedia()
-        releaseAnnouncerPlayer()
+        announcer.stop()
         activePlaybackJob?.cancel()
 
         if (_state.value.isMuted) {
@@ -192,30 +193,9 @@ class HostVoicePlayer(
      * match ([soundOff]) plays none.
      */
     fun playKillstreak(streak: Int) = onMain {
-        val clip = when (streak) {
-            2 -> R.raw.double_kill
-            3 -> R.raw.triple_kill_killing_spree
-            4 -> R.raw.ultra_kill_dominating
-            5 -> R.raw.rampage_mega_kill
-            6 -> R.raw.unstoppable
-            7 -> R.raw.wicked_sick
-            8 -> R.raw.monster_kill
-            9 -> R.raw.godlike
-            10 -> R.raw.beyond_godlike
-            else -> return@onMain
-        }
-        if (released || soundOff) return@onMain
-
+        if (KillstreakAnnouncer.clipFor(streak) == null || released || soundOff) return@onMain
         stopNow()
-        try {
-            val player = MediaPlayer.create(appContext, clip) ?: return@onMain
-            announcerPlayer = player
-            player.setOnCompletionListener { if (announcerPlayer === it) releaseAnnouncerPlayer() }
-            player.start()
-        } catch (e: Exception) {
-            Log.w(TAG, "Unable to play announcer cue for streak $streak", e)
-            releaseAnnouncerPlayer()
-        }
+        announcer.play(streak)
     }
 
     fun replay() = onMain {
@@ -254,7 +234,7 @@ class HostVoicePlayer(
         activePlaybackJob?.cancel()
         activePlaybackJob = null
         stopActiveMedia()
-        releaseAnnouncerPlayer()
+        announcer.stop()
         _state.value = _state.value.copy(
             status = if (_state.value.isMuted) VoicePlaybackStatus.MUTED else VoicePlaybackStatus.IDLE
         )
@@ -265,6 +245,7 @@ class HostVoicePlayer(
         if (released) return@onMain
         stopNow()
         released = true
+        announcer.release()
         cleanupTempClip()
         try {
             tts?.stop()
@@ -427,12 +408,6 @@ class HostVoicePlayer(
     private fun releaseMediaPlayerOnly() {
         val mp = mediaPlayer
         mediaPlayer = null
-        releasePlayer(mp)
-    }
-
-    private fun releaseAnnouncerPlayer() {
-        val mp = announcerPlayer
-        announcerPlayer = null
         releasePlayer(mp)
     }
 
