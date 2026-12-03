@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.R
 import com.example.audio.HostVoicePlayer
 import com.example.audio.HostVoiceUiState
+import com.example.data.dota.AttributeFilter
 import com.example.data.dota.DotaQuizEngine
 import com.example.data.dota.HeroAttribute
 import com.example.data.dota.KahootScoring
@@ -17,6 +18,7 @@ import com.example.data.local.LobbyRoster
 import com.example.data.local.LocalPlayer
 import com.example.data.local.LocalRoomState
 import com.example.data.local.MAX_ROOM_PLAYERS
+import com.example.data.local.NO_VOTES
 import com.example.data.local.PendingAnswer
 import com.example.data.local.PhaseTimingConfig
 import com.example.data.local.PlayerPrefsStore
@@ -38,6 +40,7 @@ import com.example.web.LanStateOutcome
 import com.example.web.LanStateSnapshot
 import com.example.web.LocalLanClient
 import com.example.web.LocalLanWebServer
+import com.example.web.ValidatedLanSnapshot
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,7 +126,7 @@ class LiveRoomViewModel(
     private var hostQuestionStartedAtMs: Long = 0L
     private var hostAppliedRoundIndex: Int = -1
     private var hostPhaseSeq: Long = 0L
-    private var hostVoteCounts: List<Int> = listOf(0, 0, 0, 0)
+    private var hostVoteCounts: List<Int> = NO_VOTES
     private val pendingAnswers = mutableMapOf<String, PendingAnswer>()
     private val tokenToUid = mutableMapOf<String, String>()
     private val uidToToken = mutableMapOf<String, String>()
@@ -155,7 +158,6 @@ class LiveRoomViewModel(
     private var clientToken: String = ""
     private var clientDisplayName: String = ""
     private var clientAvatar: HeroAttribute = HeroAttribute.STRENGTH
-    private var clientLastMatchGen: Int = 1
     private var clientLocalPickRound: Int = -1
     private var clientLocalPickGen: Int = -1
     private var clientLocalPickIndex: Int? = null
@@ -199,7 +201,7 @@ class LiveRoomViewModel(
                     question = currentQ,
                     remainingMs = liveRem,
                     phaseMs = hostPhaseMs,
-                    voteCounts = if (room.status == RoomStatus.REVEAL) hostVoteCounts else listOf(0, 0, 0, 0),
+                    voteCounts = if (room.status == RoomStatus.REVEAL) hostVoteCounts else NO_VOTES,
                     answeredCount = answeredCountLocked(room),
                     activeCount = activeCountLocked(room),
                     requesterUid = requesterUid,
@@ -353,29 +355,17 @@ class LiveRoomViewModel(
                 if (isClosed) return@withLock
                 val hostUid = "host_${UUID.randomUUID().toString().take(8)}"
                 val code = DotaQuizEngine.generateRoomCode()
-                val seed = System.nanoTime() xor System.currentTimeMillis()
-                val sampled = DotaQuizEngine.sampleQuestionIds(
-                    roundCount = config.roundCount,
-                    filter = config.attributeFilter,
-                    random = kotlin.random.Random(seed)
-                )
                 val cleanHostName = LanProtocolValidator.peerText(config.hostName, "Arena Host", maxLen = 24)
-                val room = LocalRoomState(
+                hostRoom = newMatchRoom(
                     code = code,
                     hostUid = hostUid,
                     hostName = cleanHostName,
                     hostParticipating = config.hostParticipating,
                     isSolo = false,
-                    status = RoomStatus.LOBBY,
-                    roundCount = sampled.size,
-                    timeLimitSec = config.timeLimitSec.coerceIn(10, 20),
-                    attributeFilter = config.attributeFilter,
-                    currentQuestionIndex = 0,
-                    matchSeed = seed,
-                    matchGeneration = 1,
-                    questionIds = sampled
+                    roundCount = config.roundCount,
+                    timeLimitSec = config.timeLimitSec,
+                    attributeFilter = config.attributeFilter
                 )
-                hostRoom = room
                 hostPlayers = if (config.hostParticipating) {
                     listOf(
                         LocalPlayer(
@@ -392,16 +382,16 @@ class LiveRoomViewModel(
                 hostRemainingMs = 0L
                 hostPhaseMs = 0L
                 hostPhaseEndsAtMs = 0L
-                hostAppliedRoundIndex = -1
-                pendingAnswers.clear()
-                hostVoteCounts = listOf(0, 0, 0, 0)
+                resetRoundStateLocked()
 
                 if (enableLanServer) {
-                    val server = if (lanPortRange != null) {
-                        LocalLanWebServer(app, viewModelScope, lanDelegate, portRange = lanPortRange, addressProvider = lanAddressProvider)
-                    } else {
-                        LocalLanWebServer(app, viewModelScope, lanDelegate, addressProvider = lanAddressProvider)
-                    }
+                    val server = LocalLanWebServer(
+                        app,
+                        viewModelScope,
+                        lanDelegate,
+                        portRange = lanPortRange ?: LocalLanWebServer.DEFAULT_PORTS,
+                        addressProvider = lanAddressProvider
+                    )
                     server.start().onSuccess { address ->
                         lanServer = server
                         applyInviteAddressLocked(address.inviteBaseUrl, code)
@@ -435,29 +425,17 @@ class LiveRoomViewModel(
             stateMutex.withLock {
                 if (isClosed) return@withLock
                 val soloUid = "solo_${UUID.randomUUID().toString().take(8)}"
-                val seed = System.nanoTime() xor System.currentTimeMillis()
-                val sampled = DotaQuizEngine.sampleQuestionIds(
-                    roundCount = config.roundCount,
-                    filter = config.attributeFilter,
-                    random = kotlin.random.Random(seed)
-                )
                 val cleanName = LanProtocolValidator.peerText(config.playerName, "You", maxLen = 24)
-                val room = LocalRoomState(
+                hostRoom = newMatchRoom(
                     code = "SOLO00",
                     hostUid = soloUid,
                     hostName = cleanName,
                     hostParticipating = true,
                     isSolo = true,
-                    status = RoomStatus.LOBBY,
-                    roundCount = sampled.size,
-                    timeLimitSec = config.timeLimitSec.coerceIn(10, 20),
-                    attributeFilter = config.attributeFilter,
-                    currentQuestionIndex = 0,
-                    matchSeed = seed,
-                    matchGeneration = 1,
-                    questionIds = sampled
+                    roundCount = config.roundCount,
+                    timeLimitSec = config.timeLimitSec,
+                    attributeFilter = config.attributeFilter
                 )
-                hostRoom = room
                 hostPlayers = listOf(
                     LocalPlayer(
                         uid = soloUid,
@@ -467,12 +445,44 @@ class LiveRoomViewModel(
                         connected = true
                     )
                 )
-                hostAppliedRoundIndex = -1
-                pendingAnswers.clear()
-                hostVoteCounts = listOf(0, 0, 0, 0)
+                resetRoundStateLocked()
                 transitionHostPhaseLocked(RoomStatus.GET_READY, 0)
             }
         }
+    }
+
+    /** A fresh lobby with its own seed and sampled rounds. */
+    private fun newMatchRoom(
+        code: String,
+        hostUid: String,
+        hostName: String,
+        hostParticipating: Boolean,
+        isSolo: Boolean,
+        roundCount: Int,
+        timeLimitSec: Int,
+        attributeFilter: AttributeFilter
+    ): LocalRoomState {
+        val seed = System.nanoTime() xor System.currentTimeMillis()
+        val sampled = DotaQuizEngine.sampleQuestionIds(
+            roundCount = roundCount,
+            filter = attributeFilter,
+            random = kotlin.random.Random(seed)
+        )
+        return LocalRoomState(
+            code = code,
+            hostUid = hostUid,
+            hostName = hostName,
+            hostParticipating = hostParticipating,
+            isSolo = isSolo,
+            status = RoomStatus.LOBBY,
+            roundCount = sampled.size,
+            timeLimitSec = timeLimitSec.coerceIn(10, 20),
+            attributeFilter = attributeFilter,
+            currentQuestionIndex = 0,
+            matchSeed = seed,
+            matchGeneration = 1,
+            questionIds = sampled
+        )
     }
 
     // =========================================================================
@@ -535,7 +545,6 @@ class LiveRoomViewModel(
         clientUid = joined.playerId
         clientToken = joined.token
         clientRoomCode = joined.roomCode
-        clientLastMatchGen = joined.matchGeneration
         prefsStore.saveResumeToken(clientBaseUrl, clientRoomCode, clientToken)
     }
 
@@ -549,21 +558,36 @@ class LiveRoomViewModel(
         _uiState.value = UiState.Error(title = str(title), message = message, canRetry = canRetry)
     }
 
+    private fun showSessionExpired() {
+        showClientTerminal(R.string.room_error_expired_title, str(R.string.room_error_expired_message), canRetry = true, clearCredentials = true)
+    }
+
+    /**
+     * Shows the terminal screen for errors that end the session wherever they arrive (removed,
+     * closed, wrong room). Returns false for any other error.
+     */
+    private fun showSessionEndedIfTerminal(clientErr: LanClientError?): Boolean {
+        if (clientErr == null) return false
+        val title = when (clientErr) {
+            is LanClientError.RemovedByHost -> R.string.room_error_removed_title
+            is LanClientError.RoomClosed -> R.string.room_error_closed_title
+            is LanClientError.WrongRoom -> R.string.room_error_wrong_room_title
+            else -> return false
+        }
+        showClientTerminal(title, clientErr.userMessage, canRetry = false, clearCredentials = true)
+        return true
+    }
+
     private fun handleClientJoinError(err: Throwable, hadToken: Boolean) {
-        when (val clientErr = (err as? LanClientException)?.error) {
-            is LanClientError.RemovedByHost ->
-                showClientTerminal(R.string.room_error_removed_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
-            is LanClientError.RoomClosed ->
-                showClientTerminal(R.string.room_error_closed_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
-            is LanClientError.WrongRoom ->
-                showClientTerminal(R.string.room_error_wrong_room_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
-            is LanClientError.SessionExpired ->
-                showClientTerminal(R.string.room_error_expired_title, str(R.string.room_error_expired_message), canRetry = true, clearCredentials = true)
+        val clientErr = (err as? LanClientException)?.error
+        if (showSessionEndedIfTerminal(clientErr)) return
+        when (clientErr) {
+            is LanClientError.SessionExpired -> showSessionExpired()
             is LanClientError.IncompatibleProtocol ->
                 showClientTerminal(R.string.room_error_incompatible_title, clientErr.userMessage, canRetry = false, clearCredentials = false)
             is LanClientError.Rejected -> {
                 if (hadToken && clientErr.reason == "started") {
-                    showClientTerminal(R.string.room_error_expired_title, str(R.string.room_error_expired_message), canRetry = true, clearCredentials = true)
+                    showSessionExpired()
                 } else {
                     showClientTerminal(R.string.room_error_join_failed_title, clientErr.userMessage, canRetry = clientErr.reason == "full" || clientErr.reason == "busy", clearCredentials = false)
                 }
@@ -583,7 +607,7 @@ class LiveRoomViewModel(
      */
     private suspend fun tryTokenRejoin(epoch: Int, attempt: Int): Boolean {
         if (attempt > MAX_REJOIN_ATTEMPTS || clientToken.isBlank()) {
-            showClientTerminal(R.string.room_error_expired_title, str(R.string.room_error_expired_message), canRetry = true, clearCredentials = true)
+            showSessionExpired()
             return false
         }
         val res = LocalLanClient.joinRoom(
@@ -642,19 +666,9 @@ class LiveRoomViewModel(
                 continue
             }
 
-            when (val clientErr = (res.exceptionOrNull() as? LanClientException)?.error) {
-                is LanClientError.RemovedByHost -> {
-                    showClientTerminal(R.string.room_error_removed_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
-                    return
-                }
-                is LanClientError.RoomClosed -> {
-                    showClientTerminal(R.string.room_error_closed_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
-                    return
-                }
-                is LanClientError.WrongRoom -> {
-                    showClientTerminal(R.string.room_error_wrong_room_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
-                    return
-                }
+            val clientErr = (res.exceptionOrNull() as? LanClientException)?.error
+            if (showSessionEndedIfTerminal(clientErr)) return
+            when (clientErr) {
                 is LanClientError.SessionExpired -> {
                     rejoinAttempts++
                     if (!tryTokenRejoin(epoch, rejoinAttempts)) return
@@ -696,19 +710,20 @@ class LiveRoomViewModel(
         }
     }
 
-    private fun applyClientSnapshot(snap: com.example.web.ValidatedLanSnapshot, me: LocalPlayer) {
+    private fun clearClientLocalPick() {
+        clientLocalPickRound = -1
+        clientLocalPickGen = -1
+        clientLocalPickIndex = null
+    }
+
+    private fun applyClientSnapshot(snap: ValidatedLanSnapshot, me: LocalPlayer) {
         val room = snap.room
-        if (room.matchGeneration != clientLastMatchGen) {
-            clientLastMatchGen = room.matchGeneration
-        }
         // Clear the local lock-in when the round changes, a rematch happens, or the phase moves on.
         if (room.status != RoomStatus.QUESTION ||
             room.currentQuestionIndex != clientLocalPickRound ||
             room.matchGeneration != clientLocalPickGen
         ) {
-            clientLocalPickRound = -1
-            clientLocalPickGen = -1
-            clientLocalPickIndex = null
+            clearClientLocalPick()
         }
         val confirmedPick = if (room.status == RoomStatus.QUESTION && me.answered && me.lastAnswerIndex in 0..3) {
             me.lastAnswerIndex
@@ -759,9 +774,7 @@ class LiveRoomViewModel(
                     setActionErrorLocked(str(R.string.action_error_need_player))
                     return@withLock
                 }
-                hostAppliedRoundIndex = -1
-                pendingAnswers.clear()
-                hostVoteCounts = listOf(0, 0, 0, 0)
+                resetRoundStateLocked()
                 transitionHostPhaseLocked(RoomStatus.GET_READY, 0)
             }
         }
@@ -819,13 +832,11 @@ class LiveRoomViewModel(
             res.onFailure { err ->
                 val clientErr = (err as? LanClientException)?.error
                 if (clientErr is LanClientError.RemovedByHost) {
-                    showClientTerminal(R.string.room_error_removed_title, clientErr.userMessage, canRetry = false, clearCredentials = true)
+                    showSessionEndedIfTerminal(clientErr)
                     return@launch
                 }
                 if (sameRound && clientLocalPickRound == roundIdx && clientLocalPickGen == generation) {
-                    clientLocalPickRound = -1
-                    clientLocalPickGen = -1
-                    clientLocalPickIndex = null
+                    clearClientLocalPick()
                     _uiState.value = UiState.Success(
                         latest.copy(
                             localPickedIndex = null,
@@ -862,11 +873,7 @@ class LiveRoomViewModel(
             stateMutex.withLock {
                 val room = hostRoom ?: return@withLock
                 if (!room.matches(ref)) return@withLock
-                val isLast = room.currentQuestionIndex + 1 >= room.questionIds.size
-                transitionHostPhaseLocked(
-                    if (isLast) RoomStatus.FINISHED else RoomStatus.LEADERBOARD,
-                    room.currentQuestionIndex
-                )
+                advanceAfterRevealLocked(room, room.currentQuestionIndex)
             }
         }
     }
@@ -878,12 +885,7 @@ class LiveRoomViewModel(
             stateMutex.withLock {
                 val room = hostRoom ?: return@withLock
                 if (!room.matches(ref)) return@withLock
-                val nextIndex = room.currentQuestionIndex + 1
-                if (nextIndex >= room.questionIds.size) {
-                    transitionHostPhaseLocked(RoomStatus.FINISHED, room.currentQuestionIndex)
-                } else {
-                    transitionHostPhaseLocked(RoomStatus.GET_READY, nextIndex)
-                }
+                advanceAfterLeaderboardLocked(room, room.currentQuestionIndex)
             }
         }
     }
@@ -921,9 +923,7 @@ class LiveRoomViewModel(
                 cancelHostTimersLocked()
                 voicePlayer?.stop()
                 lastAnnouncedVoiceRound = -1
-                hostAppliedRoundIndex = -1
-                pendingAnswers.clear()
-                hostVoteCounts = listOf(0, 0, 0, 0)
+                resetRoundStateLocked()
 
                 val newSeed = System.nanoTime() xor System.currentTimeMillis() xor (room.matchGeneration.toLong() shl 16)
                 val sampled = DotaQuizEngine.sampleQuestionIds(
@@ -931,26 +931,16 @@ class LiveRoomViewModel(
                     filter = room.attributeFilter,
                     random = kotlin.random.Random(newSeed)
                 )
+                // Same seats and identities; every score, streak and result back to its default.
                 val resetPlayers = hostPlayers
                     .filter { it.uid == room.hostUid || (it.connected && it.uid !in departedUids) }
                     .map { p ->
-                        p.copy(
-                            score = 0,
-                            streak = 0,
-                            bestStreak = 0,
-                            correctCount = 0,
-                            answered = false,
-                            lastRoundIndex = -1,
-                            lastAnswerIndex = -1,
-                            lastAnswerCorrect = false,
-                            lastRoundPoints = 0,
-                            lastAnswerMs = -1L,
-                            lastStreakBroken = false,
-                            lastBasePoints = 0,
-                            lastSpeedPoints = 0,
-                            lastStreakPoints = 0,
-                            rank = 0,
-                            prevRank = 0
+                        LocalPlayer(
+                            uid = p.uid,
+                            displayName = p.displayName,
+                            avatar = p.avatar,
+                            clientType = p.clientType,
+                            connected = p.connected
                         )
                     }
                 // Drop sessions of guests who are not carried into the rematch.
@@ -972,7 +962,7 @@ class LiveRoomViewModel(
                     phaseMs = 0L,
                     answeredCount = 0,
                     activeCount = 0,
-                    voteCounts = listOf(0, 0, 0, 0)
+                    voteCounts = NO_VOTES
                 )
                 hostRemainingMs = 0L
                 hostPhaseMs = 0L
@@ -1153,6 +1143,55 @@ class LiveRoomViewModel(
         }
     }
 
+    /** Forgets queued answers, applied results and vote counts before a new match. */
+    private fun resetRoundStateLocked() {
+        hostAppliedRoundIndex = -1
+        pendingAnswers.clear()
+        hostVoteCounts = NO_VOTES
+    }
+
+    /** Clears this round's answers and lock-in flags before GET_READY or QUESTION. */
+    private fun clearRoundAnswersLocked() {
+        pendingAnswers.clear()
+        hostVoteCounts = NO_VOTES
+        hostPlayers = hostPlayers.map { it.copy(answered = false) }
+    }
+
+    /**
+     * Moves [room] to [status] at [roundIndex] for [durationMs] (0 = no deadline) and returns the
+     * new room. Callers publish and schedule the phase timer.
+     */
+    private fun enterPhaseLocked(
+        room: LocalRoomState,
+        status: RoomStatus,
+        roundIndex: Int,
+        durationMs: Long,
+        nowMs: Long = clockMs()
+    ): LocalRoomState {
+        val entered = room.copy(status = status, currentQuestionIndex = roundIndex, phaseMs = durationMs)
+        hostRoom = entered
+        hostPhaseMs = durationMs
+        hostRemainingMs = durationMs
+        hostPhaseEndsAtMs = if (durationMs > 0L) nowMs + durationMs else 0L
+        return entered
+    }
+
+    /** After a reveal: the standings, or the podium after the last round. */
+    private fun advanceAfterRevealLocked(room: LocalRoomState, roundIndex: Int) {
+        val isLast = roundIndex + 1 >= room.questionIds.size
+        transitionHostPhaseLocked(if (isLast) RoomStatus.FINISHED else RoomStatus.LEADERBOARD, roundIndex)
+    }
+
+    /** After the standings: the next round, or the podium if none is left. */
+    private fun advanceAfterLeaderboardLocked(room: LocalRoomState, roundIndex: Int) {
+        val nextIndex = roundIndex + 1
+        if (nextIndex >= room.questionIds.size) {
+            transitionHostPhaseLocked(RoomStatus.FINISHED, roundIndex)
+        } else {
+            transitionHostPhaseLocked(RoomStatus.GET_READY, nextIndex)
+        }
+    }
+
     private fun transitionHostPhaseLocked(newStatus: RoomStatus, roundIndex: Int) {
         val room = hostRoom ?: return
         cancelHostTimersLocked()
@@ -1161,21 +1200,12 @@ class LiveRoomViewModel(
 
         when (newStatus) {
             RoomStatus.GET_READY -> {
-                pendingAnswers.clear()
-                hostVoteCounts = listOf(0, 0, 0, 0)
-                hostPlayers = hostPlayers.map { it.copy(answered = false) }
+                clearRoundAnswersLocked()
                 val dur = timingConfig.getReadyMs
-                hostRoom = room.copy(
-                    status = RoomStatus.GET_READY,
-                    currentQuestionIndex = roundIndex,
-                    phaseMs = dur
-                )
-                hostPhaseMs = dur
-                hostRemainingMs = dur
-                hostPhaseEndsAtMs = if (dur > 0L) clockMs() + dur else 0L
+                val entered = enterPhaseLocked(room, RoomStatus.GET_READY, roundIndex, dur)
                 // Silence the previous round and resolve this round's clip while players get ready.
                 voicePlayer?.stop()
-                currentHostQuestionLocked(hostRoom!!)?.let { q -> voicePlayer?.prefetch(q.quoteId, q.quote) }
+                currentHostQuestionLocked(entered)?.let { q -> voicePlayer?.prefetch(q.quoteId, q.quote) }
                 publishHostUiLocked()
                 if (dur > 0L) {
                     schedulePhaseTimerLocked(seq, dur) {
@@ -1187,27 +1217,17 @@ class LiveRoomViewModel(
             }
 
             RoomStatus.QUESTION -> {
-                pendingAnswers.clear()
-                hostVoteCounts = listOf(0, 0, 0, 0)
-                hostPlayers = hostPlayers.map { it.copy(answered = false) }
+                clearRoundAnswersLocked()
                 val dur = room.timeLimitSec * 1000L
                 val now = clockMs()
                 hostQuestionStartedAtMs = now
-                hostRoom = room.copy(
-                    status = RoomStatus.QUESTION,
-                    currentQuestionIndex = roundIndex,
-                    phaseMs = dur
-                )
-                hostPhaseMs = dur
-                hostRemainingMs = dur
-                hostPhaseEndsAtMs = now + dur
+                val entered = enterPhaseLocked(room, RoomStatus.QUESTION, roundIndex, dur, nowMs = now)
                 publishHostUiLocked()
 
-                val current = hostRoom!!
-                val q = currentHostQuestionLocked(current)
-                if (q != null && (lastAnnouncedVoiceRound != roundIndex || lastAnnouncedVoiceGeneration != current.matchGeneration)) {
+                val q = currentHostQuestionLocked(entered)
+                if (q != null && (lastAnnouncedVoiceRound != roundIndex || lastAnnouncedVoiceGeneration != entered.matchGeneration)) {
                     lastAnnouncedVoiceRound = roundIndex
-                    lastAnnouncedVoiceGeneration = current.matchGeneration
+                    lastAnnouncedVoiceGeneration = entered.matchGeneration
                     voicePlayer?.playQuestionVoice(q.quoteId, q.quote)
                 }
                 schedulePhaseTimerLocked(seq, dur) {
@@ -1218,66 +1238,25 @@ class LiveRoomViewModel(
             RoomStatus.REVEAL -> {
                 applyRoundResultsOnceLocked(roundIndex)
                 val dur = timingConfig.revealDuration(room.isSolo)
-                val isLast = roundIndex + 1 >= room.questionIds.size
-                hostRoom = room.copy(
-                    status = RoomStatus.REVEAL,
-                    currentQuestionIndex = roundIndex,
-                    phaseMs = dur
-                )
-                hostPhaseMs = dur
-                hostRemainingMs = dur
-                hostPhaseEndsAtMs = if (dur > 0L) clockMs() + dur else 0L
+                enterPhaseLocked(room, RoomStatus.REVEAL, roundIndex, dur)
                 publishHostUiLocked()
-                schedulePhaseTimerLocked(seq, dur) {
-                    transitionHostPhaseLocked(
-                        if (isLast) RoomStatus.FINISHED else RoomStatus.LEADERBOARD,
-                        roundIndex
-                    )
-                }
+                schedulePhaseTimerLocked(seq, dur) { advanceAfterRevealLocked(room, roundIndex) }
             }
 
             RoomStatus.LEADERBOARD -> {
                 // A clip replayed late in REVEAL must not run over the standings.
                 voicePlayer?.stop()
                 val dur = timingConfig.leaderboardDuration(room.isSolo)
-                hostRoom = room.copy(
-                    status = RoomStatus.LEADERBOARD,
-                    currentQuestionIndex = roundIndex,
-                    phaseMs = dur
-                )
-                hostPhaseMs = dur
-                hostRemainingMs = dur
-                hostPhaseEndsAtMs = if (dur > 0L) clockMs() + dur else 0L
+                enterPhaseLocked(room, RoomStatus.LEADERBOARD, roundIndex, dur)
                 publishHostUiLocked()
-                schedulePhaseTimerLocked(seq, dur) {
-                    val nextIdx = roundIndex + 1
-                    if (nextIdx >= room.questionIds.size) {
-                        transitionHostPhaseLocked(RoomStatus.FINISHED, roundIndex)
-                    } else {
-                        transitionHostPhaseLocked(RoomStatus.GET_READY, nextIdx)
-                    }
-                }
+                schedulePhaseTimerLocked(seq, dur) { advanceAfterLeaderboardLocked(room, roundIndex) }
             }
 
-            RoomStatus.FINISHED -> {
+            RoomStatus.FINISHED, RoomStatus.LOBBY -> {
                 voicePlayer?.stop()
-                hostRoom = room.copy(
-                    status = RoomStatus.FINISHED,
-                    currentQuestionIndex = roundIndex,
-                    phaseMs = 0L
-                )
-                hostPhaseMs = 0L
-                hostRemainingMs = 0L
-                hostPhaseEndsAtMs = 0L
-                publishHostUiLocked()
-            }
-
-            RoomStatus.LOBBY -> {
-                voicePlayer?.stop()
-                hostRoom = room.copy(status = RoomStatus.LOBBY, phaseMs = 0L)
-                hostPhaseMs = 0L
-                hostRemainingMs = 0L
-                hostPhaseEndsAtMs = 0L
+                // The lobby keeps its round index; a finished match stays on its last round.
+                val index = if (newStatus == RoomStatus.LOBBY) room.currentQuestionIndex else roundIndex
+                enterPhaseLocked(room, newStatus, index, durationMs = 0L)
                 publishHostUiLocked()
             }
         }
@@ -1493,15 +1472,14 @@ class LiveRoomViewModel(
             .map { it.uid }.toSet()
 
     /** Numerator for "x / y locked in", always drawn from the same roster as [activeCountLocked]. */
-    private fun answeredCountLocked(room: LocalRoomState): Int =
-        if (room.status == RoomStatus.QUESTION) {
+    private fun answeredCountLocked(room: LocalRoomState): Int = when {
+        room.status == RoomStatus.QUESTION -> {
             val active = activeUidsLocked(room)
             pendingAnswers.count { (uid, answer) -> uid in active && answer.roundIndex == room.currentQuestionIndex }
-        } else if (room.status == RoomStatus.REVEAL || room.status == RoomStatus.LEADERBOARD || room.status == RoomStatus.FINISHED) {
-            answeredUidsAfterRevealLocked(room).size
-        } else {
-            0
         }
+        room.status.showsResults -> answeredUidsAfterRevealLocked(room).size
+        else -> 0
+    }
 
     private fun setActionErrorLocked(message: String) {
         val current = _uiState.value as? UiState.Success ?: return
@@ -1511,10 +1489,8 @@ class LiveRoomViewModel(
     private fun publishHostUiLocked() {
         val room = hostRoom ?: return
         if (isClosed) return
-        val resolvedQ = currentHostQuestionLocked(room)
-        val revealAnswer = room.status == RoomStatus.REVEAL
-        val displayQ = if (room.status == RoomStatus.QUESTION || room.status == RoomStatus.REVEAL) {
-            resolvedQ?.toDisplayQuestion(revealAnswer = revealAnswer)
+        val displayQ = if (room.status.showsQuestion) {
+            currentHostQuestionLocked(room)?.toDisplayQuestion(revealAnswer = room.status == RoomStatus.REVEAL)
         } else {
             null
         }
@@ -1527,7 +1503,7 @@ class LiveRoomViewModel(
             phaseMs = hostPhaseMs,
             activeCount = activeCountLocked(room),
             answeredCount = answeredCountLocked(room),
-            voteCounts = if (room.status == RoomStatus.REVEAL) hostVoteCounts else listOf(0, 0, 0, 0)
+            voteCounts = if (room.status == RoomStatus.REVEAL) hostVoteCounts else NO_VOTES
         )
         hostRoom = updatedRoom
         val prevError = (_uiState.value as? UiState.Success)?.data?.actionError

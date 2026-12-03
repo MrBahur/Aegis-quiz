@@ -68,7 +68,6 @@ import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.PodiumBronze
 import com.example.ui.theme.PodiumGold
 import com.example.ui.theme.PodiumSilver
-import com.example.ui.theme.SteelOutline
 import com.example.ui.theme.TileAmber
 import com.example.ui.theme.TileAmberDark
 import com.example.ui.theme.TileCrimson
@@ -171,7 +170,8 @@ fun kahootTileStyle(index: Int): KahootTileStyle = when (index % 4) {
     else -> KahootTileStyle(TileEmerald, TileEmeraldDark)
 }
 
-private val ANSWER_HOTKEYS = listOf("Q", "W", "E", "R")
+/** Keyboard hints shown on the four answer choices, like Dota ability hotkeys. */
+internal val ANSWER_HOTKEYS = listOf("Q", "W", "E", "R")
 
 @Composable
 fun KahootAnswerTile(
@@ -452,14 +452,4 @@ fun SectionPill(
             fontWeight = FontWeight.Bold
         )
     }
-}
-
-@Composable
-fun SubtleDivider(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(SteelOutline.copy(alpha = 0.45f))
-    )
 }

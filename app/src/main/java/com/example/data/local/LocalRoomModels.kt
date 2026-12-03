@@ -10,6 +10,9 @@ const val MAX_ROOM_PLAYERS = 40
 const val MAX_ROOM_ROUNDS = 20
 const val STALE_PLAYER_MS = 12_000L
 
+/** Vote counts for the four choices before anything is revealed. */
+val NO_VOTES: List<Int> = listOf(0, 0, 0, 0)
+
 enum class RoomStatus {
     LOBBY,
     GET_READY,
@@ -17,6 +20,12 @@ enum class RoomStatus {
     REVEAL,
     LEADERBOARD,
     FINISHED;
+
+    /** Phases that show the round's question. */
+    val showsQuestion: Boolean get() = this == QUESTION || this == REVEAL
+
+    /** Phases whose state may carry the round's answers and per-player results. */
+    val showsResults: Boolean get() = this == REVEAL || this == LEADERBOARD || this == FINISHED
 
     companion object {
         fun fromWire(value: String?): RoomStatus =
@@ -107,7 +116,7 @@ data class LocalRoomState(
     val phaseMs: Long = 0L,
     val answeredCount: Int = 0,
     val activeCount: Int = 0,
-    val voteCounts: List<Int> = listOf(0, 0, 0, 0)
+    val voteCounts: List<Int> = NO_VOTES
 )
 
 data class LocalPlayer(

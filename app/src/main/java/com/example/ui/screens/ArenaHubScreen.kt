@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -545,7 +546,6 @@ private fun HostRoomModalSheet(
     onDismiss: () -> Unit,
     onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean, Boolean) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var nickname by remember { mutableStateOf(defaultName.take(24)) }
     var selectedAvatar by remember { mutableStateOf(defaultCrest) }
     var roundCount by remember { mutableIntStateOf(10) }
@@ -554,9 +554,62 @@ private fun HostRoomModalSheet(
     var hostPlays by remember { mutableStateOf(true) }
     var soundOn by remember { mutableStateOf(true) }
 
+    ArenaSetupSheet(onDismiss = onDismiss) {
+        Text(
+            text = stringResource(R.string.host_sheet_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = AegisGold
+        )
+
+        NicknameField(value = nickname, onValueChange = { nickname = it }, testTag = "host_nickname_input")
+
+        MatchRuleSelectors(
+            roundCount = roundCount,
+            onRoundChange = { roundCount = it },
+            timeLimitSec = timeLimitSec,
+            onTimeChange = { timeLimitSec = it },
+            attributeFilter = attributeFilter,
+            onFilterChange = { attributeFilter = it }
+        )
+
+        CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
+
+        SettingSwitchRow(
+            label = stringResource(R.string.host_plays_label),
+            description = stringResource(R.string.host_plays_desc),
+            checked = hostPlays,
+            onCheckedChange = { hostPlays = it },
+            testTag = "host_plays_switch"
+        )
+
+        SettingSwitchRow(
+            label = stringResource(R.string.sound_enabled_label),
+            description = stringResource(R.string.sound_enabled_desc),
+            checked = soundOn,
+            onCheckedChange = { soundOn = it },
+            testTag = "host_sound_switch"
+        )
+
+        SheetConfirmButton(
+            text = stringResource(R.string.host_open_lobby),
+            testTag = "confirm_host_room_button",
+            onClick = {
+                onConfirm(nickname, selectedAvatar, roundCount, timeLimitSec, attributeFilter, hostPlays, soundOn)
+            }
+        )
+    }
+}
+
+/** Bottom sheet shared by the Host, Solo and Join setup flows. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ArenaSetupSheet(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = ForgedSlate,
         contentColor = IvoryPrimary
     ) {
@@ -566,70 +619,50 @@ private fun HostRoomModalSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 22.dp)
                 .padding(bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.host_sheet_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = AegisGold
-            )
-
-            OutlinedTextField(
-                value = nickname,
-                onValueChange = { if (it.length <= 24) nickname = it },
-                label = { Text(stringResource(R.string.join_nickname_label)) },
-                singleLine = true,
-                colors = arenaTextFieldColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("host_nickname_input")
-            )
-
-            MatchRuleSelectors(
-                roundCount = roundCount,
-                onRoundChange = { roundCount = it },
-                timeLimitSec = timeLimitSec,
-                onTimeChange = { timeLimitSec = it },
-                attributeFilter = attributeFilter,
-                onFilterChange = { attributeFilter = it }
-            )
-
-            CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
-
-            SettingSwitchRow(
-                label = stringResource(R.string.host_plays_label),
-                description = stringResource(R.string.host_plays_desc),
-                checked = hostPlays,
-                onCheckedChange = { hostPlays = it },
-                testTag = "host_plays_switch"
-            )
-
-            SettingSwitchRow(
-                label = stringResource(R.string.sound_enabled_label),
-                description = stringResource(R.string.sound_enabled_desc),
-                checked = soundOn,
-                onCheckedChange = { soundOn = it },
-                testTag = "host_sound_switch"
-            )
-
-            Button(
-                onClick = {
-                    onConfirm(nickname, selectedAvatar, roundCount, timeLimitSec, attributeFilter, hostPlays, soundOn)
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AegisGold,
-                    contentColor = ObsidianOnGold
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("confirm_host_room_button")
-            ) {
-                Text(stringResource(R.string.host_open_lobby), style = MaterialTheme.typography.titleMedium)
-            }
-        }
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content
+        )
     }
+}
+
+@Composable
+private fun SheetConfirmButton(
+    text: String,
+    testTag: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    containerColor: Color = AegisGold,
+    contentColor: Color = ObsidianOnGold
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .testTag(testTag)
+    ) {
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun NicknameField(value: String, onValueChange: (String) -> Unit, testTag: String) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { if (it.length <= 24) onValueChange(it) },
+        label = { Text(stringResource(R.string.join_nickname_label)) },
+        singleLine = true,
+        colors = arenaTextFieldColors(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
+    )
 }
 
 @Composable
@@ -683,69 +716,45 @@ private fun SoloPracticeModalSheet(
     onDismiss: () -> Unit,
     onConfirm: (String, HeroAttribute, Int, Int, AttributeFilter, Boolean) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var roundCount by remember { mutableIntStateOf(10) }
     var timeLimitSec by remember { mutableIntStateOf(15) }
     var attributeFilter by remember { mutableStateOf(AttributeFilter.ALL) }
     var soundOn by remember { mutableStateOf(true) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = ForgedSlate,
-        contentColor = IvoryPrimary
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
-                .padding(bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.solo_sheet_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = AttrUniversal
-            )
-            Text(
-                text = stringResource(R.string.solo_sheet_desc),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MistSecondary
-            )
+    ArenaSetupSheet(onDismiss = onDismiss) {
+        Text(
+            text = stringResource(R.string.solo_sheet_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = AttrUniversal
+        )
+        Text(
+            text = stringResource(R.string.solo_sheet_desc),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MistSecondary
+        )
 
-            MatchRuleSelectors(
-                roundCount = roundCount,
-                onRoundChange = { roundCount = it },
-                timeLimitSec = timeLimitSec,
-                onTimeChange = { timeLimitSec = it },
-                attributeFilter = attributeFilter,
-                onFilterChange = { attributeFilter = it }
-            )
+        MatchRuleSelectors(
+            roundCount = roundCount,
+            onRoundChange = { roundCount = it },
+            timeLimitSec = timeLimitSec,
+            onTimeChange = { timeLimitSec = it },
+            attributeFilter = attributeFilter,
+            onFilterChange = { attributeFilter = it }
+        )
 
-            SettingSwitchRow(
-                label = stringResource(R.string.sound_enabled_label),
-                description = stringResource(R.string.sound_enabled_desc),
-                checked = soundOn,
-                onCheckedChange = { soundOn = it },
-                testTag = "solo_sound_switch"
-            )
+        SettingSwitchRow(
+            label = stringResource(R.string.sound_enabled_label),
+            description = stringResource(R.string.sound_enabled_desc),
+            checked = soundOn,
+            onCheckedChange = { soundOn = it },
+            testTag = "solo_sound_switch"
+        )
 
-            Button(
-                onClick = { onConfirm(defaultName, defaultCrest, roundCount, timeLimitSec, attributeFilter, soundOn) },
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AegisGold,
-                    contentColor = ObsidianOnGold
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("confirm_solo_practice_button")
-            ) {
-                Text(stringResource(R.string.solo_start_button), style = MaterialTheme.typography.titleMedium)
-            }
-        }
+        SheetConfirmButton(
+            text = stringResource(R.string.solo_start_button),
+            testTag = "confirm_solo_practice_button",
+            onClick = { onConfirm(defaultName, defaultCrest, roundCount, timeLimitSec, attributeFilter, soundOn) }
+        )
     }
 }
 
@@ -759,11 +768,8 @@ private fun JoinRoomModalSheet(
     onDismiss: () -> Unit,
     onConfirm: (String, String?, String, HeroAttribute) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var hostAddress by remember(prefilledRoom) {
-        mutableStateOf(
-            if (prefilledRoom != null) prefilledRoom.joinUrl else ""
-        )
+        mutableStateOf(prefilledRoom?.joinUrl.orEmpty())
     }
     var nickname by remember { mutableStateOf(defaultName.take(24)) }
     var selectedAvatar by remember { mutableStateOf(defaultCrest) }
@@ -826,72 +832,42 @@ private fun JoinRoomModalSheet(
         probedTarget = target
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = ForgedSlate,
-        contentColor = IvoryPrimary
-    ) {
-        Column(
+    ArenaSetupSheet(onDismiss = onDismiss) {
+        Text(
+            text = stringResource(R.string.join_sheet_title),
+            style = MaterialTheme.typography.headlineMedium,
+            color = RadiantTeal
+        )
+
+        OutlinedTextField(
+            value = hostAddress,
+            onValueChange = { if (it.length <= 160) hostAddress = it },
+            label = { Text(stringResource(R.string.join_address_label)) },
+            placeholder = { Text(stringResource(R.string.join_address_hint)) },
+            singleLine = true,
+            colors = arenaTextFieldColors(),
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp)
-                .padding(bottom = 30.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.join_sheet_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = RadiantTeal
-            )
+                .testTag("join_host_address_input")
+        )
 
-            OutlinedTextField(
-                value = hostAddress,
-                onValueChange = { if (it.length <= 160) hostAddress = it },
-                label = { Text(stringResource(R.string.join_address_label)) },
-                placeholder = { Text(stringResource(R.string.join_address_hint)) },
-                singleLine = true,
-                colors = arenaTextFieldColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("join_host_address_input")
-            )
+        JoinProbeBanner(
+            state = probeForCurrent,
+            onRetry = { probeTrigger++ }
+        )
 
-            JoinProbeBanner(
-                state = probeForCurrent,
-                onRetry = { probeTrigger++ }
-            )
+        NicknameField(value = nickname, onValueChange = { nickname = it }, testTag = "join_nickname_input")
 
-            OutlinedTextField(
-                value = nickname,
-                onValueChange = { if (it.length <= 24) nickname = it },
-                label = { Text(stringResource(R.string.join_nickname_label)) },
-                singleLine = true,
-                colors = arenaTextFieldColors(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("join_nickname_input")
-            )
+        CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
 
-            CrestSelector(selected = selectedAvatar, onSelect = { selectedAvatar = it })
-
-            Button(
-                onClick = { onConfirm(hostAddress, resolvedCode, nickname, selectedAvatar) },
-                enabled = hostAddress.trim().isNotEmpty(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = TileSapphire,
-                    contentColor = IvoryPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .testTag("confirm_join_room_button")
-            ) {
-                Text(stringResource(R.string.join_enter_arena), style = MaterialTheme.typography.titleMedium)
-            }
-        }
+        SheetConfirmButton(
+            text = stringResource(R.string.join_enter_arena),
+            testTag = "confirm_join_room_button",
+            enabled = hostAddress.trim().isNotEmpty(),
+            containerColor = TileSapphire,
+            contentColor = IvoryPrimary,
+            onClick = { onConfirm(hostAddress, resolvedCode, nickname, selectedAvatar) }
+        )
     }
 }
 

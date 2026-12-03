@@ -74,15 +74,21 @@ async function fetchTurnServers() {
   }
 }
 
+/** Fetches TURN servers into the shared rtcConfig and schedules their refresh. */
+async function refreshTurnServers() {
+  const { servers, expiresAt } = await fetchTurnServers();
+  rtcConfig.iceServers = servers;
+  hasTurn = servers.some(isTurn);
+  if (expiresAt) scheduleIceRefresh(expiresAt - Date.now() - ICE_REFRESH_MARGIN_MS);
+  return servers;
+}
+
 /** Refetches short-lived TURN credentials before they expire. */
 function scheduleIceRefresh(delayMs) {
   clearTimeout(iceRefreshTimer);
   iceRefreshTimer = setTimeout(async () => {
     try {
-      const { servers, expiresAt } = await fetchTurnServers();
-      rtcConfig.iceServers = servers;
-      hasTurn = servers.some(isTurn);
-      if (expiresAt) scheduleIceRefresh(expiresAt - Date.now() - ICE_REFRESH_MARGIN_MS);
+      await refreshTurnServers();
     } catch (_) {
       scheduleIceRefresh(ICE_RETRY_MS);
     }
@@ -95,11 +101,7 @@ function loadIceServers() {
   iceServersPromise = (async () => {
     if (!TURN_CREDENTIALS_URL) return ICE_SERVERS;
     try {
-      const { servers, expiresAt } = await fetchTurnServers();
-      rtcConfig.iceServers = servers;
-      hasTurn = servers.some(isTurn);
-      if (expiresAt) scheduleIceRefresh(expiresAt - Date.now() - ICE_REFRESH_MARGIN_MS);
-      return servers;
+      return await refreshTurnServers();
     } catch (_) {
       iceServersPromise = null; // try again on the next connection attempt
       return ICE_SERVERS; // STUN-only fallback when the proxy is unreachable
@@ -112,6 +114,7 @@ async function peerOptions() {
   await loadIceServers();
   return { debug: 0, config: rtcConfig };
 }
+
 const GET_READY_MS = 3000;
 const FAST_REVEAL_MS = 650;
 // Auto-advance delays for the reveal screen (to the scoreboard, or the podium after
@@ -171,24 +174,49 @@ function shuffle(list) {
   return arr;
 }
 
-function randomId(len) {
-  const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
+function randomString(alphabet, len) {
   let out = "";
   for (let i = 0; i < len; i++) out += alphabet[randomInt(alphabet.length)];
   return out;
 }
 
+function randomId(len) {
+  return randomString("abcdefghijklmnopqrstuvwxyz0123456789", len);
+}
+
 function generateRoomCode() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let out = "";
-  for (let i = 0; i < 6; i++) out += alphabet[randomInt(alphabet.length)];
-  return out;
+  // No 0/O or 1/I, so a code read off a screen can't be mistyped.
+  return randomString("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
+}
+
+const ROOM_CODE_RE = /^[A-Z0-9]{6}$/;
+
+/** Uppercases a typed or linked room code and drops everything but A-Z and 0-9. */
+function normalizeCode(raw) {
+  return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+}
+
+function validAvatar(raw) {
+  return ATTRS.includes(raw) ? raw : "STRENGTH";
 }
 
 function cleanName(raw, fallback) {
   // Players see each other's names, so control and bidi-override characters go too.
   const name = PeerSchema.stripUnsafeChars(raw).replace(/\s+/g, " ").trim().slice(0, 24);
   return name || fallback;
+}
+
+// PeerJS objects can throw while they are already closing; these never do.
+function closeQuietly(conn) {
+  try { conn.close(); } catch (_) { /* already closed */ }
+}
+
+function closeLater(conn, delayMs) {
+  setTimeout(() => closeQuietly(conn), delayMs);
+}
+
+function destroyQuietly(peer) {
+  try { peer.destroy(); } catch (_) { /* already destroyed */ }
 }
 
 const store = {
@@ -239,12 +267,15 @@ function sampleQuestions(roundCount, pool) {
 }
 
 const Scoring = {
+  BASE_POINTS: 500,
+  streakBonus(streak) {
+    return streak >= 2 ? Math.min((streak - 1) * 100, 500) : 0;
+  },
   computeRoundPoints(isCorrect, remainingMs, totalMs, newStreak) {
     if (!isCorrect) return 0;
     const ratio = totalMs > 0 ? Math.max(0, Math.min(totalMs, remainingMs)) / totalMs : 0;
     const speedBonus = Math.round(500 * ratio);
-    const streakBonus = newStreak >= 2 ? Math.min((newStreak - 1) * 100, 500) : 0;
-    return 500 + speedBonus + streakBonus;
+    return this.BASE_POINTS + speedBonus + this.streakBonus(newStreak);
   },
   killstreakLabel(streak) {
     if (streak >= 10) return "BEYOND GODLIKE!";
@@ -469,6 +500,22 @@ class HostSession {
 
   get isPlayer() { return this.room.hostParticipating; }
 
+  /** Reconnects to the broker after [delayMs] unless the room closed or already reconnected. */
+  reconnectLater(peer, delayMs) {
+    this.netStatus = "reconnecting";
+    this.emit();
+    setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) peer.reconnect(); }, delayMs);
+  }
+
+  findPlayer(uid) {
+    return this.players.find((p) => p.uid === uid);
+  }
+
+  clearPhaseTimers() {
+    clearTimeout(this.timer);
+    clearTimeout(this.fastTimer);
+  }
+
   async openPeer(attempt) {
     if (typeof Peer === "undefined") {
       this.fatal = "Couldn't load the multiplayer library. Check your connection or disable content blockers, then try again. Solo Practice still works offline.";
@@ -483,9 +530,7 @@ class HostSession {
     peer.on("connection", (conn) => this.attach(conn));
     peer.on("disconnected", () => {
       if (this.closed || peer.destroyed) return;
-      this.netStatus = "reconnecting";
-      this.emit();
-      setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500);
+      this.reconnectLater(peer, 1500);
     });
     peer.on("error", (err) => {
       if (this.closed) return;
@@ -502,9 +547,7 @@ class HostSession {
         return;
       }
       if (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)) {
-        this.netStatus = "reconnecting";
-        this.emit();
-        setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 3000);
+        this.reconnectLater(peer, 3000);
       }
     });
   }
@@ -529,7 +572,7 @@ class HostSession {
   onMessage(conn, msg) {
     if (!msg || typeof msg !== "object" || this.closed) return;
     const uid = conn.__uid;
-    const player = uid ? this.players.find((p) => p.uid === uid) : null;
+    const player = uid ? this.findPlayer(uid) : null;
     if (player) {
       player.lastSeen = Date.now();
       if (!player.connected) { player.connected = true; this.changed(); }
@@ -572,20 +615,20 @@ class HostSession {
         hostName: this.room.hostName
       });
     }
-    setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
+    closeLater(conn, 400);
   }
 
   handleJoin(conn, msg) {
     const reject = (error) => {
       this.send(conn, { type: "error", error });
-      setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
+      closeLater(conn, 400);
     };
     const token = String(msg.token || "").slice(0, 64);
     const name = cleanName(msg.name, "Arena Hero");
-    const avatar = ATTRS.includes(msg.avatar) ? msg.avatar : "STRENGTH";
+    const avatar = validAvatar(msg.avatar);
 
     let uid = token ? this.tokens.get(token) : null;
-    let player = uid ? this.players.find((p) => p.uid === uid) : null;
+    let player = uid ? this.findPlayer(uid) : null;
     if (!player) {
       if (this.room.status !== "LOBBY") return reject("This match has already started. Ask the host to start a new match, then join again.");
       if (this.players.length >= MAX_PLAYERS) return reject("This room is full.");
@@ -600,7 +643,7 @@ class HostSession {
     const previous = this.conns.get(uid);
     if (previous && previous !== conn) {
       previous.__uid = null;
-      try { previous.close(); } catch (_) { /* ignore */ }
+      closeQuietly(previous);
     }
     conn.__uid = uid;
     this.conns.set(uid, conn);
@@ -620,7 +663,7 @@ class HostSession {
     if (conn) {
       conn.__uid = null;
       this.send(conn, { type: "error", error: "The host removed you from the room." });
-      setTimeout(() => { try { conn.close(); } catch (_) { /* ignore */ } }, 400);
+      closeLater(conn, 400);
     }
     this.changed();
   }
@@ -630,18 +673,14 @@ class HostSession {
     if (!uid || this.conns.get(uid) !== conn) return;
     this.conns.delete(uid);
     conn.__uid = null;
-    if (this.room.status === "LOBBY" || explicitLeave) {
-      if (this.room.status === "LOBBY") {
-        this.players = this.players.filter((p) => p.uid !== uid);
-      } else {
-        const p = this.players.find((x) => x.uid === uid);
-        if (p) p.connected = false;
-      }
-      if (explicitLeave) { try { conn.close(); } catch (_) { /* ignore */ } }
+    // A lobby seat is freed; mid-match the player keeps their standing.
+    if (this.room.status === "LOBBY") {
+      this.players = this.players.filter((p) => p.uid !== uid);
     } else {
-      const p = this.players.find((x) => x.uid === uid);
+      const p = this.findPlayer(uid);
       if (p) p.connected = false;
     }
+    if (explicitLeave) closeQuietly(conn);
     this.checkAllAnswered();
     this.changed();
   }
@@ -664,14 +703,17 @@ class HostSession {
     return this.room.questions[this.room.currentQuestionIndex] || null;
   }
 
+  /** A room's own auto-advance delay when it sets one (0 = manual), else the solo/room default. */
+  autoAdvanceMs(override, soloMs, roomMs) {
+    return override != null ? Math.max(0, Number(override) || 0) : this.solo ? soloMs : roomMs;
+  }
+
   leaderboardMs() {
-    const ms = this.config.leaderboardMs;
-    return ms != null ? Math.max(0, Number(ms) || 0) : this.solo ? SOLO_LEADERBOARD_MS : LEADERBOARD_MS;
+    return this.autoAdvanceMs(this.config.leaderboardMs, SOLO_LEADERBOARD_MS, LEADERBOARD_MS);
   }
 
   revealMs() {
-    const ms = this.config.revealMs;
-    return ms != null ? Math.max(0, Number(ms) || 0) : this.solo ? SOLO_REVEAL_MS : REVEAL_MS;
+    return this.autoAdvanceMs(this.config.revealMs, SOLO_REVEAL_MS, REVEAL_MS);
   }
 
   remainingMs() {
@@ -679,8 +721,7 @@ class HostSession {
   }
 
   setPhase(status, questionIndex) {
-    clearTimeout(this.timer);
-    clearTimeout(this.fastTimer);
+    this.clearPhaseTimers();
     this.room.status = status;
     if (questionIndex != null) this.room.currentQuestionIndex = questionIndex;
     const q = this.currentQuestion();
@@ -750,7 +791,7 @@ class HostSession {
     const room = this.room;
     if (room.status !== "QUESTION") return { ok: false, error: "Question phase is already closed." };
     if (roundIndex !== room.currentQuestionIndex) return { ok: false, error: "Round already advanced." };
-    const p = this.players.find((x) => x.uid === uid);
+    const p = this.findPlayer(uid);
     if (!p) return { ok: false, error: "You are not in this room." };
     if (p.lastRoundIndex >= roundIndex) return { ok: true };
     if (!(answerIndex >= 0 && answerIndex <= 3)) return { ok: false, error: "Invalid answer." };
@@ -758,8 +799,11 @@ class HostSession {
     const q = this.currentQuestion();
     const correct = answerIndex === q.correctIndex;
     const newStreak = correct ? p.streak + 1 : 0;
-    const points = Scoring.computeRoundPoints(correct, this.remainingMs(), room.timeLimitSec * 1000, newStreak);
-    const answerMs = Math.max(0, room.timeLimitSec * 1000 - this.remainingMs());
+    // One clock reading, so the speed bonus and the shown answer time agree.
+    const totalMs = room.timeLimitSec * 1000;
+    const remainingMs = this.remainingMs();
+    const points = Scoring.computeRoundPoints(correct, remainingMs, totalMs, newStreak);
+    const answerMs = Math.max(0, totalMs - remainingMs);
     p.pending = { round: roundIndex, correct, points, newStreak, answerMs };
     p.lastRoundIndex = roundIndex;
     p.lastAnswerIndex = answerIndex;
@@ -774,8 +818,7 @@ class HostSession {
     const cur = room.currentQuestionIndex;
     const active = this.players.filter((p) => p.connected);
     if (!active.length || !active.every((p) => p.lastRoundIndex >= cur)) return;
-    clearTimeout(this.timer);
-    clearTimeout(this.fastTimer);
+    this.clearPhaseTimers();
     this.fastTimer = setTimeout(() => {
       if (room.status === "QUESTION" && room.currentQuestionIndex === cur) this.setPhase("REVEAL");
     }, FAST_REVEAL_MS);
@@ -906,12 +949,11 @@ class HostSession {
     if (this.closed) return;
     for (const conn of this.conns.values()) this.send(conn, { type: "closed" });
     this.closed = true;
-    clearTimeout(this.timer);
-    clearTimeout(this.fastTimer);
+    this.clearPhaseTimers();
     clearInterval(this.heartbeat);
     this.voice.stop();
     const peer = this.peer;
-    if (peer) setTimeout(() => { try { peer.destroy(); } catch (_) { /* ignore */ } }, 300);
+    if (peer) setTimeout(() => destroyQuietly(peer), 300);
   }
 }
 
@@ -957,7 +999,7 @@ class ClientSession {
     const peer = this.peer;
     this.peer = null;
     this.conn = null;
-    if (peer) { try { peer.destroy(); } catch (_) { /* ignore */ } }
+    if (peer) destroyQuietly(peer);
   }
 
   async connect() {
@@ -1142,7 +1184,7 @@ class ClientSession {
     clearInterval(this.pingTimer);
     const peer = this.peer;
     this.peer = null;
-    if (peer) setTimeout(() => { try { peer.destroy(); } catch (_) { /* ignore */ } }, 250);
+    if (peer) setTimeout(() => destroyQuietly(peer), 250);
   }
 }
 
@@ -1166,7 +1208,7 @@ function probeRoom(code, onResult) {
     done = true;
     clearTimeout(slowTimer);
     clearTimeout(giveUpTimer);
-    if (peer) { try { peer.destroy(); } catch (_) { /* ignore */ } }
+    if (peer) destroyQuietly(peer);
     if (result) onResult(result);
   };
   (async () => {
@@ -1438,9 +1480,13 @@ function nameField(placeholder) {
     </div>`;
 }
 
+function timePct(sec) {
+  return ((sec - TIME_MIN) / (TIME_MAX - TIME_MIN)) * 100;
+}
+
 function timeSlider() {
   const v = ui.form.timeLimitSec;
-  const pct = ((v - TIME_MIN) / (TIME_MAX - TIME_MIN)) * 100;
+  const pct = timePct(v);
   return `
     <div class="field">
       <div class="slider-head"><label class="label" for="timeInput">Answer time</label><span class="val" id="timeVal">${v}s</span></div>
@@ -1554,17 +1600,12 @@ function waveHeights(seed, count) {
 }
 
 function voicePanel(session, q) {
-  if (session.isHost && session.voice.soundOff) {
+  // Players hear the line from the host's screen; a silent match only shows it.
+  if (!session.isHost || session.voice.soundOff) {
+    const hint = session.isHost ? "SOUND OFF · READ THE LINE" : "LISTEN TO THE HOST'S SCREEN";
     return `
       <div class="voice cut-border"><div class="voice-inner">
-        <div class="listen-hint meta"><span class="status-dot"></span>SOUND OFF · READ THE LINE</div>
-        <div class="quote">${escapeHtml(q.quote)}</div>
-      </div></div>`;
-  }
-  if (!session.isHost) {
-    return `
-      <div class="voice cut-border"><div class="voice-inner">
-        <div class="listen-hint meta"><span class="status-dot"></span>LISTEN TO THE HOST'S SCREEN</div>
+        <div class="listen-hint meta"><span class="status-dot"></span>${hint}</div>
         <div class="quote">${escapeHtml(q.quote)}</div>
       </div></div>`;
   }
@@ -1629,6 +1670,19 @@ function playerChip(p, session, fresh, n) {
 
 function footRow(text, session) {
   return `<div class="topbar foot-row"><span class="meta">${escapeHtml(text)}</span>${leaveButton(session)}</div>`;
+}
+
+function roomLabel(st, session) {
+  return session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`;
+}
+
+// Between rounds the host's footer names the room; players are waiting on the host.
+function betweenRoundsFootRow(st, session) {
+  return footRow(session.isHost ? roomLabel(st, session) : "Waiting for the host…", session);
+}
+
+function boardToggleButton() {
+  return `<button type="button" class="btn btn-secondary sm cut-border" data-action="toggle-board" id="full_board_button">${ui.showBoard ? "Podium" : "Full board"}</button>`;
 }
 
 function renderLobby(st, session) {
@@ -1732,11 +1786,12 @@ function renderQuestion(st, session) {
       </button>`;
   }).join("");
 
-  const lockedCount = `${st.answeredCount} / ${st.activeCount ?? st.players.length} locked in`;
+  const activeCount = st.activeCount ?? st.players.length;
+  const lockedCount = `${st.answeredCount} / ${activeCount} locked in`;
   let mid = "";
   if (me && me.streak >= 2) mid = `<span class="chip aegis">×${me.streak} streak</span>`;
   else if (wide) mid = `<span class="meta">ROOM ${escapeHtml(st.code)}</span>`;
-  const lockedHud = `<b class="num">${st.answeredCount}</b> / ${st.activeCount ?? st.players.length} locked in`;
+  const lockedHud = `<b class="num">${st.answeredCount}</b> / ${activeCount} locked in`;
   // The host's big screen shows how many players have locked in; phones show the player's score.
   const right = me
     ? (wide ? `<span class="narrow-only"><b class="num">${me.score.toLocaleString()}</b> pts</span><span class="wide-only">${lockedHud}</span>` : `<b class="num">${me.score.toLocaleString()}</b> pts`)
@@ -1769,7 +1824,7 @@ function renderQuestion(st, session) {
           <button type="button" class="btn btn-secondary sm cut-border" data-action="reveal" id="reveal_now_button">Reveal now</button>
         </div>` : ""}
       </div>
-      ${footRow(session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`, session)}
+      ${footRow(roomLabel(st, session), session)}
     </section>`;
 }
 
@@ -1830,15 +1885,15 @@ function renderReveal(st, session) {
     const correct = me.lastAnswerCorrect;
     const points = me.lastRoundPoints || 0;
     if (correct) {
-      const streakBonus = me.streak >= 2 ? Math.min((me.streak - 1) * 100, 500) : 0;
-      const speed = Math.max(0, points - 500 - streakBonus);
+      const streakBonus = Scoring.streakBonus(me.streak);
+      const speed = Math.max(0, points - Scoring.BASE_POINTS - streakBonus);
       const label = Scoring.killstreakLabel(me.streak);
       result = `
         <div class="result ok">
           <div class="result-kicker ok">Correct</div>
           <div class="result-points" data-countup="${points}">+${points.toLocaleString()}</div>
           <div class="breakdown">
-            <div style="--i:0"><span>Base</span><span>+500</span></div>
+            <div style="--i:0"><span>Base</span><span>+${Scoring.BASE_POINTS}</span></div>
             <div style="--i:1"><span>${me.lastAnswerMs >= 0 ? `Speed · ${(me.lastAnswerMs / 1000).toFixed(1)}s` : "Speed bonus"}</span><span>+${speed}</span></div>
             ${streakBonus ? `<div class="streak-line" style="--i:2"><span>${escapeHtml(titleCase(label) || "Streak")} ×${me.streak}</span><span>+${streakBonus}</span></div>` : ""}
           </div>
@@ -1890,7 +1945,7 @@ function renderReveal(st, session) {
             : autoTrack(st, session, isLast ? "Final results" : "Standings")}
         </div>
       </div>
-      ${session.isHost && !(session.isPlayer && me) ? "" : footRow(session.isHost ? (session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`) : "Waiting for the host…", session)}
+      ${session.isHost && !(session.isPlayer && me) ? "" : betweenRoundsFootRow(st, session)}
     </section>`;
 }
 
@@ -1950,7 +2005,7 @@ function renderLeaderboard(st, session) {
       ${session.isHost
         ? `<button type="button" class="btn btn-primary auto-btn" data-action="next" id="next_round_button">${autoFill(st, session)}Next round</button>`
         : autoTrack(st, session)}
-      ${footRow(session.isHost ? (session.solo ? "SOLO PRACTICE" : `ROOM ${st.code}`) : "Waiting for the host…", session)}
+      ${betweenRoundsFootRow(st, session)}
     </section>`;
 }
 
@@ -1996,10 +2051,10 @@ function renderFinished(st, session) {
       ${body}
       ${session.isHost
         ? `<div class="btn-row">
-             <button type="button" class="btn btn-secondary sm cut-border" data-action="toggle-board" id="full_board_button">${ui.showBoard ? "Podium" : "Full board"}</button>
+             ${boardToggleButton()}
              <button type="button" class="btn btn-primary sm" data-action="again" id="play_again_button">Rematch</button>
            </div>`
-        : `<button type="button" class="btn btn-secondary sm cut-border" data-action="toggle-board" id="full_board_button">${ui.showBoard ? "Podium" : "Full board"}</button>
+        : `${boardToggleButton()}
            <p class="meta" style="text-align:center;">Stay here. The host can start a rematch in this room.</p>`}
     </section>`;
 }
@@ -2233,6 +2288,11 @@ function rememberProfile() {
   store.set("aegis-avatar", ui.form.avatar);
 }
 
+function hostSessionFromForm(name, { solo, hostPlays }) {
+  const { avatar, roundCount, timeLimitSec, pool, soundOn } = ui.form;
+  return new HostSession({ name, avatar, roundCount, timeLimitSec, pool, hostPlays, soundOn }, { solo });
+}
+
 function startJoin(code, name, avatar) {
   store.sessionSet("aegis-active-join", JSON.stringify({ code, name, avatar }));
   setUrlCode(code);
@@ -2287,7 +2347,7 @@ function refreshCodeProbe() {
   codeProbe.code = code;
   codeProbe.status = null;
   showCodeStatus();
-  if (!/^[A-Z0-9]{6}$/.test(code)) return;
+  if (!ROOM_CODE_RE.test(code)) return;
   codeProbe.timer = setTimeout(() => {
     codeProbe.cancel = probeRoom(code, (result) => {
       if (codeProbe.code !== code || ui.screen !== "join") return;
@@ -2305,7 +2365,7 @@ viewEl.addEventListener("input", (e) => {
   const field = el.dataset && el.dataset.field;
   if (!field) return;
   if (field === "code") {
-    const cleaned = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    const cleaned = normalizeCode(el.value);
     if (cleaned !== el.value) el.value = cleaned;
     const changed = cleaned !== ui.form.code;
     ui.form.code = cleaned;
@@ -2318,7 +2378,7 @@ viewEl.addEventListener("input", (e) => {
   } else if (field === "timeLimitSec") {
     const v = Number(el.value);
     ui.form.timeLimitSec = v;
-    el.style.setProperty("--pct", `${((v - TIME_MIN) / (TIME_MAX - TIME_MIN)) * 100}%`);
+    el.style.setProperty("--pct", `${timePct(v)}%`);
     el.setAttribute("aria-valuetext", `${v} seconds`);
     const val = document.getElementById("timeVal");
     if (val) val.textContent = `${v}s`;
@@ -2385,22 +2445,14 @@ viewEl.addEventListener("click", (e) => {
     case "create-room": {
       const name = cleanName(ui.form.name, "Host");
       rememberProfile();
-      const session = new HostSession({
-        name,
-        avatar: ui.form.avatar,
-        roundCount: ui.form.roundCount,
-        timeLimitSec: ui.form.timeLimitSec,
-        pool: ui.form.pool,
-        hostPlays: ui.form.hostPlays,
-        soundOn: ui.form.soundOn
-      }, { solo: false });
+      const session = hostSessionFromForm(name, { solo: false, hostPlays: ui.form.hostPlays });
       session.voice.unlock();
       enterRoom(session);
       break;
     }
     case "join-room": {
       const code = ui.form.code.trim().toUpperCase();
-      if (!/^[A-Z0-9]{6}$/.test(code)) {
+      if (!ROOM_CODE_RE.test(code)) {
         ui.error = "Enter the 6-character room code shown on the host's screen.";
         render(true);
         document.getElementById("codeInput")?.focus();
@@ -2412,15 +2464,7 @@ viewEl.addEventListener("click", (e) => {
       break;
     }
     case "start-solo": {
-      const session = new HostSession({
-        name: cleanName(ui.form.name, "You"),
-        avatar: ui.form.avatar,
-        roundCount: ui.form.roundCount,
-        timeLimitSec: ui.form.timeLimitSec,
-        pool: ui.form.pool,
-        hostPlays: true,
-        soundOn: ui.form.soundOn
-      }, { solo: true });
+      const session = hostSessionFromForm(cleanName(ui.form.name, "You"), { solo: true, hostPlays: true });
       enterRoom(session);
       session.start();
       break;
@@ -2496,14 +2540,14 @@ window.addEventListener("pagehide", () => {
 
 (function boot() {
   const params = new URLSearchParams(location.search);
-  const code = (params.get("code") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  const code = normalizeCode(params.get("code"));
   if (code.length === 6) {
     ui.form.code = code;
     // A refresh mid-match rejoins as the same player (the token lives in sessionStorage).
     let saved = null;
     try { saved = JSON.parse(store.sessionGet("aegis-active-join") || "null"); } catch (_) { saved = null; }
     if (saved && saved.code === code) {
-      startJoin(code, cleanName(saved.name, "Arena Hero"), ATTRS.includes(saved.avatar) ? saved.avatar : "STRENGTH");
+      startJoin(code, cleanName(saved.name, "Arena Hero"), validAvatar(saved.avatar));
       return;
     }
     go("join");

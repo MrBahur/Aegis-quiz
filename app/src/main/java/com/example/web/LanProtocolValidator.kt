@@ -10,6 +10,7 @@ import com.example.data.local.LocalPlayer
 import com.example.data.local.LocalRoomState
 import com.example.data.local.MAX_ROOM_PLAYERS
 import com.example.data.local.MAX_ROOM_ROUNDS
+import com.example.data.local.NO_VOTES
 import com.example.data.local.RoomProbeInfo
 import com.example.data.local.RoomStatus
 import org.json.JSONArray
@@ -111,7 +112,7 @@ object LanProtocolValidator {
     }
 
     fun sanitizeProbeInfo(json: JSONObject): RoomProbeInfo? {
-        if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) return null
+        if (!LanJson.isOk(json)) return null
         val code = (json.opt("code") as? String)?.trim()?.uppercase() ?: return null
         if (!ROOM_CODE_REGEX.matches(code)) return null
         val status = (json.opt("status") as? String)?.trim()?.uppercase() ?: return null
@@ -167,7 +168,7 @@ object LanProtocolValidator {
         requesterUid: String?,
         expectedCode: String? = null
     ): ValidatedLanSnapshot? {
-        if (LanJson.optStrictBoolean(json, "ok") != LanJson.Field.Value(true)) return null
+        if (!LanJson.isOk(json)) return null
         val status = RoomStatus.fromWireStrict(json.opt("status") as? String) ?: return null
         val code = (json.opt("code") as? String)?.trim()?.uppercase() ?: return null
         if (!ROOM_CODE_REGEX.matches(code)) return null
@@ -192,9 +193,7 @@ object LanProtocolValidator {
         val playersArr = json.opt("players") as? JSONArray ?: return null
         if (playersArr.length() > MAX_ROOM_PLAYERS) return null
 
-        val showAnswers = status == RoomStatus.REVEAL ||
-            status == RoomStatus.LEADERBOARD ||
-            status == RoomStatus.FINISHED
+        val showAnswers = status.showsResults
 
         val players = mutableListOf<LocalPlayer>()
         val seenUids = HashSet<String>(playersArr.length())
@@ -278,7 +277,7 @@ object LanProtocolValidator {
         val voteCounts = if (status == RoomStatus.REVEAL && json.has("voteCounts")) {
             sanitizeVoteCounts(json.opt("voteCounts") as? JSONArray) ?: return null
         } else {
-            listOf(0, 0, 0, 0)
+            NO_VOTES
         }
 
         val answeredCount = boundedInt(json, "answeredCount", 0..MAX_ROOM_PLAYERS, default = players.count { it.answered }) ?: return null
@@ -289,8 +288,7 @@ object LanProtocolValidator {
             default = players.count { it.connected }.coerceAtLeast(if (players.isNotEmpty()) 1 else 0)
         ) ?: return null
 
-        val needsQuestion = status == RoomStatus.QUESTION || status == RoomStatus.REVEAL
-        val displayQuestion = if (needsQuestion) {
+        val displayQuestion = if (status.showsQuestion) {
             sanitizeQuestion(
                 json.opt("question") as? JSONObject,
                 requireAnswer = status == RoomStatus.REVEAL,

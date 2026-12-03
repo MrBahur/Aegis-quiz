@@ -22,7 +22,6 @@ val DireEmberContainer = Color(0xFF3F1519)
 // Typography Contrast
 val IvoryPrimary = Color(0xFFF8FAFC)
 val MistSecondary = Color(0xFF94A3B8)
-val SlateMuted = Color(0xFF64748B)
 val ObsidianOnGold = Color(0xFF1A1204)
 
 // Kahoot 4-Tile High-Contrast Semantic Palette

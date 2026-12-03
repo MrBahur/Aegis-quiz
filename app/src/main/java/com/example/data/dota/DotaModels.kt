@@ -88,13 +88,6 @@ object KahootScoring {
         )
     }
 
-    fun computeRoundPoints(
-        isCorrect: Boolean,
-        remainingMs: Long,
-        totalMs: Long,
-        newStreak: Int
-    ): Int = computeRoundBreakdown(isCorrect, remainingMs, totalMs, newStreak).total
-
     fun killstreakLabel(streak: Int): String? = when {
         streak >= 10 -> "BEYOND GODLIKE!"
         streak == 9 -> "GODLIKE!"
